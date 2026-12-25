@@ -11,6 +11,10 @@ import com.quantizity.stoodKeyboard.data.preferences.AppPreferencesDataSource
 import com.quantizity.stoodKeyboard.data.preferences.stoodSettingsDataStore
 import com.quantizity.stoodKeyboard.data.repository.DataStoreSettingsRepository
 import com.quantizity.stoodKeyboard.data.repository.LocalVoiceProfileRepository
+import com.quantizity.stoodKeyboard.data.translation.DefaultMlKitRemoteModelGateway
+import com.quantizity.stoodKeyboard.data.translation.DirectoryModelStorageCalculator
+import com.quantizity.stoodKeyboard.data.translation.MlKitLanguageModelManager
+import com.quantizity.stoodKeyboard.data.translation.MlKitTranslationService
 import com.quantizity.stoodKeyboard.data.tts.AndroidAssetSource
 import com.quantizity.stoodKeyboard.data.tts.NeuTtsEngine
 import com.quantizity.stoodKeyboard.data.tts.NeuTtsModelStorage
@@ -18,6 +22,8 @@ import com.quantizity.stoodKeyboard.domain.model.VoiceProfile
 import com.quantizity.stoodKeyboard.domain.model.VoiceProfileSource
 import com.quantizity.stoodKeyboard.domain.repository.SettingsRepository
 import com.quantizity.stoodKeyboard.domain.repository.VoiceProfileRepository
+import com.quantizity.stoodKeyboard.domain.translation.LanguageModelManager
+import com.quantizity.stoodKeyboard.domain.translation.TranslationService
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngine
 
 /**
@@ -30,6 +36,8 @@ interface AppContainer {
     val audioRecorder: AudioRecorder
     val audioFileDecoder: AudioFileDecoder
     val voiceProfileRepository: VoiceProfileRepository
+    val languageModelManager: LanguageModelManager
+    val translationService: TranslationService
     fun loadBuiltInVoiceProfiles(): List<VoiceProfile>
 }
 
@@ -71,6 +79,22 @@ class DefaultAppContainer(context: Context) : AppContainer {
         LocalVoiceProfileRepository(
             baseFilesDir = appContext.filesDir,
             ttsEngine = ttsEngine,
+        )
+    }
+
+    override val languageModelManager: LanguageModelManager by lazy {
+        MlKitLanguageModelManager(
+            gateway = DefaultMlKitRemoteModelGateway(),
+            storageCalculator = DirectoryModelStorageCalculator.defaultForAppDirs(
+                noBackupFilesDir = appContext.noBackupFilesDir,
+                filesDir = appContext.filesDir,
+            ),
+        )
+    }
+
+    override val translationService: TranslationService by lazy {
+        MlKitTranslationService(
+            languageModelManager = languageModelManager,
         )
     }
 

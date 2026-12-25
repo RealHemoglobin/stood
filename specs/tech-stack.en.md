@@ -26,7 +26,8 @@
 
 ### Native Inference & On-Device AI
 - **TTS Runtime (`neutts-mini-1`):** Native C/C++ build via **Android NDK + CMake** (`libneutts.so` from the official `neuphonic/neutts` repository) exposed to Kotlin via **JNI**.
-- **Local translation:** **Google ML Kit On-Device Translation** (downloadable per-pair models, 100% offline execution, lightweight, and free).
+- **Local translation:** **Google ML Kit On-Device Translation** (`com.google.mlkit:translate`, downloadable per-language models, 100% offline execution, lightweight, and free).
+- **Automatic language detection:** **Google ML Kit Language Identification** (`com.google.mlkit:language-id`, 100% offline execution, ~1 MB bundled).
 
 ### Audio, Sharing & Storage
 - **Voice sample recording:** Android `AudioRecord` (PCM 16-bit mono for best compatibility with the cloning reference).

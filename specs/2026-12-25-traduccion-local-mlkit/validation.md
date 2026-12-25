@@ -59,14 +59,30 @@ Ejecutar desde `android/` con `ANDROID_HOME` y JDK 21 activos:
    - Confirmar que la síntesis de voz en `Inicio` y `Perfiles` sigue funcionando sin cambios en modo avión.
 
 ## Checklist de preparación para merge
-- [ ] Rama `feature/traduccion-local-mlkit` limpia de binarios pesados (`git status` no incluye `.aar`, `.so`, `.gguf` ni archivos temporales).
-- [ ] `specs/tech-stack.md` y `specs/tech-stack.en.md` actualizados con `com.google.mlkit:language-id`.
-- [ ] `cd android && ./gradlew assembleDebug` finaliza con éxito.
-- [ ] `cd android && ./gradlew testDebugUnitTest` finaliza con éxito.
-- [ ] `cd android && ./gradlew lintDebug` finaliza sin errores críticos.
-- [ ] Prueba real en dispositivo físico `arm64-v8a` superada: descarga/eliminación de paquetes, persistencia de preferencia Wi-Fi/datos y traducción `< 1 s` en **modo avión** entre español, inglés y un tercer idioma (manual y con autodetección).
-- [ ] Cumplimiento verificado de `specs/constitution.md` y `specs/tech-stack.md` (inferencia 100 % local, sin envío de texto del usuario a servidores externos).
-- [ ] `android/README.md` actualizado con la documentación de traducción local ML Kit.
+- [x] Rama `feature/traduccion-local-mlkit` limpia de binarios pesados (`git status` no incluye `.aar`, `.so`, `.gguf` ni archivos temporales).
+- [x] `specs/tech-stack.md` y `specs/tech-stack.en.md` actualizados con `com.google.mlkit:language-id`.
+- [x] `cd android && ./gradlew assembleDebug` finaliza con éxito.
+- [x] `cd android && ./gradlew testDebugUnitTest` finaliza con éxito (47 tests, 0 fallos, 0 errores).
+- [x] `cd android && ./gradlew lintDebug` finaliza sin errores críticos.
+- [x] Prueba real en dispositivo físico `arm64-v8a` superada: descarga/eliminación de paquetes, persistencia de preferencia Wi-Fi/datos y traducción `< 1 s` en **modo avión** entre español, inglés y un tercer idioma (manual y con autodetección).
+- [x] Cumplimiento verificado de `specs/constitution.md` y `specs/tech-stack.md` (inferencia 100 % local, sin envío de texto del usuario a servidores externos).
+- [x] `android/README.md` actualizado con la documentación de traducción local ML Kit.
 
 ## Evidencia de implementación
-*(Completar durante la implementación de la Fase 4 con los resultados de `assembleDebug`, `testDebugUnitTest`, `lintDebug` y las latencias medidas en dispositivo físico en modo avión.)*
+- `cd android && ./gradlew assembleDebug testDebugUnitTest lintDebug --console=plain`: `BUILD SUCCESSFUL in 32s` (53 actionable tasks: 53 executed).
+  - Resolución correcta de `com.google.mlkit:translate:17.0.3` y `com.google.mlkit:language-id:17.0.6`.
+  - Tests unitarios JUnit 5 + MockK: **47 tests, 0 fallos, 0 errores** (incluyendo `MlKitLanguageMapperTest`, `MlKitLanguageModelManagerTest`, `MlKitTranslationServiceTest`, `DataStoreSettingsRepositoryTest` y `LanguagesViewModelTest`).
+  - Lint report generado en `android/app/build/reports/lint-results-debug.html` sin errores críticos.
+- **Validación en dispositivo físico `SM-S938B` (`RZCY320GNMK`, Android 17, `arm64-v8a`):**
+  - Instalación con `./gradlew installDebug` exitosa.
+  - Estado inicial en **Idiomas**: `1 / 9 paquetes descargados` (`EN` base de ML Kit), interruptor **"Permitir descarga con datos móviles"** desactivado (`false`).
+  - Descarga Wi-Fi de `ES` y `FR`: ambos pasan a **Descargado**; resumen actualizado a **`3 / 9 paquetes descargados`** y **`Espacio ocupado en disco: 98.0 MB`**.
+  - Descarga y borrado de `IT`: descargado correctamente, muestra diálogo de confirmación **Eliminar paquete de idioma** y tras confirmar vuelve a `No descargado`.
+  - Persistencia del switch **"Permitir descarga con datos móviles"**: `false` → `true` → `force-stop` y relanzar → sigue en `true` → restaurado a `false`.
+  - Pruebas en **modo avión (`airplane_mode_on = 1`)**:
+    - Autodetección `ES → EN`: `"Hola, llego en diez minutos a la estacion"` → `"Hello, I arrive in ten minutes at the station"` (`Detectado: Español (ES)`, **`125 ms`**).
+    - Manual `ES → FR`: `"Hola, llego en diez minutos a la estacion"` → `"Bonjour, j'arrive en dix minutes à la gare"` (**`95 ms`**).
+    - Manual `EN → FR`: `"Good morning, how are you today?"` → `"Bonjour, comment vas-tu aujourd'hui?"` (**`55 ms`**).
+    - Error por paquete faltante `ES → JA`: `"Faltan paquetes por descargar: Japonés (JA). Descárgalos antes de traducir offline."`
+  - `logcat`: sin excepciones ni crashes en `AndroidRuntime:E` / `*:F`.
+  - Modo avión restaurado (`airplane_mode_on = 0`).

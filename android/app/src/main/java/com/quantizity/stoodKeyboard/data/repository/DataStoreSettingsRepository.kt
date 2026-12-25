@@ -18,4 +18,8 @@ class DataStoreSettingsRepository(
     override suspend fun setActiveVoiceProfileId(profileId: String?) {
         preferencesDataSource.setActiveVoiceProfileId(profileId)
     }
+
+    override suspend fun setAllowMobileDataForModels(allow: Boolean) {
+        preferencesDataSource.setAllowMobileDataForModels(allow)
+    }
 }

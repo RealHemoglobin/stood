@@ -3,6 +3,7 @@ package com.quantizity.stoodKeyboard.data.preferences
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -22,6 +23,7 @@ class AppPreferencesDataSource(
         AppSettings(
             themeMode = ThemeMode.fromStorageKey(preferences[THEME_MODE_KEY]),
             activeVoiceProfileId = preferences[ACTIVE_VOICE_PROFILE_ID_KEY],
+            allowMobileDataForModels = preferences[ALLOW_MOBILE_DATA_FOR_MODELS_KEY] ?: false,
         )
     }
 
@@ -41,8 +43,15 @@ class AppPreferencesDataSource(
         }
     }
 
+    suspend fun setAllowMobileDataForModels(allow: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[ALLOW_MOBILE_DATA_FOR_MODELS_KEY] = allow
+        }
+    }
+
     private companion object {
         val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
         val ACTIVE_VOICE_PROFILE_ID_KEY = stringPreferencesKey("active_voice_profile_id")
+        val ALLOW_MOBILE_DATA_FOR_MODELS_KEY = booleanPreferencesKey("allow_mobile_data_for_models")
     }
 }

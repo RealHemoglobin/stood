@@ -26,7 +26,8 @@
 
 ### Inferencia Nativa e IA On-Device
 - **Runtime TTS (`neutts-mini-1`):** Compilación nativa C/C++ mediante **Android NDK + CMake** (`libneutts.so` a partir del repositorio oficial `neuphonic/neutts`) expuesta a Kotlin mediante **JNI**.
-- **Traducción local:** **Google ML Kit On-Device Translation** (modelos descargables por par de idiomas, ejecución 100 % offline, bajo peso y gratuito).
+- **Traducción local:** **Google ML Kit On-Device Translation** (`com.google.mlkit:translate`, modelos descargables por idioma, ejecución 100 % offline, bajo peso y gratuito).
+- **Detección automática de idioma:** **Google ML Kit Language Identification** (`com.google.mlkit:language-id`, ejecución 100 % offline, ~1 MB empaquetado).
 
 ### Audio, Compartición y Almacenamiento
 - **Grabación de muestra de voz:** Android `AudioRecord` (PCM 16-bit mono para máxima compatibilidad con la referencia de clonación).

@@ -98,6 +98,8 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.mlkit.translate)
+    implementation(libs.mlkit.language.id)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 

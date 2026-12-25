@@ -22,6 +22,7 @@ import com.quantizity.stoodKeyboard.di.AppContainer
 import com.quantizity.stoodKeyboard.ui.screens.home.HomeScreen
 import com.quantizity.stoodKeyboard.ui.screens.home.HomeViewModel
 import com.quantizity.stoodKeyboard.ui.screens.languages.LanguagesScreen
+import com.quantizity.stoodKeyboard.ui.screens.languages.LanguagesViewModel
 import com.quantizity.stoodKeyboard.ui.screens.profiles.VoiceProfilesScreen
 import com.quantizity.stoodKeyboard.ui.screens.profiles.VoiceProfilesViewModel
 import com.quantizity.stoodKeyboard.ui.screens.settings.SettingsScreen
@@ -61,6 +62,14 @@ fun StoodApp(
         ),
     )
     val voiceProfilesUiState by voiceProfilesViewModel.uiState.collectAsStateWithLifecycle()
+    val languagesViewModel: LanguagesViewModel = viewModel(
+        factory = LanguagesViewModel.factory(
+            languageModelManager = appContainer.languageModelManager,
+            translationService = appContainer.translationService,
+            settingsRepository = appContainer.settingsRepository,
+        ),
+    )
+    val languagesUiState by languagesViewModel.uiState.collectAsStateWithLifecycle()
 
     Scaffold(
         modifier = modifier,
@@ -140,7 +149,22 @@ fun StoodApp(
                 )
             }
             composable(StoodDestination.Languages.route) {
-                LanguagesScreen()
+                LanguagesScreen(
+                    uiState = languagesUiState,
+                    onDownloadLanguage = languagesViewModel::downloadLanguage,
+                    onRequestDeleteLanguage = languagesViewModel::requestDeleteLanguage,
+                    onDismissDeleteDialog = languagesViewModel::dismissDeleteDialog,
+                    onConfirmDeleteLanguage = languagesViewModel::confirmDeleteLanguage,
+                    onSetAllowMobileData = languagesViewModel::setAllowMobileData,
+                    onRefreshModels = languagesViewModel::refreshModels,
+                    onClearModelFeedback = languagesViewModel::clearModelFeedback,
+                    onInputTextChange = languagesViewModel::onInputTextChange,
+                    onSourceLanguageSelect = languagesViewModel::onSourceLanguageSelect,
+                    onTargetLanguageSelect = languagesViewModel::onTargetLanguageSelect,
+                    onSwapLanguages = languagesViewModel::onSwapLanguages,
+                    onTranslateClick = languagesViewModel::onTranslateClick,
+                    onClearTranslation = languagesViewModel::onClearTranslation,
+                )
             }
             composable(StoodDestination.Settings.route) {
                 SettingsScreen(

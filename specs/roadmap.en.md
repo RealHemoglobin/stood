@@ -36,14 +36,14 @@ Development is divided into **two sequential products**, organized into small, c
 - **Verification criteria:**
   - A user records their voice in under 1 minute, saves it as a profile, and plays back synthesized phrases in Spanish and English using their timbre.
 
-### Phase 4: Local On-Device Translation (ML Kit)
+### ✅ Phase 4: Local On-Device Translation (ML Kit) *(Completed)*
 **Goal:** Translate text between the 9 languages supported by `neutts-mini-1` 100% offline.
 - **Deliverables:**
-  - Google ML Kit On-Device Translation integration.
-  - Language management screen: view status, download, and delete language packs with progress and storage usage indicators.
-  - Local translation service with source/target language detection and selection.
+  - [x] Google ML Kit On-Device Translation integration.
+  - [x] Language management screen: view status, download, and delete language packs with progress and storage usage indicators.
+  - [x] Local translation service with source/target language detection and selection.
 - **Verification criteria:**
-  - With packs downloaded and airplane mode on, translating phrases between Spanish, English, and a third language returns accurate results in under 1 second.
+  - [x] With packs downloaded and airplane mode on, translating phrases between Spanish, English, and a third language returns accurate results in under 1 second.
 
 ### Phase 5: Full In-App Pipeline & Audio Sharing
 **Goal:** Chain `Text → Translation → Cloned Voice → Shareable Lightweight File` inside the main app.

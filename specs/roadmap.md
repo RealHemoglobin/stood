@@ -36,14 +36,14 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - [x] El usuario graba su voz en menos de 1 minuto, la guarda como perfil y escucha frases sintetizadas en español e inglés con su timbre vocal.
 
-### Fase 4: Traducción local on-device (ML Kit)
+### ✅ Fase 4: Traducción local on-device (ML Kit) *(Completada)*
 **Objetivo:** Traducir texto entre los 9 idiomas soportados por `neutts-mini-1` de forma 100 % offline.
 - **Entregables:**
-  - Integración de Google ML Kit On-Device Translation.
-  - Pantalla de gestión de idiomas: ver estado, descargar y eliminar paquetes de idiomas con indicador de progreso y espacio ocupado.
-  - Servicio de traducción local con detección/selección de idioma origen y destino.
+  - [x] Integración de Google ML Kit On-Device Translation.
+  - [x] Pantalla de gestión de idiomas: ver estado, descargar y eliminar paquetes de idiomas con indicador de progreso y espacio ocupado.
+  - [x] Servicio de traducción local con detección/selección de idioma origen y destino.
 - **Criterios de verificación:**
-  - Con los paquetes descargados y el dispositivo en modo avión, traducir frases entre español, inglés y un tercer idioma devuelve traducciones correctas en menos de 1 segundo.
+  - [x] Con los paquetes descargados y el dispositivo en modo avión, traducir frases entre español, inglés y un tercer idioma devuelve traducciones correctas en menos de 1 segundo.
 
 ### Fase 5: Pipeline completo en app y compartición de audio
 **Objetivo:** Encadenar `Texto → Traducción → Voz clonada → Archivo ligero compartible` desde la app principal.

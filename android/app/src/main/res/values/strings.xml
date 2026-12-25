@@ -95,7 +95,40 @@
 
     <!-- Idiomas -->
     <string name="languages_title">Idiomas</string>
-    <string name="languages_subtitle">Idiomas compatibles con neutts-mini-1. La descarga de paquetes offline se habilitará en la Fase 4.</string>
+    <string name="languages_subtitle">Paquetes locales de ML Kit para traducir texto 100 % offline tras su descarga.</string>
+    <string name="languages_summary_downloaded">%1$d / %2$d paquetes descargados</string>
+    <string name="languages_summary_storage_real">Espacio ocupado en disco: %1$s MB</string>
+    <string name="languages_summary_storage_estimated">Espacio estimado: ~%1$d MB</string>
+    <string name="languages_refresh_button">Actualizar</string>
+    <string name="languages_mobile_data_title">Permitir descarga con datos móviles</string>
+    <string name="languages_mobile_data_subtitle">Por defecto solo se descargan paquetes por Wi-Fi.</string>
+    <string name="languages_packs_section_title">Paquetes de idiomas</string>
+    <string name="languages_status_downloaded">Descargado</string>
+    <string name="languages_status_downloading">Descargando…</string>
+    <string name="languages_status_not_downloaded">No descargado</string>
+    <string name="languages_pack_meta">%1$s · %2$s · ~%3$d MB</string>
+    <string name="languages_action_download">Descargar</string>
+    <string name="languages_action_delete">Eliminar</string>
+    <string name="languages_delete_title">Eliminar paquete de idioma</string>
+    <string name="languages_delete_body">¿Seguro que quieres eliminar el paquete de %1$s? Tendrás que volver a descargarlo para traducir en modo offline.</string>
+    <string name="languages_delete_confirm">Eliminar</string>
+    <string name="languages_quick_test_title">Prueba rápida de traducción</string>
+    <string name="languages_quick_test_subtitle">Inferencia 100 % local en tu dispositivo (requiere los paquetes descargados).</string>
+    <string name="languages_source_label">Origen</string>
+    <string name="languages_target_label">Destino</string>
+    <string name="languages_auto_detect">Detectar</string>
+    <string name="languages_swap_cd">Intercambiar idiomas</string>
+    <string name="languages_input_label">Texto a traducir</string>
+    <string name="languages_input_placeholder">Escribe una frase para traducir en local…</string>
+    <string name="languages_translate_button">Traducir</string>
+    <string name="languages_clear_button">Limpiar</string>
+    <string name="languages_result_label">Traducción</string>
+    <string name="languages_detected_badge">Detectado: %1$s (%2$s)</string>
+    <string name="languages_latency_ms">Tiempo: %1$d ms</string>
+    <string name="languages_error_models_missing">Faltan paquetes por descargar: %1$s. Descárgalos antes de traducir offline.</string>
+    <string name="languages_error_not_detected">No se pudo detectar el idioma del texto. Selecciona el idioma origen manualmente.</string>
+    <string name="languages_error_unsupported_detected">Idioma detectado no soportado (%1$s). Selecciona uno de los 9 idiomas disponibles.</string>
+    <string name="languages_error_empty_text">Escribe un texto antes de traducir.</string>
 
     <!-- Ajustes -->
     <string name="settings_title">Ajustes</string>

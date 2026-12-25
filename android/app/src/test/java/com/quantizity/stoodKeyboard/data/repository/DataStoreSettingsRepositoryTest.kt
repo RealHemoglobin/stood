@@ -58,4 +58,16 @@ class DataStoreSettingsRepositoryTest {
         repository.setActiveVoiceProfileId(null)
         assertEquals(null, repository.settings.first().activeVoiceProfileId)
     }
+
+    @Test
+    fun `persists allowMobileDataForModels preference defaulting to false`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = createRepository(backgroundScope)
+
+        assertEquals(false, repository.settings.first().allowMobileDataForModels)
+        repository.setAllowMobileDataForModels(true)
+        assertEquals(true, repository.settings.first().allowMobileDataForModels)
+
+        repository.setAllowMobileDataForModels(false)
+        assertEquals(false, repository.settings.first().allowMobileDataForModels)
+    }
 }
