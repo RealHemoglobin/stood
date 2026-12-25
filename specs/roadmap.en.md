@@ -17,24 +17,24 @@ Development is divided into **two sequential products**, organized into small, c
 - **Verification criteria:**
   - [x] Project builds without errors, passes base unit tests, and launches cleanly on an `arm64-v8a` device or emulator.
 
-### Phase 2: Native NeuTTS Mini 1 Integration (NDK/JNI)
+### ✅ Phase 2: Native NeuTTS Mini 1 Integration (NDK/JNI) *(Completed)*
 **Goal:** Compile and integrate `libneutts.so` and achieve 100% offline CPU speech synthesis.
 - **Deliverables:**
-  - Build and integrate `libneutts.so` via Android NDK/CMake and a JNI bridge to Kotlin.
-  - Local loading of quantized `neutts-mini-1` weights in memory.
-  - Minimal test screen ("Text → Synthesize and play") with latency measurement.
+  - [x] Build and integrate `libneutts.so` via Android NDK/CMake and a JNI bridge to Kotlin.
+  - [x] Local loading of quantized `neutts-mini-1` weights in memory.
+  - [x] Minimal test screen ("Text → Synthesize and play") with latency measurement.
 - **Verification criteria:**
-  - In airplane mode (no internet), pressing the test button generates and plays audible speech from text on CPU and reports synthesis time.
+  - [x] In airplane mode (no internet), pressing the test button generates and plays audible speech from text on CPU and reports synthesis time.
 
-### Phase 3: Voice Recording, Profiles & Local Cloning
+### ✅ Phase 3: Voice Recording, Profiles & Local Cloning *(Completed)*
 **Goal:** Let the user record or import their own voice and use it as a local reference for synthesis.
 - **Deliverables:**
-  - Audio recorder (`AudioRecord` PCM 16-bit) with level meter and a 5–15 s prompt script.
-  - Import an existing audio file as a vocal reference.
-  - Voice profile management (create, rename, set default, delete) in private app storage.
-  - Quick test of the cloned voice in supported languages.
+  - [x] Audio recorder (`AudioRecord` PCM 16-bit) with level meter and a 5–15 s prompt script.
+  - [x] Import an existing audio file as a vocal reference.
+  - [x] Voice profile management (create, rename, set default, delete) in private app storage.
+  - [x] Quick test of the cloned voice in supported languages.
 - **Verification criteria:**
-  - A user records their voice in under 1 minute, saves it as a profile, and plays back synthesized phrases in Spanish and English using their timbre.
+  - [x] A user records their voice in under 1 minute, saves it as a profile, and plays back synthesized phrases in Spanish and English using their timbre.
 
 ### ✅ Phase 4: Local On-Device Translation (ML Kit) *(Completed)*
 **Goal:** Translate text between the 9 languages supported by `neutts-mini-1` 100% offline.
@@ -45,14 +45,14 @@ Development is divided into **two sequential products**, organized into small, c
 - **Verification criteria:**
   - [x] With packs downloaded and airplane mode on, translating phrases between Spanish, English, and a third language returns accurate results in under 1 second.
 
-### Phase 5: Full In-App Pipeline & Audio Sharing
+### ✅ Phase 5: Full In-App Pipeline & Audio Sharing *(Completed)*
 **Goal:** Chain `Text → Translation → Cloned Voice → Shareable Lightweight File` inside the main app.
 - **Deliverables:**
-  - End-to-end flow integration (source text → target translation → synthesis with active voice profile).
-  - Encode output audio to a lightweight messaging-friendly format (`.m4a` AAC or `.ogg` Opus via `MediaCodec`/`MediaMuxer`).
-  - Preview player and sharing via `FileProvider` + `Intent.ACTION_SEND`.
+  - [x] End-to-end flow integration (source text → target translation → synthesis with active voice profile).
+  - [x] Encode output audio to a lightweight messaging-friendly format (`.m4a` AAC or `.ogg` Opus via `MediaCodec`/`MediaMuxer`).
+  - [x] Preview player and sharing via `FileProvider` + `Intent.ACTION_SEND`.
 - **Verification criteria:**
-  - Type in Spanish inside the app, generate translated audio with the cloned voice, and send it to WhatsApp and Telegram as playable audio.
+  - [x] Type in Spanish inside the app, generate translated audio with the cloned voice, and send it to WhatsApp and Telegram as playable audio.
 
 ### Phase 6: Base Android Keyboard (`InputMethodService`)
 **Goal:** Implement the installable Android keyboard for everyday typing in any app.

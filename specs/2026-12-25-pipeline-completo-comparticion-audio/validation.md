@@ -62,14 +62,28 @@ Ejecutar desde `android/` con `ANDROID_HOME` y JDK 21 activos:
    - Revisar `adb logcat` confirmando ausencia de excepciones o crashes (`AndroidRuntime:E`, fugas de `MediaCodec`/`MediaPlayer`) al cambiar de pestaña o rotar la pantalla.
 
 ## Checklist de preparación para merge
-- [ ] Rama `feature/pipeline-completo-comparticion-audio` limpia de binarios pesados o archivos temporales no deseados (`git status`).
-- [ ] `FileProvider` y `res/xml/file_paths.xml` configurados correctamente sin exponer directorios innecesarios.
-- [ ] `cd android && ./gradlew assembleDebug` finaliza con éxito.
-- [ ] `cd android && ./gradlew testDebugUnitTest` finaliza con éxito (0 fallos, 0 errores).
-- [ ] `cd android && ./gradlew lintDebug` finaliza sin errores críticos.
-- [ ] Prueba real en dispositivo físico `arm64-v8a` superada: generación en **modo avión**, vista previa `.m4a` reproducible y envío correcto a **WhatsApp** y **Telegram**.
-- [ ] Cumplimiento verificado de `specs/constitution.md` y `specs/tech-stack.md` (100 % local, sin nuevas dependencias externas fuera del stack).
-- [ ] `android/README.md` actualizado con la documentación del pipeline completo y compartición `.m4a`.
+- [x] Rama `feature/pipeline-completo-comparticion-audio` limpia de binarios pesados o archivos temporales no deseados (`git status`).
+- [x] `FileProvider` y `res/xml/file_paths.xml` configurados correctamente sin exponer directorios innecesarios.
+- [x] `cd android && ./gradlew assembleDebug` finaliza con éxito.
+- [x] `cd android && ./gradlew testDebugUnitTest` finaliza con éxito (0 fallos, 0 errores).
+- [x] `cd android && ./gradlew lintDebug` finaliza sin errores críticos.
+- [x] Prueba real en dispositivo físico `arm64-v8a` superada: generación en **modo avión**, vista previa `.m4a` reproducible y envío correcto a **WhatsApp** y **Telegram**.
+- [x] Cumplimiento verificado de `specs/constitution.md` y `specs/tech-stack.md` (100 % local, sin nuevas dependencias externas fuera del stack).
+- [x] `android/README.md` actualizado con la documentación del pipeline completo y compartición `.m4a`.
 
 ## Evidencia de implementación
-*(Pendiente de completar durante la implementación y validación de la Fase 5.)*
+- **Fecha:** 2026-12-25
+- **Rama:** `feature/pipeline-completo-comparticion-audio`
+- **Validaciones automatizadas:**
+  - `cd android && ./gradlew assembleDebug testDebugUnitTest lintDebug` → `BUILD SUCCESSFUL` (código de salida `0`).
+  - Nuevas suites unitarias (JUnit 5 + MockK): `SharedAudioStorageTest`, `AacAudioEncodingUtilsTest`, `VoiceTranslationPipelineTest` y `HomeViewModelTest` actualizado.
+- **Validación manual en dispositivo físico:**
+  - **Dispositivo:** Samsung Galaxy `SM-S938B` (`RZCY320GNMK`, Android 17, `arm64-v8a`).
+  - **Resultado confirmado por usuario:** todas las pruebas completadas con éxito (pipeline completo en modo avión, vista previa `.m4a` reproducible con play/pausa, atajo mismo idioma, cancelación, aviso de paquete faltante con **Ir a Idiomas** y compartición real reproducible en **WhatsApp** y **Telegram**).
+  - **Caché `cache/shared_audio` (`adb shell run-as`):** 5 archivos `.m4a` retenidos (~30–31 KB cada uno, verificando la política automática de retención `maxRetainedFiles = 5`):
+    - `stood_es_1798238727474.m4a` (30541 B)
+    - `stood_es_1798238746391.m4a` (30541 B)
+    - `stood_es_1798238747444.m4a` (30541 B)
+    - `stood_ko_1798238708971.m4a` (31179 B)
+    - `stood_ko_1798238777858.m4a` (31179 B)
+  - **`logcat` (`AndroidRuntime:E`):** sin errores ni crashes.

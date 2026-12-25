@@ -3,13 +3,20 @@ package com.quantizity.stoodKeyboard.ui.screens.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.quantizity.stoodKeyboard.audio.AudioPlayer
+import com.quantizity.stoodKeyboard.audio.AudioFilePlayer
+import com.quantizity.stoodKeyboard.audio.AudioPlaybackState
 import com.quantizity.stoodKeyboard.domain.model.SupportedLanguage
 import com.quantizity.stoodKeyboard.domain.model.VoiceProfile
+import com.quantizity.stoodKeyboard.domain.pipeline.GeneratedVoiceAudio
+import com.quantizity.stoodKeyboard.domain.pipeline.PipelineStage
+import com.quantizity.stoodKeyboard.domain.pipeline.VoiceTranslationPipeline
 import com.quantizity.stoodKeyboard.domain.repository.SettingsRepository
 import com.quantizity.stoodKeyboard.domain.repository.VoiceProfileRepository
+import com.quantizity.stoodKeyboard.domain.translation.TranslationException
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngine
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngineState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,21 +27,32 @@ import kotlinx.coroutines.launch
 data class HomeUiState(
     val engineState: TtsEngineState = TtsEngineState.Uninitialized,
     val inputText: String = DEFAULT_SAMPLE_TEXT,
-    val selectedLanguage: SupportedLanguage = SupportedLanguage.ES,
+    val sourceLanguage: SupportedLanguage? = SupportedLanguage.ES,
+    val targetLanguage: SupportedLanguage = SupportedLanguage.EN,
+    val availableProfiles: List<VoiceProfile> = emptyList(),
     val activeVoiceProfile: VoiceProfile? = null,
-    val isPlaying: Boolean = false,
-    val lastSynthesisTimeMs: Long? = null,
-    val lastAudioDurationMs: Long? = null,
+    val currentStage: PipelineStage? = null,
+    val generatedAudio: GeneratedVoiceAudio? = null,
+    val playbackState: AudioPlaybackState = AudioPlaybackState(),
     val errorMessage: String? = null,
+    val missingLanguagePacks: Set<SupportedLanguage> = emptySet(),
 ) {
-    val canSynthesize: Boolean
-        get() = engineState is TtsEngineState.Ready && inputText.isNotBlank()
+    val isGenerating: Boolean
+        get() = currentStage != null
 
-    val rtf: Float?
+    val requiresTranslation: Boolean
+        get() = sourceLanguage == null || sourceLanguage != targetLanguage
+
+    val canSwapLanguages: Boolean
+        get() = sourceLanguage != null && sourceLanguage != targetLanguage && !isGenerating
+
+    val canGenerate: Boolean
+        get() = engineState is TtsEngineState.Ready && inputText.isNotBlank() && !isGenerating
+
+    val isCurrentAudioPlaying: Boolean
         get() {
-            val synth = lastSynthesisTimeMs ?: return null
-            val duration = lastAudioDurationMs ?: return null
-            return if (duration > 0L) synth.toFloat() / duration.toFloat() else null
+            val filePath = generatedAudio?.audioFile?.absolutePath ?: return false
+            return playbackState.filePath == filePath && playbackState.isPlaying
         }
 
     companion object {
@@ -44,35 +62,44 @@ data class HomeUiState(
 
 class HomeViewModel(
     private val ttsEngine: TtsEngine,
-    private val audioPlayer: AudioPlayer,
+    private val audioFilePlayer: AudioFilePlayer,
+    private val voiceTranslationPipeline: VoiceTranslationPipeline,
     private val voiceProfileRepository: VoiceProfileRepository? = null,
     private val settingsRepository: SettingsRepository? = null,
     private val builtInProfilesProvider: () -> List<VoiceProfile> = { emptyList() },
     autoInitialize: Boolean = true,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(HomeUiState(engineState = ttsEngine.state.value))
+    private val _uiState = MutableStateFlow(
+        HomeUiState(
+            engineState = ttsEngine.state.value,
+            playbackState = audioFilePlayer.playbackState.value,
+        ),
+    )
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+
+    private var activeGenerationJob: Job? = null
 
     init {
         viewModelScope.launch {
             ttsEngine.state.collect { engineState ->
                 _uiState.update { state ->
+                    val builtIns = if (state.availableProfiles.isEmpty() && engineState is TtsEngineState.Ready) {
+                        builtInProfilesProvider()
+                    } else {
+                        state.availableProfiles
+                    }
                     state.copy(
                         engineState = engineState,
-                        activeVoiceProfile = state.activeVoiceProfile
-                            ?: if (engineState is TtsEngineState.Ready) {
-                                builtInProfilesProvider().firstOrNull()
-                            } else {
-                                null
-                            },
+                        availableProfiles = builtIns,
+                        activeVoiceProfile = state.activeVoiceProfile ?: builtIns.firstOrNull(),
                     )
                 }
             }
         }
         viewModelScope.launch {
-            audioPlayer.isPlaying.collect { playing ->
-                _uiState.update { it.copy(isPlaying = playing) }
+            audioFilePlayer.playbackState.collect { playbackState ->
+                _uiState.update { it.copy(playbackState = playbackState) }
             }
         }
         if (voiceProfileRepository != null && settingsRepository != null) {
@@ -83,11 +110,17 @@ class HomeViewModel(
                 ) { userProfiles, settings ->
                     val builtIns = builtInProfilesProvider()
                     val all = userProfiles + builtIns
-                    all.firstOrNull { it.id == settings.activeVoiceProfileId }
+                    val resolved = all.firstOrNull { it.id == settings.activeVoiceProfileId }
                         ?: userProfiles.firstOrNull()
                         ?: builtIns.firstOrNull()
-                }.collect { resolvedProfile ->
-                    _uiState.update { it.copy(activeVoiceProfile = resolvedProfile) }
+                    all to resolved
+                }.collect { (allProfiles, resolvedProfile) ->
+                    _uiState.update {
+                        it.copy(
+                            availableProfiles = allProfiles,
+                            activeVoiceProfile = resolvedProfile,
+                        )
+                    }
                 }
             }
         }
@@ -98,72 +131,183 @@ class HomeViewModel(
 
     fun initializeEngine() {
         viewModelScope.launch {
-            _uiState.update { it.copy(errorMessage = null) }
+            _uiState.update { it.copy(errorMessage = null, missingLanguagePacks = emptySet()) }
             ttsEngine.initialize()
         }
     }
 
     fun onInputTextChanged(text: String) {
-        _uiState.update { it.copy(inputText = text, errorMessage = null) }
+        _uiState.update {
+            it.copy(
+                inputText = text,
+                errorMessage = null,
+                missingLanguagePacks = emptySet(),
+            )
+        }
     }
 
-    fun onLanguageSelected(language: SupportedLanguage) {
-        _uiState.update { it.copy(selectedLanguage = language, errorMessage = null) }
+    fun onSourceLanguageSelected(language: SupportedLanguage?) {
+        _uiState.update {
+            it.copy(
+                sourceLanguage = language,
+                errorMessage = null,
+                missingLanguagePacks = emptySet(),
+            )
+        }
     }
 
-    fun synthesizeAndPlay() {
+    fun onTargetLanguageSelected(language: SupportedLanguage) {
+        _uiState.update {
+            it.copy(
+                targetLanguage = language,
+                errorMessage = null,
+                missingLanguagePacks = emptySet(),
+            )
+        }
+    }
+
+    fun onSwapLanguages() {
+        val current = _uiState.value
+        val source = current.sourceLanguage ?: return
+        if (source == current.targetLanguage) return
+        _uiState.update {
+            it.copy(
+                sourceLanguage = current.targetLanguage,
+                targetLanguage = source,
+                errorMessage = null,
+                missingLanguagePacks = emptySet(),
+            )
+        }
+    }
+
+    fun onVoiceProfileSelected(profile: VoiceProfile) {
+        _uiState.update { it.copy(activeVoiceProfile = profile) }
+        val repo = settingsRepository ?: return
+        viewModelScope.launch {
+            repo.setActiveVoiceProfileId(profile.id)
+        }
+    }
+
+    fun generateAudio() {
         val current = _uiState.value
         val text = current.inputText.trim()
         if (text.isEmpty()) {
-            _uiState.update { it.copy(errorMessage = "Escribe un texto antes de sintetizar.") }
+            _uiState.update {
+                it.copy(
+                    errorMessage = "Escribe un texto antes de generar el audio.",
+                    missingLanguagePacks = emptySet(),
+                )
+            }
             return
         }
-        if (current.engineState !is TtsEngineState.Ready) {
+        if (current.engineState !is TtsEngineState.Ready || current.isGenerating) {
             return
         }
 
-        audioPlayer.stop()
-        viewModelScope.launch {
-            _uiState.update { it.copy(errorMessage = null) }
-            ttsEngine.synthesize(
-                text = text,
-                language = current.selectedLanguage,
-                voiceReference = current.activeVoiceProfile?.toVoiceReference(),
-            )
-                .onSuccess { result ->
-                    _uiState.update {
-                        it.copy(
-                            lastSynthesisTimeMs = result.synthesisTimeMs,
-                            lastAudioDurationMs = result.audioDurationMs,
-                            errorMessage = null,
-                        )
+        audioFilePlayer.stop()
+        activeGenerationJob?.cancel()
+
+        val initialStage = if (current.requiresTranslation) {
+            PipelineStage.TRANSLATING
+        } else {
+            PipelineStage.SYNTHESIZING
+        }
+
+        activeGenerationJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    currentStage = initialStage,
+                    generatedAudio = null,
+                    errorMessage = null,
+                    missingLanguagePacks = emptySet(),
+                )
+            }
+            try {
+                voiceTranslationPipeline.execute(
+                    text = text,
+                    sourceLanguage = current.sourceLanguage,
+                    targetLanguage = current.targetLanguage,
+                    voiceProfile = current.activeVoiceProfile,
+                    onStageChanged = { stage ->
+                        _uiState.update { it.copy(currentStage = stage) }
+                    },
+                )
+                    .onSuccess { result ->
+                        _uiState.update {
+                            it.copy(
+                                currentStage = null,
+                                generatedAudio = result,
+                                errorMessage = null,
+                                missingLanguagePacks = emptySet(),
+                            )
+                        }
                     }
-                    audioPlayer.play(
-                        pcm16 = result.pcm16,
-                        sampleRateHz = result.sampleRateHz,
-                    )
-                }
+                    .onFailure { error ->
+                        val missingPacks = if (error is TranslationException.ModelsNotDownloaded) {
+                            error.missingLanguages
+                        } else {
+                            emptySet()
+                        }
+                        _uiState.update {
+                            it.copy(
+                                currentStage = null,
+                                errorMessage = error.message ?: "No se pudo generar el audio.",
+                                missingLanguagePacks = missingPacks,
+                            )
+                        }
+                    }
+            } catch (cancel: CancellationException) {
+                _uiState.update { it.copy(currentStage = null) }
+                throw cancel
+            } finally {
+                activeGenerationJob = null
+            }
+        }
+    }
+
+    fun cancelGeneration() {
+        activeGenerationJob?.cancel()
+        activeGenerationJob = null
+        _uiState.update { it.copy(currentStage = null) }
+    }
+
+    fun togglePlayback() {
+        val audio = _uiState.value.generatedAudio ?: return
+        if (_uiState.value.isCurrentAudioPlaying) {
+            audioFilePlayer.pause()
+        } else {
+            audioFilePlayer.playOrResume(audio.audioFile)
                 .onFailure { error ->
                     _uiState.update {
-                        it.copy(errorMessage = error.message ?: "No se pudo sintetizar el audio.")
+                        it.copy(errorMessage = error.message ?: "No se pudo reproducir el archivo de audio.")
                     }
                 }
         }
+    }
+
+    fun seekPlayback(positionMs: Long) {
+        audioFilePlayer.seekTo(positionMs)
     }
 
     fun stopPlayback() {
-        audioPlayer.stop()
+        audioFilePlayer.stop()
+    }
+
+    fun reportShareError(message: String) {
+        _uiState.update { it.copy(errorMessage = message) }
     }
 
     override fun onCleared() {
-        audioPlayer.stop()
+        activeGenerationJob?.cancel()
+        audioFilePlayer.release()
         super.onCleared()
     }
 
     companion object {
         fun factory(
             ttsEngine: TtsEngine,
-            audioPlayer: AudioPlayer,
+            audioFilePlayer: AudioFilePlayer,
+            voiceTranslationPipeline: VoiceTranslationPipeline,
             voiceProfileRepository: VoiceProfileRepository? = null,
             settingsRepository: SettingsRepository? = null,
             builtInProfilesProvider: () -> List<VoiceProfile> = { emptyList() },
@@ -175,7 +319,8 @@ class HomeViewModel(
                 }
                 return HomeViewModel(
                     ttsEngine = ttsEngine,
-                    audioPlayer = audioPlayer,
+                    audioFilePlayer = audioFilePlayer,
+                    voiceTranslationPipeline = voiceTranslationPipeline,
                     voiceProfileRepository = voiceProfileRepository,
                     settingsRepository = settingsRepository,
                     builtInProfilesProvider = builtInProfilesProvider,

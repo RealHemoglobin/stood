@@ -1,12 +1,18 @@
 package com.quantizity.stoodKeyboard.di
 
 import android.content.Context
+import com.quantizity.stoodKeyboard.audio.AndroidAacAudioEncoder
 import com.quantizity.stoodKeyboard.audio.AndroidAudioFileDecoder
+import com.quantizity.stoodKeyboard.audio.AndroidAudioFilePlayer
 import com.quantizity.stoodKeyboard.audio.AndroidAudioPlayer
 import com.quantizity.stoodKeyboard.audio.AndroidAudioRecorder
+import com.quantizity.stoodKeyboard.audio.AudioEncoder
 import com.quantizity.stoodKeyboard.audio.AudioFileDecoder
+import com.quantizity.stoodKeyboard.audio.AudioFilePlayer
+import com.quantizity.stoodKeyboard.audio.AudioFileStorage
 import com.quantizity.stoodKeyboard.audio.AudioPlayer
 import com.quantizity.stoodKeyboard.audio.AudioRecorder
+import com.quantizity.stoodKeyboard.audio.SharedAudioStorage
 import com.quantizity.stoodKeyboard.data.preferences.AppPreferencesDataSource
 import com.quantizity.stoodKeyboard.data.preferences.stoodSettingsDataStore
 import com.quantizity.stoodKeyboard.data.repository.DataStoreSettingsRepository
@@ -20,6 +26,7 @@ import com.quantizity.stoodKeyboard.data.tts.NeuTtsEngine
 import com.quantizity.stoodKeyboard.data.tts.NeuTtsModelStorage
 import com.quantizity.stoodKeyboard.domain.model.VoiceProfile
 import com.quantizity.stoodKeyboard.domain.model.VoiceProfileSource
+import com.quantizity.stoodKeyboard.domain.pipeline.VoiceTranslationPipeline
 import com.quantizity.stoodKeyboard.domain.repository.SettingsRepository
 import com.quantizity.stoodKeyboard.domain.repository.VoiceProfileRepository
 import com.quantizity.stoodKeyboard.domain.translation.LanguageModelManager
@@ -33,11 +40,15 @@ interface AppContainer {
     val settingsRepository: SettingsRepository
     val ttsEngine: TtsEngine
     val audioPlayer: AudioPlayer
+    val audioFilePlayer: AudioFilePlayer
     val audioRecorder: AudioRecorder
     val audioFileDecoder: AudioFileDecoder
+    val audioFileStorage: AudioFileStorage
+    val audioEncoder: AudioEncoder
     val voiceProfileRepository: VoiceProfileRepository
     val languageModelManager: LanguageModelManager
     val translationService: TranslationService
+    val voiceTranslationPipeline: VoiceTranslationPipeline
     fun loadBuiltInVoiceProfiles(): List<VoiceProfile>
 }
 
@@ -67,12 +78,24 @@ class DefaultAppContainer(context: Context) : AppContainer {
         AndroidAudioPlayer()
     }
 
+    override val audioFilePlayer: AudioFilePlayer by lazy {
+        AndroidAudioFilePlayer()
+    }
+
     override val audioRecorder: AudioRecorder by lazy {
         AndroidAudioRecorder()
     }
 
     override val audioFileDecoder: AudioFileDecoder by lazy {
         AndroidAudioFileDecoder(appContext.contentResolver)
+    }
+
+    override val audioFileStorage: AudioFileStorage by lazy {
+        SharedAudioStorage(baseCacheDir = appContext.cacheDir)
+    }
+
+    override val audioEncoder: AudioEncoder by lazy {
+        AndroidAacAudioEncoder()
     }
 
     override val voiceProfileRepository: VoiceProfileRepository by lazy {
@@ -95,6 +118,15 @@ class DefaultAppContainer(context: Context) : AppContainer {
     override val translationService: TranslationService by lazy {
         MlKitTranslationService(
             languageModelManager = languageModelManager,
+        )
+    }
+
+    override val voiceTranslationPipeline: VoiceTranslationPipeline by lazy {
+        VoiceTranslationPipeline(
+            translationService = translationService,
+            ttsEngine = ttsEngine,
+            audioEncoder = audioEncoder,
+            audioFileStorage = audioFileStorage,
         )
     }
 

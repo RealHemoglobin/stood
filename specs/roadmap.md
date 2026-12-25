@@ -45,14 +45,14 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - [x] Con los paquetes descargados y el dispositivo en modo avión, traducir frases entre español, inglés y un tercer idioma devuelve traducciones correctas en menos de 1 segundo.
 
-### Fase 5: Pipeline completo en app y compartición de audio
+### ✅ Fase 5: Pipeline completo en app y compartición de audio *(Completada)*
 **Objetivo:** Encadenar `Texto → Traducción → Voz clonada → Archivo ligero compartible` desde la app principal.
 - **Entregables:**
-  - Integración del flujo completo (texto en idioma A → traducción a idioma B → síntesis con el perfil de voz activo).
-  - Codificación del audio resultante a formato ligero compatible con mensajería (`.m4a` AAC o `.ogg` Opus mediante `MediaCodec`/`MediaMuxer`).
-  - Reproductor de vista previa y compartición mediante `FileProvider` + `Intent.ACTION_SEND`.
+  - [x] Integración del flujo completo (texto en idioma A → traducción a idioma B → síntesis con el perfil de voz activo).
+  - [x] Codificación del audio resultante a formato ligero compatible con mensajería (`.m4a` AAC o `.ogg` Opus mediante `MediaCodec`/`MediaMuxer`).
+  - [x] Reproductor de vista previa y compartición mediante `FileProvider` + `Intent.ACTION_SEND`.
 - **Criterios de verificación:**
-  - Escribir en español en la app, generar el audio traducido con la voz clonada y enviarlo correctamente a WhatsApp y Telegram como audio reproducible.
+  - [x] Escribir en español en la app, generar el audio traducido con la voz clonada y enviarlo correctamente a WhatsApp y Telegram como audio reproducible.
 
 ### Fase 6: Teclado Android base (`InputMethodService`)
 **Objetivo:** Implementar el teclado instalable de Android operativo para escritura normal en cualquier app.

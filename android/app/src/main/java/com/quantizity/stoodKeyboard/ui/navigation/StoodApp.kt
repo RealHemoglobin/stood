@@ -43,7 +43,8 @@ fun StoodApp(
     val homeViewModel: HomeViewModel = viewModel(
         factory = HomeViewModel.factory(
             ttsEngine = appContainer.ttsEngine,
-            audioPlayer = appContainer.audioPlayer,
+            audioFilePlayer = appContainer.audioFilePlayer,
+            voiceTranslationPipeline = appContainer.voiceTranslationPipeline,
             voiceProfileRepository = appContainer.voiceProfileRepository,
             settingsRepository = appContainer.settingsRepository,
             builtInProfilesProvider = appContainer::loadBuiltInVoiceProfiles,
@@ -107,9 +108,24 @@ fun StoodApp(
                 HomeScreen(
                     uiState = homeUiState,
                     onInputTextChanged = homeViewModel::onInputTextChanged,
-                    onLanguageSelected = homeViewModel::onLanguageSelected,
-                    onSynthesizeAndPlay = homeViewModel::synthesizeAndPlay,
-                    onStopPlayback = homeViewModel::stopPlayback,
+                    onSourceLanguageSelected = homeViewModel::onSourceLanguageSelected,
+                    onTargetLanguageSelected = homeViewModel::onTargetLanguageSelected,
+                    onSwapLanguages = homeViewModel::onSwapLanguages,
+                    onVoiceProfileSelected = homeViewModel::onVoiceProfileSelected,
+                    onGenerateAudio = homeViewModel::generateAudio,
+                    onCancelGeneration = homeViewModel::cancelGeneration,
+                    onTogglePlayback = homeViewModel::togglePlayback,
+                    onSeekPlayback = homeViewModel::seekPlayback,
+                    onShareError = homeViewModel::reportShareError,
+                    onNavigateToLanguages = {
+                        navController.navigate(StoodDestination.Languages.route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
                     onRetryInit = homeViewModel::initializeEngine,
                 )
             }

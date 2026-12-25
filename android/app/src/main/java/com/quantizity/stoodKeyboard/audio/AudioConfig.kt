@@ -2,6 +2,7 @@ package com.quantizity.stoodKeyboard.audio
 
 import android.net.Uri
 import kotlinx.coroutines.flow.StateFlow
+import java.io.File
 
 /**
  * Constantes base de audio PCM 16-bit mono para captura y procesamiento.
@@ -105,6 +106,23 @@ interface AudioPlayer {
 }
 
 /**
- * Contrato mínimo para futuros codificadores de audio de salida (.m4a/.ogg) (Fase 5).
+ * Metadatos del archivo de audio codificado listo para compartir.
  */
-interface AudioEncoder
+data class EncodedAudio(
+    val file: File,
+    val sizeBytes: Long,
+    val durationMs: Long,
+    val mimeType: String,
+    val encodingTimeMs: Long,
+)
+
+/**
+ * Contrato para codificadores locales de audio de salida (.m4a AAC-LC).
+ */
+interface AudioEncoder {
+    suspend fun encodePcmToM4a(
+        pcm16: ShortArray,
+        sampleRateHz: Int,
+        outputFile: File,
+    ): Result<EncodedAudio>
+}

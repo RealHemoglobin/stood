@@ -32,6 +32,34 @@
     <string name="home_metrics_rtf">RTF: %1$s×</string>
     <string name="home_active_voice_user">Voz activa: %1$s (perfil clonado)</string>
     <string name="home_active_voice_built_in">Voz activa: %1$s (ejemplo integrado)</string>
+    <string name="home_voice_selector_label">Perfil de voz activo</string>
+    <string name="home_voice_built_in_suffix">%1$s (ejemplo)</string>
+    <string name="home_source_language_label">Idioma origen</string>
+    <string name="home_target_language_label">Idioma destino</string>
+    <string name="home_auto_detect">Detectar</string>
+    <string name="home_swap_languages_cd">Intercambiar idiomas</string>
+    <string name="home_pipeline_input_label">Texto a traducir y hablar</string>
+    <string name="home_pipeline_input_placeholder">Escribe un mensaje para traducirlo y enviarlo con tu voz…</string>
+    <string name="home_pipeline_generate_translated">Traducir y generar audio</string>
+    <string name="home_pipeline_generate_direct">Generar audio</string>
+    <string name="home_pipeline_cancel">Cancelar</string>
+    <string name="home_stage_translating">Traduciendo texto en local…</string>
+    <string name="home_stage_synthesizing">Sintetizando voz clonada en CPU…</string>
+    <string name="home_stage_encoding">Codificando audio .m4a…</string>
+    <string name="home_go_to_languages">Ir a Idiomas</string>
+    <string name="home_preview_title">Audio listo para compartir</string>
+    <string name="home_preview_translated_label">Texto en %1$s</string>
+    <string name="home_preview_direct_label">Texto sintetizado (%1$s)</string>
+    <string name="home_preview_detected_badge">Detectado: %1$s (%2$s)</string>
+    <string name="home_preview_play">Reproducir</string>
+    <string name="home_preview_pause">Pausar</string>
+    <string name="home_preview_share">Compartir audio</string>
+    <string name="home_preview_share_chooser">Compartir audio con…</string>
+    <string name="home_preview_metrics_size">Tamaño: %1$d KB (.m4a AAC-LC)</string>
+    <string name="home_preview_metrics_times">Traducción: %1$d ms · Síntesis: %2$d ms · Codificación: %3$d ms</string>
+    <string name="home_preview_metrics_times_direct">Síntesis: %1$d ms · Codificación: %2$d ms</string>
+    <string name="home_error_empty_text">Escribe un texto antes de generar el audio.</string>
+    <string name="home_error_share_failed">No se pudo compartir el audio: %1$s</string>
 
     <!-- Perfiles de voz -->
     <string name="profiles_title">Perfiles de voz</string>

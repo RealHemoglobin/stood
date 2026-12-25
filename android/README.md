@@ -2,7 +2,7 @@
 
 > 🌐 **Idioma:** Español | [English](README.en.md)
 
-Proyecto Android de **Stood Keyboard** (Fase 4: traducción local 100 % offline con ML Kit, gestión de perfiles y clonación de voz con `neutts-mini-1` vía NDK/JNI en CPU).
+Proyecto Android de **Stood Keyboard** (Fase 5: pipeline completo 100 % offline `Texto → Traducción ML Kit → Voz clonada NeuTTS Mini 1 → .m4a AAC-LC`, vista previa y compartición vía `FileProvider` + `Intent.ACTION_SEND`).
 
 ## Requisitos
 - JDK 21 (`JAVA_HOME` apuntando a Java 21)
@@ -54,12 +54,20 @@ La pestaña **Idiomas** integra `com.google.mlkit:translate` y `com.google.mlkit
 - **Traducción offline tras la descarga:** La traducción valida previamente que los paquetes necesarios estén descargados y **no** realiza descargas automáticas ni envía texto a servidores externos. Una vez descargados, la **Prueba rápida de traducción** funciona en modo avión.
 - **Detección automática local:** `com.google.mlkit:language-id` (~1 MB empaquetado) detecta el idioma origen en local cuando se selecciona **Detectar**.
 
+## 4. Pipeline completo y compartición de audio (`.m4a`)
+La pantalla **Inicio** encadena de forma local, secuencial y cancelable el flujo completo:
+1. **Traducción local:** `VoiceTranslationPipeline` invoca `TranslationService` (origen manual o autodetección con `language-id`). Si origen y destino coinciden, omite la traducción.
+2. **Síntesis con voz clonada:** llama a `TtsEngine` usando el `VoiceProfile` activo (perfil clonado del usuario o voz de ejemplo integrada).
+3. **Codificación `.m4a` (AAC-LC):** `AndroidAacAudioEncoder` codifica el PCM 16-bit mono a AAC-LC (`audio/mp4`, ~64 kbps mono) usando `MediaCodec` + `MediaMuxer` nativos de Android, sin librerías externas.
+4. **Caché segura y compartición:** `SharedAudioStorage` guarda los `.m4a` en `cacheDir/shared_audio/` conservando automáticamente los últimos **5 archivos recientes** (y purgando los mayores de 24 h). `AudioShareHelper` los expone mediante `FileProvider` (`res/xml/file_paths.xml`, `FLAG_GRANT_READ_URI_PERMISSION`) y `Intent.ACTION_SEND` para compartirlos directamente en WhatsApp o Telegram.
+5. **Vista previa real:** `AndroidAudioFilePlayer` (`MediaPlayer`) reproduce el propio `.m4a` generado con control de reproducción/pausa y barra de progreso antes de compartir.
+
 ## Estructura de paquetes
 Bajo `app/src/main/java/com/quantizity/stoodKeyboard/`:
-- `ui/` — tema Material 3 claro/oscuro, navegación inferior (`NavigationBar`) y las 4 pantallas (`Inicio` con síntesis usando el perfil activo, `Perfiles de voz` con grabación, importación, gestión y prueba rápida, `Idiomas` con gestión de paquetes ML Kit y prueba rápida de traducción, `Ajustes`).
-- `domain/` — modelos de dominio (`ThemeMode`, `AppSettings`, `SupportedLanguage`, `VoiceProfile`), repositorios (`SettingsRepository`, `VoiceProfileRepository`), contratos de traducción (`LanguageModelManager`, `TranslationService`, `LanguagePackInfo`, `TranslationResult`, `TranslationException`) y contratos TTS (`TtsEngine`, `TtsEngineState`, `SynthesisResult`, `VoiceReference`, `VoiceQualityWarning`, `VoiceCreationResult`).
+- `ui/` — tema Material 3 claro/oscuro, navegación inferior (`NavigationBar`) y las 4 pantallas (`Inicio` con pipeline completo, vista previa `.m4a` y botón **Compartir audio**, `Perfiles de voz` con grabación, importación, gestión y prueba rápida, `Idiomas` con gestión de paquetes ML Kit y prueba rápida de traducción, `Ajustes`).
+- `domain/` — modelos de dominio (`ThemeMode`, `AppSettings`, `SupportedLanguage`, `VoiceProfile`), orquestador del pipeline (`VoiceTranslationPipeline`, `PipelineStage`, `GeneratedVoiceAudio`), repositorios (`SettingsRepository`, `VoiceProfileRepository`), contratos de traducción (`LanguageModelManager`, `TranslationService`, `LanguagePackInfo`, `TranslationResult`, `TranslationException`) y contratos TTS (`TtsEngine`, `TtsEngineState`, `SynthesisResult`, `VoiceReference`, `VoiceQualityWarning`, `VoiceCreationResult`).
 - `data/` — persistencia DataStore, repositorio local de perfiles (`filesDir/profiles/` + `profiles.json` vía `org.json`), adaptadores ML Kit (`MlKitLanguageMapper`, `MlKitLanguageModelManager`, `MlKitTranslationService`) y motor TTS (`NeuTtsNativeBridge`, `NeuTtsModelStorage`, `NeuTtsEngine`).
-- `audio/` — constantes PCM, utilidades puras (`AudioProcessingUtils`), grabador (`AndroidAudioRecorder` con `AudioRecord`), decodificador (`AndroidAudioFileDecoder` con WAV directo y `MediaExtractor`+`MediaCodec`) y reproductor (`AndroidAudioPlayer` con `AudioTrack`).
+- `audio/` — constantes PCM, utilidades puras (`AudioProcessingUtils`, `AacAudioEncodingUtils`), grabador (`AndroidAudioRecorder` con `AudioRecord`), decodificador (`AndroidAudioFileDecoder`), codificador `.m4a` (`AndroidAacAudioEncoder` con `MediaCodec`+`MediaMuxer`), almacenamiento temporal (`SharedAudioStorage`), helper de compartición (`AudioShareHelper`), reproductor PCM (`AndroidAudioPlayer`) y reproductor de archivos `.m4a` (`AndroidAudioFilePlayer`).
 - `di/` — inyección manual mediante `AppContainer`.
 - `app/src/main/cpp/` — puente JNI nativo (`libstood_tts_jni.so`) enlazado contra `neutts::neutts`.
 
