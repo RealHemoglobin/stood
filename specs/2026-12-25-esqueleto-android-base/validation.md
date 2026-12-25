@@ -49,16 +49,22 @@ Ejecutar desde el directorio `android/` (con `ANDROID_HOME` apuntando al Android
    - Cerrar completamente la app (force-stop o desde recientes) y volver a abrirla comprobando que la preferencia de tema persiste correctamente desde DataStore.
 
 ## Checklist de preparación para merge
-- [ ] Rama `feature/esqueleto-android-base` actualizada y sin archivos temporales o locales sin ignorar (`git status` limpio salvo los cambios previstos).
-- [ ] `.gitignore` excluye `local.properties`, `build/`, `.gradle/`, `.idea/` y archivos de keystore.
-- [ ] `cd android && ./gradlew assembleDebug` finaliza con éxito.
-- [ ] `cd android && ./gradlew testDebugUnitTest` finaliza con éxito.
-- [ ] Arranque, navegación por las 4 pantallas y persistencia de ajustes verificados en dispositivo físico `arm64-v8a`.
-- [ ] Cumplimiento verificado de `specs/constitution.md` y `specs/tech-stack.md` (sin dependencias no aprobadas).
+- [x] Rama `feature/esqueleto-android-base` actualizada y sin archivos temporales o locales sin ignorar (`git status` limpio salvo los cambios previstos).
+- [x] `.gitignore` excluye `local.properties`, `build/`, `.gradle/`, `.idea/` y archivos de keystore.
+- [x] `cd android && ./gradlew assembleDebug` finaliza con éxito.
+- [x] `cd android && ./gradlew testDebugUnitTest` finaliza con éxito.
+- [x] Arranque, navegación por las 4 pantallas y persistencia de ajustes verificados en dispositivo físico `arm64-v8a`.
+- [x] Cumplimiento verificado de `specs/constitution.md` y `specs/tech-stack.md` (sin dependencias no aprobadas).
 
 ## Evidencia de implementación
-*(A completar durante la ejecución de `/feature-implement`)*
-
-- **Salida de `./gradlew assembleDebug`:** pendiente
-- **Salida de `./gradlew testDebugUnitTest`:** pendiente
-- **Verificación en dispositivo físico `arm64-v8a` (`adb`):** pendiente
+- **Salida de `./gradlew assembleDebug`:** `BUILD SUCCESSFUL` — generado `android/app/build/outputs/apk/debug/app-debug.apk` (11 MB).
+- **Salida de `./gradlew testDebugUnitTest`:** `BUILD SUCCESSFUL` (6 tests, 0 fallos, 0 errores, 0 omitidos):
+  - `DataStoreSettingsRepositoryTest`: 2/2 OK
+  - `SupportedLanguageTest`: 2/2 OK
+  - `SettingsViewModelTest`: 2/2 OK
+- **Salida de `./gradlew lintDebug`:** `BUILD SUCCESSFUL` (sin errores críticos; reporte en `android/app/build/reports/lint-results-debug.html`).
+- **Verificación en dispositivo físico `arm64-v8a` (`adb`):** OK en `SM-S938B` (`RZCY320GNMK`, ABI `arm64-v8a`, Android 17):
+  - `./gradlew installDebug`: `BUILD SUCCESSFUL` (`Installed on 1 device`).
+  - Arranque en frío (`am start -W`): `Status: ok`, `TotalTime: 455 ms`, sin excepciones fatales en `adb logcat`.
+  - Navegación verificada con `uiautomator dump` en las 4 pestañas (`Inicio`, `Perfiles de voz`, `Idiomas`, `Ajustes`).
+  - Persistencia de DataStore verificada: cambio de tema a **Oscuro**, `am force-stop`, relanzamiento en frío (`TotalTime: 336 ms`) y comprobación de que **Oscuro** sigue seleccionado (`checked="true"`). Restaurado a **Sistema** tras la prueba.

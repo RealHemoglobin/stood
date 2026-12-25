@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Stood Keyboard</string>
+
+    <!-- Navegación -->
+    <string name="nav_home">Inicio</string>
+    <string name="nav_profiles">Perfiles de voz</string>
+    <string name="nav_languages">Idiomas</string>
+    <string name="nav_settings">Ajustes</string>
+
+    <!-- Inicio -->
+    <string name="home_title">Stood Keyboard</string>
+    <string name="home_subtitle">Traducción y clonación de voz 100 % local en tu dispositivo.</string>
+    <string name="home_status_title">Estado inicial</string>
+    <string name="home_status_body">Arquitectura base lista. Sin conexión ni telemetría.</string>
+    <string name="home_roadmap_title">Próximos módulos</string>
+    <string name="home_module_engine">Motor de voz (neutts-mini-1)</string>
+    <string name="home_module_engine_desc">Inferencia local ARM64 mediante NDK/JNI (Fase 2).</string>
+    <string name="home_module_profiles">Perfiles de voz clonada</string>
+    <string name="home_module_profiles_desc">Grabación e importación de muestras PCM (Fase 3).</string>
+    <string name="home_module_languages">Traducción offline</string>
+    <string name="home_module_languages_desc">Paquetes locales con ML Kit (Fase 4).</string>
+
+    <!-- Perfiles de voz -->
+    <string name="profiles_title">Perfiles de voz</string>
+    <string name="profiles_empty_title">Aún no hay perfiles de voz</string>
+    <string name="profiles_empty_body">En la Fase 3 podrás grabar o importar una breve muestra de audio para clonar tu voz localmente.</string>
+
+    <!-- Idiomas -->
+    <string name="languages_title">Idiomas</string>
+    <string name="languages_subtitle">Idiomas compatibles con neutts-mini-1. La descarga de paquetes offline se habilitará en la Fase 4.</string>
+
+    <!-- Ajustes -->
+    <string name="settings_title">Ajustes</string>
+    <string name="settings_theme_section">Apariencia</string>
+    <string name="settings_theme_label">Tema de la aplicación</string>
+    <string name="settings_theme_system">Sistema</string>
+    <string name="settings_theme_light">Claro</string>
+    <string name="settings_theme_dark">Oscuro</string>
+    <string name="settings_privacy_section">Privacidad</string>
+    <string name="settings_privacy_body">Las preferencias se guardan únicamente en el almacenamiento privado de tu dispositivo mediante Jetpack DataStore.</string>
+</resources>

@@ -1,0 +1,49 @@
+package com.quantizity.stoodKeyboard.data.repository
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.quantizity.stoodKeyboard.data.preferences.AppPreferencesDataSource
+import com.quantizity.stoodKeyboard.domain.model.ThemeMode
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class DataStoreSettingsRepositoryTest {
+
+    @TempDir
+    lateinit var tempDir: File
+
+    private fun createRepository(scope: CoroutineScope): DataStoreSettingsRepository {
+        val dataStore = PreferenceDataStoreFactory.create(
+            scope = scope,
+            produceFile = { File(tempDir, "stood_settings_test.preferences_pb") },
+        )
+        return DataStoreSettingsRepository(AppPreferencesDataSource(dataStore))
+    }
+
+    @Test
+    fun `emits SYSTEM theme mode by default`() = runTest {
+        val repository = createRepository(backgroundScope)
+
+        val settings = repository.settings.first()
+
+        assertEquals(ThemeMode.SYSTEM, settings.themeMode)
+    }
+
+    @Test
+    fun `persists updated theme mode`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = createRepository(backgroundScope)
+
+        repository.setThemeMode(ThemeMode.DARK)
+        assertEquals(ThemeMode.DARK, repository.settings.first().themeMode)
+
+        repository.setThemeMode(ThemeMode.LIGHT)
+        assertEquals(ThemeMode.LIGHT, repository.settings.first().themeMode)
+    }
+}

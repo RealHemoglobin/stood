@@ -1,0 +1,90 @@
+package com.quantizity.stoodKeyboard.ui.navigation
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.quantizity.stoodKeyboard.di.AppContainer
+import com.quantizity.stoodKeyboard.ui.screens.home.HomeScreen
+import com.quantizity.stoodKeyboard.ui.screens.languages.LanguagesScreen
+import com.quantizity.stoodKeyboard.ui.screens.profiles.VoiceProfilesScreen
+import com.quantizity.stoodKeyboard.ui.screens.settings.SettingsScreen
+import com.quantizity.stoodKeyboard.ui.screens.settings.SettingsViewModel
+
+@Composable
+fun StoodApp(
+    appContainer: AppContainer,
+    modifier: Modifier = Modifier,
+) {
+    val navController = rememberNavController()
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = navBackStackEntry?.destination
+    val settingsViewModel: SettingsViewModel = viewModel(
+        factory = SettingsViewModel.factory(appContainer.settingsRepository),
+    )
+    val settings by settingsViewModel.uiState.collectAsStateWithLifecycle()
+
+    Scaffold(
+        modifier = modifier,
+        bottomBar = {
+            NavigationBar {
+                StoodDestination.bottomBarDestinations.forEach { destination ->
+                    val selected = currentDestination?.hierarchy?.any {
+                        it.route == destination.route
+                    } == true
+                    val label = stringResource(destination.labelRes)
+                    NavigationBarItem(
+                        selected = selected,
+                        onClick = {
+                            navController.navigate(destination.route) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        icon = { Icon(imageVector = destination.icon, contentDescription = label) },
+                        label = { Text(text = label) },
+                    )
+                }
+            }
+        },
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = StoodDestination.Home.route,
+            modifier = Modifier.padding(innerPadding),
+        ) {
+            composable(StoodDestination.Home.route) {
+                HomeScreen()
+            }
+            composable(StoodDestination.VoiceProfiles.route) {
+                VoiceProfilesScreen()
+            }
+            composable(StoodDestination.Languages.route) {
+                LanguagesScreen()
+            }
+            composable(StoodDestination.Settings.route) {
+                SettingsScreen(
+                    settings = settings,
+                    onThemeModeSelected = settingsViewModel::setThemeMode,
+                )
+            }
+        }
+    }
+}

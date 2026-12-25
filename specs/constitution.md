@@ -1,5 +1,7 @@
 # Constitución del Proyecto — Stood
 
+> 🌐 **Idioma:** Español | [English](constitution.en.md)
+
 ## 1. Propósito
 **Stood** es una suite de herramientas **100 % locales y orientadas a la privacidad** que combina traducción automática por IA y clonación/síntesis de voz en tiempo real mediante modelos ligeros capaces de ejecutarse en CPU (sin necesidad de GPU dedicada ni APIs de pago en la nube).
 

@@ -1,0 +1,158 @@
+# Development Roadmap — Stood
+
+> 🌐 **Language:** [Español](roadmap.md) | English
+
+Development is divided into **two sequential products**, organized into small, complete, measurable, and reviewable phases. Product 2 will not start until Product 1 is finished, tested, and ready to install on a real Android phone.
+
+---
+
+## Block A — Product 1: Stood Keyboard (Android)
+
+### ✅ Phase 1: Android Skeleton & Base Architecture *(Completed)*
+**Goal:** Create a clean Android project structure ready for modular development and `arm64-v8a` testing.
+- **Deliverables:**
+  - [x] Android project (Kotlin + Jetpack Compose Material 3 + Gradle Kotlin DSL, `minSdk 26`, `targetSdk 35`, ABI `arm64-v8a`).
+  - [x] Package structure (UI, domain, audio, DataStore persistence) and `.gitignore`.
+  - [x] Base app navigation (home, voice profiles, languages, and settings).
+- **Verification criteria:**
+  - [x] Project builds without errors, passes base unit tests, and launches cleanly on an `arm64-v8a` device or emulator.
+
+### Phase 2: Native NeuTTS Mini 1 Integration (NDK/JNI)
+**Goal:** Compile and integrate `libneutts.so` and achieve 100% offline CPU speech synthesis.
+- **Deliverables:**
+  - Build and integrate `libneutts.so` via Android NDK/CMake and a JNI bridge to Kotlin.
+  - Local loading of quantized `neutts-mini-1` weights in memory.
+  - Minimal test screen ("Text → Synthesize and play") with latency measurement.
+- **Verification criteria:**
+  - In airplane mode (no internet), pressing the test button generates and plays audible speech from text on CPU and reports synthesis time.
+
+### Phase 3: Voice Recording, Profiles & Local Cloning
+**Goal:** Let the user record or import their own voice and use it as a local reference for synthesis.
+- **Deliverables:**
+  - Audio recorder (`AudioRecord` PCM 16-bit) with level meter and a 5–15 s prompt script.
+  - Import an existing audio file as a vocal reference.
+  - Voice profile management (create, rename, set default, delete) in private app storage.
+  - Quick test of the cloned voice in supported languages.
+- **Verification criteria:**
+  - A user records their voice in under 1 minute, saves it as a profile, and plays back synthesized phrases in Spanish and English using their timbre.
+
+### Phase 4: Local On-Device Translation (ML Kit)
+**Goal:** Translate text between the 9 languages supported by `neutts-mini-1` 100% offline.
+- **Deliverables:**
+  - Google ML Kit On-Device Translation integration.
+  - Language management screen: view status, download, and delete language packs with progress and storage usage indicators.
+  - Local translation service with source/target language detection and selection.
+- **Verification criteria:**
+  - With packs downloaded and airplane mode on, translating phrases between Spanish, English, and a third language returns accurate results in under 1 second.
+
+### Phase 5: Full In-App Pipeline & Audio Sharing
+**Goal:** Chain `Text → Translation → Cloned Voice → Shareable Lightweight File` inside the main app.
+- **Deliverables:**
+  - End-to-end flow integration (source text → target translation → synthesis with active voice profile).
+  - Encode output audio to a lightweight messaging-friendly format (`.m4a` AAC or `.ogg` Opus via `MediaCodec`/`MediaMuxer`).
+  - Preview player and sharing via `FileProvider` + `Intent.ACTION_SEND`.
+- **Verification criteria:**
+  - Type in Spanish inside the app, generate translated audio with the cloned voice, and send it to WhatsApp and Telegram as playable audio.
+
+### Phase 6: Base Android Keyboard (`InputMethodService`)
+**Goal:** Implement the installable Android keyboard for everyday typing in any app.
+- **Deliverables:**
+  - `InputMethodService` registered with Android.
+  - Lightweight QWERTY keyboard (letters, shift/caps, basic numbers/symbols, backspace, space, enter, and quick switch back to the previous keyboard).
+  - Text composition mode ready to connect to the voice action bar.
+- **Verification criteria:**
+  - Enable Stood Keyboard in Android settings, type messages in WhatsApp and Telegram without lag or crashes, and switch back to the usual keyboard in one tap.
+
+### Phase 7: Translated Voice & Direct Sending from the Keyboard
+**Goal:** Integrate translation, cloned synthesis, and audio sending directly in the keyboard's top action bar.
+- **Deliverables:**
+  - Top bar with quick source → target language selector, active voice profile, and "Translate and generate audio" button.
+  - Asynchronous pipeline execution with visual progress indicator and cancel/preview controls.
+  - Audio sending via `InputConnection.commitContent` where supported, with direct `Intent.ACTION_SEND` fallback to the active app.
+- **Verification criteria:**
+  - Inside a WhatsApp or Telegram chat, type a Spanish sentence with Stood Keyboard, tap the translated voice button, and send the cloned-voice audio smoothly.
+
+### Phase 8: Onboarding, Model Management & Stability
+**Goal:** Ensure a clear first-run experience and rock-solid daily behavior.
+- **Deliverables:**
+  - Guided onboarding flow: microphone permission, enabling the keyboard in settings, initial `neutts-mini-1` check/download, and creating the first voice profile.
+  - Native engine memory management (background release, OOM prevention, clean cancellation of in-flight synthesis).
+  - Clear error messages and recovery when storage is low or a language pack is missing.
+- **Verification criteria:**
+  - A new user can complete first-time setup step by step without external docs, and the app withstands rapid app/keyboard switching without crashes.
+
+### Phase 9: Internationalization (i18n) & UI Localization
+**Goal:** Translate the entire Stood Keyboard interface (app, onboarding, and keyboard) into the 8 target languages, using **English** as the default fallback when the device language is unsupported.
+- **Deliverables:**
+  - Base English resources (`res/values/strings.xml`) serving as the default fallback for any unsupported locale.
+  - Localized `strings.xml` resources for: Spanish (`es`), French (`fr`), European Portuguese (`pt-rPT`), German (`de`), Mandarin Chinese (`zh-rCN`), Korean (`ko`), and Japanese (`ja`).
+  - Per-app language configuration (`res/xml/locales_config.xml`) compatible with Android 13+ language preferences, and audit ensuring no user-facing strings are hardcoded.
+  - Layout review for longer strings (German, French, Portuguese) and CJK scripts (`zh-rCN`, `ko`, `ja`), including the bottom navigation bar and keyboard.
+- **Verification criteria:**
+  - Switching the device language to any of the 8 supported locales displays the entire app and keyboard in that language; switching to an unsupported locale (e.g., Italian) falls back cleanly to English.
+
+### Phase 10: Visual Polish, QA & Signed Release Build
+**Goal:** Leave Stood Keyboard finished, tested, and signed for real-device installation or Google Play release.
+- **Deliverables:**
+  - Final app icon, Material 3 polish (light/dark themes), and accessibility review.
+  - Unit and instrumented test suite covering translation, profiles, localization, and audio pipeline.
+  - Signed Release configuration (APK and AAB) using the developer's existing keystore and physical-device QA checklist.
+- **Verification criteria:**
+  - Clean install of the signed APK/AAB on a real Android phone, working 100% offline end-to-end and passing the full QA checklist.
+
+---
+
+## Block B — Product 2: Stood Dub (Chromium Extension + Local PC Server)
+
+### Phase 11: Local CPU Dubbing Pipeline (CLI/Offline)
+**Goal:** Validate quality and latency of the full CPU dubbing pipeline before building the networked server.
+- **Deliverables:**
+  - Python project managed with `uv`.
+  - Modular CPU pipeline: `silero-vad` (voice segmentation) → `faster-whisper` (STT) → local translation (`CTranslate2`/Opus-MT) → automatic speaker voice reference extraction → `neutts-mini-1` (cloned TTS).
+  - CLI script that processes a test audio/video file and reports per-stage timings.
+- **Verification criteria:**
+  - Processing an English clip on a standard CPU outputs Spanish dubbed audio preserving the original speaker's timbre with measured per-segment latency (~2–4 s).
+
+### Phase 12: Local FastAPI Server + Streaming WebSocket
+**Goal:** Expose the local pipeline as a low-latency service ready to receive live browser audio.
+- **Deliverables:**
+  - FastAPI + Uvicorn server listening on `127.0.0.1` with REST endpoints (status, available models, config) and bidirectional audio WebSocket.
+  - Chunked streaming processing with async queue, multi-session/cancellation handling, and memory cleanup on disconnect.
+  - Automated test client simulating a continuous audio stream and measuring latency and stability.
+- **Verification criteria:**
+  - The server sustains at least 10 minutes of continuous streaming without memory leaks or audio queue stalls.
+
+### Phase 13: Chromium Extension MVP (Audio Capture & Replacement)
+**Goal:** Connect Chromium browsers (Chrome, Brave, Edge) to the local server to dub any tab playing video.
+- **Deliverables:**
+  - Manifest V3 extension (TypeScript + Vite).
+  - Active-tab audio capture (`chrome.tabCapture` + Offscreen Document + Web Audio API), original audio muting (with optional ducking), and continuous playback of dubbed audio received over WebSocket.
+  - Control popup: server connection status, source (auto/manual) and target language selectors, original volume control, and Enable/Disable toggle.
+- **Verification criteria:**
+  - Open a YouTube video (or another `<video>` page) in Chrome/Brave/Edge, enable the extension, and hear continuous dubbing in the original speaker's cloned voice.
+
+### Phase 14: Video Delay Buffer Sync & Livestream Mode
+**Goal:** Reduce audio/video drift via video buffering where supported, with reliable fallback for livestreams.
+- **Deliverables:**
+  - Content Script detecting `<video>` elements and applying controlled playback buffering/delay to align video and dubbed audio on compatible VOD videos.
+  - Automatic detection of livestreams or unsupported players with seamless fallback to "no-buffer mode" (~2–4 s natural delay).
+  - Popup controls to toggle synced/live mode and manually tune offset (ms).
+- **Verification criteria:**
+  - On compatible VOD videos, image and dubbed voice align acceptably; on livestreams or non-bufferable players, playback never stalls and audio flows with natural latency.
+
+### Phase 15: Windows/Linux Installers & GitHub Documentation (Local Server)
+**Goal:** Make it easy for anyone on Windows or Linux to set up and run the local server from GitHub.
+- **Deliverables:**
+  - One-step install and start scripts for **Windows** (`.bat`/PowerShell) and **Linux** (`bash`), including requirement checks and automatic model download.
+  - Comprehensive GitHub `README.md`: CPU/RAM requirements, step-by-step setup (Windows and Linux), connecting the extension, and troubleshooting.
+- **Verification criteria:**
+  - Clean setup from scratch on both Linux and Windows following only the `README.md` instructions leaves the server ready and responding to the extension.
+
+### Phase 16: Chrome Web Store Packaging & Validation (Extension)
+**Goal:** Prepare the extension for publication in the official Chromium extension store.
+- **Deliverables:**
+  - Icons, promotional screenshots, clear store description, and privacy policy (100% local processing).
+  - Minimum-permissions audit of `manifest.json` and removal of Manifest V3 warnings.
+  - Production `.zip` package generated by a build script.
+- **Verification criteria:**
+  - The final `.zip` loads and passes full tests in Chrome, Brave, and Edge with zero console or Manifest V3 errors/warnings, ready for Chrome Web Store submission.

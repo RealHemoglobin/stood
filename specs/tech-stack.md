@@ -1,5 +1,7 @@
 # Stack Tecnológico — Stood
 
+> 🌐 **Idioma:** Español | [English](tech-stack.en.md)
+
 > **Regla de Gobernanza del Stack:** Todo componente, librería, modelo de IA, runtime o herramienta usada en el proyecto debe figurar en este documento. **Antes de introducir cualquier nueva tecnología o dependencia que no esté aquí listada, se debe proponer, justificar y validar explícitamente**, actualizando este archivo tras su aprobación.
 
 ---

@@ -1,0 +1,17 @@
+package com.quantizity.stoodKeyboard.data.repository
+
+import com.quantizity.stoodKeyboard.data.preferences.AppPreferencesDataSource
+import com.quantizity.stoodKeyboard.domain.model.AppSettings
+import com.quantizity.stoodKeyboard.domain.model.ThemeMode
+import com.quantizity.stoodKeyboard.domain.repository.SettingsRepository
+import kotlinx.coroutines.flow.Flow
+
+class DataStoreSettingsRepository(
+    private val preferencesDataSource: AppPreferencesDataSource,
+) : SettingsRepository {
+    override val settings: Flow<AppSettings> = preferencesDataSource.settings
+
+    override suspend fun setThemeMode(mode: ThemeMode) {
+        preferencesDataSource.setThemeMode(mode)
+    }
+}

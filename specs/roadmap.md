@@ -1,19 +1,21 @@
 # Roadmap de Desarrollo — Stood
 
+> 🌐 **Idioma:** Español | [English](roadmap.en.md)
+
 El desarrollo se divide en **dos productos secuenciales**, organizados en fases pequeñas, completas, medibles y revisables. No se iniciará el Producto 2 hasta que el Producto 1 esté terminado, probado y listo para instalar en un teléfono Android real.
 
 ---
 
 ## Bloque A — Producto 1: Stood Keyboard (Android)
 
-### Fase 1: Esqueleto Android y arquitectura base
+### ✅ Fase 1: Esqueleto Android y arquitectura base *(Completada)*
 **Objetivo:** Crear la estructura limpia del proyecto Android lista para desarrollo modular y pruebas en `arm64-v8a`.
 - **Entregables:**
-  - Proyecto Android (Kotlin + Jetpack Compose Material 3 + Gradle Kotlin DSL, `minSdk 26`, `targetSdk 35`, ABI `arm64-v8a`).
-  - Estructura de paquetes (UI, dominio, audio, persistencia con DataStore) y `.gitignore`.
-  - Navegación base de la app (pantalla principal, perfiles de voz, idiomas y ajustes).
+  - [x] Proyecto Android (Kotlin + Jetpack Compose Material 3 + Gradle Kotlin DSL, `minSdk 26`, `targetSdk 35`, ABI `arm64-v8a`).
+  - [x] Estructura de paquetes (UI, dominio, audio, persistencia con DataStore) y `.gitignore`.
+  - [x] Navegación base de la app (pantalla principal, perfiles de voz, idiomas y ajustes).
 - **Criterios de verificación:**
-  - El proyecto compila sin errores, pasa los tests unitarios base y arranca correctamente en un dispositivo o emulador `arm64-v8a`.
+  - [x] El proyecto compila sin errores, pasa los tests unitarios base y arranca correctamente en un dispositivo o emulador `arm64-v8a`.
 
 ### Fase 2: Integración nativa de NeuTTS Mini 1 (NDK/JNI)
 **Objetivo:** Compilar e integrar `libneutts.so` y lograr síntesis de voz 100 % offline en CPU.
@@ -79,11 +81,21 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - Un usuario nuevo puede completar la configuración inicial paso a paso sin consultar documentación externa, y la app resiste cambios rápidos de app/teclado sin crashes.
 
-### Fase 9: Pulido visual, QA y build Release firmado
+### Fase 9: Internacionalización (i18n) y localización de la interfaz
+**Objetivo:** Traducir toda la interfaz de Stood Keyboard (app, onboarding y teclado) a los 8 idiomas objetivo, usando **inglés** como idioma por defecto si el del dispositivo no está disponible.
+- **Entregables:**
+  - Recurso base en inglés (`res/values/strings.xml`) como *fallback* por defecto para cualquier idioma no soportado.
+  - Recursos localizados (`strings.xml`) para: español (`es`), francés (`fr`), portugués de Portugal (`pt-rPT`), alemán (`de`), chino mandarín (`zh-rCN`), coreano (`ko`) y japonés (`ja`).
+  - Configuración de idiomas por app (`res/xml/locales_config.xml`) compatible con el selector de idioma de Android 13+ y comprobación de que ningún texto visible queda *hardcodeado* en código.
+  - Revisión de ajuste visual en textos largos (alemán, francés, portugués) y escrituras CJK (`zh-rCN`, `ko`, `ja`), incluyendo la barra de navegación inferior y el teclado.
+- **Criterios de verificación:**
+  - Al cambiar el idioma del dispositivo a cualquiera de los 8 idiomas soportados, toda la app y el teclado se muestran correctamente en ese idioma; con un idioma no soportado (p. ej. italiano), la app recurre automáticamente al inglés.
+
+### Fase 10: Pulido visual, QA y build Release firmado
 **Objetivo:** Dejar Stood Keyboard terminado, probado y firmado para instalación en teléfonos reales o publicación en Google Play.
 - **Entregables:**
   - Icono final de la app, pulido de tema Material 3 (modo claro/oscuro) y revisión de accesibilidad.
-  - Suite de tests unitarios e instrumentados cubriendo traducción, perfiles y pipeline de audio.
+  - Suite de tests unitarios e instrumentados cubriendo traducción, perfiles, localización y pipeline de audio.
   - Configuración de firma Release (APK y AAB) con el keystore existente del desarrollador y checklist de QA en dispositivo físico.
 - **Criterios de verificación:**
   - Instalación limpia del APK/AAB firmado en un teléfono Android real, funcionando 100 % offline de principio a fin y superando el checklist completo de QA.
@@ -92,7 +104,7 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 
 ## Bloque B — Producto 2: Stood Dub (Extensión Chromium + Servidor Local PC)
 
-### Fase 10: Pipeline local de doblaje en CPU (CLI/Offline)
+### Fase 11: Pipeline local de doblaje en CPU (CLI/Offline)
 **Objetivo:** Validar la calidad y latencia del pipeline completo de doblaje en CPU antes de construir el servidor en red.
 - **Entregables:**
   - Proyecto Python gestionado con `uv`.
@@ -101,7 +113,7 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - Al procesar un clip en inglés en CPU estándar, genera un audio doblado en español manteniendo el timbre del locutor original y con latencia total por segmento medida (~2–4 s).
 
-### Fase 11: Servidor local FastAPI + WebSocket en streaming
+### Fase 12: Servidor local FastAPI + WebSocket en streaming
 **Objetivo:** Exponer el pipeline local como un servicio de baja latencia listo para recibir audio en vivo desde el navegador.
 - **Entregables:**
   - Servidor FastAPI + Uvicorn escuchando en `127.0.0.1` con endpoints REST (estado, modelos disponibles, configuración) y WebSocket bidireccional de audio.
@@ -110,7 +122,7 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - El servidor mantiene una sesión de streaming continuo durante al menos 10 minutos sin fugas de memoria ni cortes en la cola de audio.
 
-### Fase 12: Extensión Chromium MVP (captura y sustitución de audio)
+### Fase 13: Extensión Chromium MVP (captura y sustitución de audio)
 **Objetivo:** Conectar navegadores Chromium (Chrome, Brave, Edge) con el servidor local para doblar cualquier pestaña con vídeo.
 - **Entregables:**
   - Extensión Manifest V3 (TypeScript + Vite).
@@ -119,7 +131,7 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - Abrir un vídeo en YouTube (u otra web con `<video>`) en Chrome/Brave/Edge, activar la extensión y escuchar el doblaje continuo con la voz clonada del locutor.
 
-### Fase 13: Sincronización de vídeo mediante buffer de retardo y modo directos
+### Fase 14: Sincronización de vídeo mediante buffer de retardo y modo directos
 **Objetivo:** Reducir el desfase visual-sonoro mediante buffer de vídeo cuando el reproductor lo permita, manteniendo fallback fiable para directos.
 - **Entregables:**
   - Content Script que detecta elementos `<video>` e implementa buffer/retardo controlado de reproducción para alinear imagen y audio doblado en vídeos VOD compatibles.
@@ -128,7 +140,7 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - En vídeos VOD compatibles la imagen se sincroniza aceptablemente con la voz doblada; en directos o reproductores no bufferizables el vídeo no se bloquea y el audio sigue fluyendo con el retardo natural.
 
-### Fase 14: Instaladores Windows/Linux y documentación GitHub (Servidor Local)
+### Fase 15: Instaladores Windows/Linux y documentación GitHub (Servidor Local)
 **Objetivo:** Facilitar que cualquier usuario en Windows o Linux pueda montar y ejecutar el servidor local desde GitHub sin conocimientos avanzados.
 - **Entregables:**
   - Scripts de instalación y arranque en 1 paso para **Windows** (`.bat`/PowerShell) y **Linux** (`bash`), incluyendo comprobación de requisitos y descarga automática de modelos.
@@ -136,7 +148,7 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - Instalación limpia desde cero en Linux y en Windows siguiendo únicamente las instrucciones del `README.md`, dejando el servidor listo y respondiendo a la extensión.
 
-### Fase 15: Empaquetado y validación para Chrome Web Store (Extensión)
+### Fase 16: Empaquetado y validación para Chrome Web Store (Extensión)
 **Objetivo:** Dejar la extensión lista para publicarse en el catálogo oficial de extensiones de navegadores Chromium.
 - **Entregables:**
   - Iconos, capturas promocionales, descripción clara y política de privacidad (procesamiento 100 % local).
