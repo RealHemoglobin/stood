@@ -1,0 +1,146 @@
+# Roadmap de Desarrollo — Stood
+
+El desarrollo se divide en **dos productos secuenciales**, organizados en fases pequeñas, completas, medibles y revisables. No se iniciará el Producto 2 hasta que el Producto 1 esté terminado, probado y listo para instalar en un teléfono Android real.
+
+---
+
+## Bloque A — Producto 1: Stood Keyboard (Android)
+
+### Fase 1: Esqueleto Android y arquitectura base
+**Objetivo:** Crear la estructura limpia del proyecto Android lista para desarrollo modular y pruebas en `arm64-v8a`.
+- **Entregables:**
+  - Proyecto Android (Kotlin + Jetpack Compose Material 3 + Gradle Kotlin DSL, `minSdk 26`, `targetSdk 35`, ABI `arm64-v8a`).
+  - Estructura de paquetes (UI, dominio, audio, persistencia con DataStore) y `.gitignore`.
+  - Navegación base de la app (pantalla principal, perfiles de voz, idiomas y ajustes).
+- **Criterios de verificación:**
+  - El proyecto compila sin errores, pasa los tests unitarios base y arranca correctamente en un dispositivo o emulador `arm64-v8a`.
+
+### Fase 2: Integración nativa de NeuTTS Mini 1 (NDK/JNI)
+**Objetivo:** Compilar e integrar `libneutts.so` y lograr síntesis de voz 100 % offline en CPU.
+- **Entregables:**
+  - Compilación e integración de `libneutts.so` vía Android NDK/CMake y puente JNI hacia Kotlin.
+  - Carga local de los pesos cuantizados de `neutts-mini-1` en memoria.
+  - Pantalla mínima de prueba ("Texto → Sintetizar y reproducir") con medición de latencia.
+- **Criterios de verificación:**
+  - Al pulsar el botón de prueba en modo avión (sin internet), la app genera y reproduce audio audible a partir de texto en CPU y muestra el tiempo de síntesis.
+
+### Fase 3: Grabación de voz, perfiles y clonación local
+**Objetivo:** Permitir al usuario grabar o importar su propia voz y usarla como referencia local para sintetizar texto.
+- **Entregables:**
+  - Grabador de audio (`AudioRecord` PCM 16-bit) con indicador de nivel y texto guía de 5–15 s.
+  - Importación de un archivo de audio existente como referencia vocal.
+  - Gestión de perfiles de voz (crear, renombrar, seleccionar por defecto, eliminar) en almacenamiento privado de la app.
+  - Prueba rápida de voz clonada en los idiomas soportados.
+- **Criterios de verificación:**
+  - El usuario graba su voz en menos de 1 minuto, la guarda como perfil y escucha frases sintetizadas en español e inglés con su timbre vocal.
+
+### Fase 4: Traducción local on-device (ML Kit)
+**Objetivo:** Traducir texto entre los 9 idiomas soportados por `neutts-mini-1` de forma 100 % offline.
+- **Entregables:**
+  - Integración de Google ML Kit On-Device Translation.
+  - Pantalla de gestión de idiomas: ver estado, descargar y eliminar paquetes de idiomas con indicador de progreso y espacio ocupado.
+  - Servicio de traducción local con detección/selección de idioma origen y destino.
+- **Criterios de verificación:**
+  - Con los paquetes descargados y el dispositivo en modo avión, traducir frases entre español, inglés y un tercer idioma devuelve traducciones correctas en menos de 1 segundo.
+
+### Fase 5: Pipeline completo en app y compartición de audio
+**Objetivo:** Encadenar `Texto → Traducción → Voz clonada → Archivo ligero compartible` desde la app principal.
+- **Entregables:**
+  - Integración del flujo completo (texto en idioma A → traducción a idioma B → síntesis con el perfil de voz activo).
+  - Codificación del audio resultante a formato ligero compatible con mensajería (`.m4a` AAC o `.ogg` Opus mediante `MediaCodec`/`MediaMuxer`).
+  - Reproductor de vista previa y compartición mediante `FileProvider` + `Intent.ACTION_SEND`.
+- **Criterios de verificación:**
+  - Escribir en español en la app, generar el audio traducido con la voz clonada y enviarlo correctamente a WhatsApp y Telegram como audio reproducible.
+
+### Fase 6: Teclado Android base (`InputMethodService`)
+**Objetivo:** Implementar el teclado instalable de Android operativo para escritura normal en cualquier app.
+- **Entregables:**
+  - Servicio `InputMethodService` registrado en el sistema Android.
+  - Teclado QWERTY ligero (letras, mayúsculas, números/símbolos básicos, borrado, espacio, enter y botón de cambio rápido al teclado anterior).
+  - Modo de composición de texto listo para conectarse a la barra de acciones de voz.
+- **Criterios de verificación:**
+  - Activar Stood Keyboard en los ajustes de Android, escribir mensajes en WhatsApp y Telegram sin lags ni cierres y volver al teclado habitual en un toque.
+
+### Fase 7: Voz traducida y envío directo desde el teclado
+**Objetivo:** Integrar traducción, síntesis clonada y envío de audio directamente en la barra superior del teclado.
+- **Entregables:**
+  - Barra superior en el teclado con selector rápido de idioma origen → destino, perfil de voz activo y botón "Traducir y generar audio".
+  - Ejecución asíncrona del pipeline con indicador visual de progreso y botón de cancelar/preescuchar.
+  - Envío del audio: intento mediante `InputConnection.commitContent` en apps compatibles y fallback directo vía `Intent.ACTION_SEND` hacia la app activa.
+- **Criterios de verificación:**
+  - Desde una conversación en WhatsApp y Telegram, escribir una frase en español en Stood Keyboard, pulsar el botón de voz traducida y enviar el audio con la voz clonada sin fricción.
+
+### Fase 8: Onboarding, gestión del modelo y estabilidad
+**Objetivo:** Garantizar una primera experiencia clara y un comportamiento robusto en uso diario.
+- **Entregables:**
+  - Flujo de onboarding guiado: permisos de micrófono, activación del teclado en ajustes, verificación/descarga inicial de `neutts-mini-1` y creación del primer perfil de voz.
+  - Gestión de memoria del motor nativo (liberación en segundo plano, prevención de OOM y cancelación limpia de síntesis en curso).
+  - Mensajes de error claros y recuperación ante falta de espacio o idioma no descargado.
+- **Criterios de verificación:**
+  - Un usuario nuevo puede completar la configuración inicial paso a paso sin consultar documentación externa, y la app resiste cambios rápidos de app/teclado sin crashes.
+
+### Fase 9: Pulido visual, QA y build Release firmado
+**Objetivo:** Dejar Stood Keyboard terminado, probado y firmado para instalación en teléfonos reales o publicación en Google Play.
+- **Entregables:**
+  - Icono final de la app, pulido de tema Material 3 (modo claro/oscuro) y revisión de accesibilidad.
+  - Suite de tests unitarios e instrumentados cubriendo traducción, perfiles y pipeline de audio.
+  - Configuración de firma Release (APK y AAB) con el keystore existente del desarrollador y checklist de QA en dispositivo físico.
+- **Criterios de verificación:**
+  - Instalación limpia del APK/AAB firmado en un teléfono Android real, funcionando 100 % offline de principio a fin y superando el checklist completo de QA.
+
+---
+
+## Bloque B — Producto 2: Stood Dub (Extensión Chromium + Servidor Local PC)
+
+### Fase 10: Pipeline local de doblaje en CPU (CLI/Offline)
+**Objetivo:** Validar la calidad y latencia del pipeline completo de doblaje en CPU antes de construir el servidor en red.
+- **Entregables:**
+  - Proyecto Python gestionado con `uv`.
+  - Pipeline modular en CPU: `silero-vad` (segmentación de voz) → `faster-whisper` (STT) → traducción local (`CTranslate2`/Opus-MT) → extracción automática de muestra de voz del locutor → `neutts-mini-1` (TTS clonado).
+  - Script CLI que procesa un archivo de audio/vídeo de prueba y reporta tiempos por etapa.
+- **Criterios de verificación:**
+  - Al procesar un clip en inglés en CPU estándar, genera un audio doblado en español manteniendo el timbre del locutor original y con latencia total por segmento medida (~2–4 s).
+
+### Fase 11: Servidor local FastAPI + WebSocket en streaming
+**Objetivo:** Exponer el pipeline local como un servicio de baja latencia listo para recibir audio en vivo desde el navegador.
+- **Entregables:**
+  - Servidor FastAPI + Uvicorn escuchando en `127.0.0.1` con endpoints REST (estado, modelos disponibles, configuración) y WebSocket bidireccional de audio.
+  - Procesamiento en streaming por chunks con cola asíncrona, control de sesiones múltiples/cancelación y limpieza de memoria al desconectar.
+  - Cliente de prueba automatizado que simula un stream de audio continuo y mide latencia y estabilidad.
+- **Criterios de verificación:**
+  - El servidor mantiene una sesión de streaming continuo durante al menos 10 minutos sin fugas de memoria ni cortes en la cola de audio.
+
+### Fase 12: Extensión Chromium MVP (captura y sustitución de audio)
+**Objetivo:** Conectar navegadores Chromium (Chrome, Brave, Edge) con el servidor local para doblar cualquier pestaña con vídeo.
+- **Entregables:**
+  - Extensión Manifest V3 (TypeScript + Vite).
+  - Captura de audio de la pestaña activa (`chrome.tabCapture` + Offscreen Document + Web Audio API), silenciado del audio original (con opción de volumen de fondo / ducking) y reproducción continua del audio doblado recibido por WebSocket.
+  - Popup de control: estado de conexión con el servidor local, selector de idioma origen (auto/manual) y destino, volumen original y botón Activar/Desactivar.
+- **Criterios de verificación:**
+  - Abrir un vídeo en YouTube (u otra web con `<video>`) en Chrome/Brave/Edge, activar la extensión y escuchar el doblaje continuo con la voz clonada del locutor.
+
+### Fase 13: Sincronización de vídeo mediante buffer de retardo y modo directos
+**Objetivo:** Reducir el desfase visual-sonoro mediante buffer de vídeo cuando el reproductor lo permita, manteniendo fallback fiable para directos.
+- **Entregables:**
+  - Content Script que detecta elementos `<video>` e implementa buffer/retardo controlado de reproducción para alinear imagen y audio doblado en vídeos VOD compatibles.
+  - Detección automática de directos o reproductores incompatibles con cambio transparente a "modo sin buffer" (retardo natural de ~2–4 s).
+  - Controles en el popup para alternar modo sincronizado/directo y ajustar manualmente el offset (en ms).
+- **Criterios de verificación:**
+  - En vídeos VOD compatibles la imagen se sincroniza aceptablemente con la voz doblada; en directos o reproductores no bufferizables el vídeo no se bloquea y el audio sigue fluyendo con el retardo natural.
+
+### Fase 14: Instaladores Windows/Linux y documentación GitHub (Servidor Local)
+**Objetivo:** Facilitar que cualquier usuario en Windows o Linux pueda montar y ejecutar el servidor local desde GitHub sin conocimientos avanzados.
+- **Entregables:**
+  - Scripts de instalación y arranque en 1 paso para **Windows** (`.bat`/PowerShell) y **Linux** (`bash`), incluyendo comprobación de requisitos y descarga automática de modelos.
+  - `README.md` completo en GitHub: requisitos de CPU/RAM, guía paso a paso (Windows y Linux), cómo conectar la extensión y solución de problemas frecuentes.
+- **Criterios de verificación:**
+  - Instalación limpia desde cero en Linux y en Windows siguiendo únicamente las instrucciones del `README.md`, dejando el servidor listo y respondiendo a la extensión.
+
+### Fase 15: Empaquetado y validación para Chrome Web Store (Extensión)
+**Objetivo:** Dejar la extensión lista para publicarse en el catálogo oficial de extensiones de navegadores Chromium.
+- **Entregables:**
+  - Iconos, capturas promocionales, descripción clara y política de privacidad (procesamiento 100 % local).
+  - Auditoría de permisos mínimos en `manifest.json` y eliminación de advertencias de Manifest V3.
+  - Paquete `.zip` de producción generado por script de build.
+- **Criterios de verificación:**
+  - El `.zip` final se carga y supera pruebas completas en Chrome, Brave y Edge sin errores ni advertencias de consola o Manifest V3, listo para subir al Chrome Web Store.
