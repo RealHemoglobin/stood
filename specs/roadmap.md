@@ -26,15 +26,15 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - [x] Al pulsar el botón de prueba en modo avión (sin internet), la app genera y reproduce audio audible a partir de texto en CPU y muestra el tiempo de síntesis.
 
-### Fase 3: Grabación de voz, perfiles y clonación local
+### ✅ Fase 3: Grabación de voz, perfiles y clonación local *(Completada)*
 **Objetivo:** Permitir al usuario grabar o importar su propia voz y usarla como referencia local para sintetizar texto.
 - **Entregables:**
-  - Grabador de audio (`AudioRecord` PCM 16-bit) con indicador de nivel y texto guía de 5–15 s.
-  - Importación de un archivo de audio existente como referencia vocal.
-  - Gestión de perfiles de voz (crear, renombrar, seleccionar por defecto, eliminar) en almacenamiento privado de la app.
-  - Prueba rápida de voz clonada en los idiomas soportados.
+  - [x] Grabador de audio (`AudioRecord` PCM 16-bit) con indicador de nivel y texto guía de 5–15 s.
+  - [x] Importación de un archivo de audio existente como referencia vocal.
+  - [x] Gestión de perfiles de voz (crear, renombrar, seleccionar por defecto, eliminar) en almacenamiento privado de la app.
+  - [x] Prueba rápida de voz clonada en los idiomas soportados.
 - **Criterios de verificación:**
-  - El usuario graba su voz en menos de 1 minuto, la guarda como perfil y escucha frases sintetizadas en español e inglés con su timbre vocal.
+  - [x] El usuario graba su voz en menos de 1 minuto, la guarda como perfil y escucha frases sintetizadas en español e inglés con su timbre vocal.
 
 ### Fase 4: Traducción local on-device (ML Kit)
 **Objetivo:** Traducir texto entre los 9 idiomas soportados por `neutts-mini-1` de forma 100 % offline.

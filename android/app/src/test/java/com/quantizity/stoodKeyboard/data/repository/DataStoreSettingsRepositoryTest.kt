@@ -46,4 +46,16 @@ class DataStoreSettingsRepositoryTest {
         repository.setThemeMode(ThemeMode.LIGHT)
         assertEquals(ThemeMode.LIGHT, repository.settings.first().themeMode)
     }
+
+    @Test
+    fun `persists and clears active voice profile id`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = createRepository(backgroundScope)
+
+        assertEquals(null, repository.settings.first().activeVoiceProfileId)
+        repository.setActiveVoiceProfileId("profile-abc")
+        assertEquals("profile-abc", repository.settings.first().activeVoiceProfileId)
+
+        repository.setActiveVoiceProfileId(null)
+        assertEquals(null, repository.settings.first().activeVoiceProfileId)
+    }
 }

@@ -4,6 +4,9 @@ import com.quantizity.stoodKeyboard.domain.model.SupportedLanguage
 import com.quantizity.stoodKeyboard.domain.tts.SynthesisResult
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngine
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngineState
+import com.quantizity.stoodKeyboard.domain.tts.VoiceCreationResult
+import com.quantizity.stoodKeyboard.domain.tts.VoiceQualityWarning
+import com.quantizity.stoodKeyboard.domain.tts.VoiceReference
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
 import kotlin.math.max
 
 class NeuTtsEngine(
@@ -30,7 +34,7 @@ class NeuTtsEngine(
     private var bridge: NeuTtsNativeBridge? = null
     private var nativeHandle: Long = 0L
     private var modelPaths: NeuTtsModelPaths? = null
-    private var activeVoicePath: String? = null
+    private var activeVoiceKey: String? = null
 
     override suspend fun initialize() {
         mutex.withLock {
@@ -66,7 +70,7 @@ class NeuTtsEngine(
                             }
                             nativeHandle = handle
                             modelPaths = assetsResult.paths
-                            activeVoicePath = null
+                            activeVoiceKey = null
                         }
                     }.onSuccess {
                         _state.value = TtsEngineState.Ready
@@ -84,6 +88,7 @@ class NeuTtsEngine(
     override suspend fun synthesize(
         text: String,
         language: SupportedLanguage,
+        voiceReference: VoiceReference?,
     ): Result<SynthesisResult> = mutex.withLock {
         val cleaned = text.trim()
         if (cleaned.isEmpty()) {
@@ -97,23 +102,29 @@ class NeuTtsEngine(
             return Result.failure(IllegalStateException("El motor TTS no está inicializado."))
         }
 
-        val voiceEntry = paths.resolveVoice(language.code)
-            ?: return Result.failure(
-                IllegalStateException("No se encontró ninguna voz de referencia (.mtv) en ${paths.voicesDir.absolutePath}."),
+        val resolvedReference = voiceReference ?: paths.resolveVoice(language.code)?.let { (file, spec) ->
+            VoiceReference(
+                filePath = file.absolutePath,
+                transcript = spec.transcript,
+                languageCode = spec.languageCode,
             )
+        } ?: return Result.failure(
+            IllegalStateException("No se encontró ninguna voz de referencia (.mtv) en ${paths.voicesDir.absolutePath}."),
+        )
+
+        val voiceKey = "${resolvedReference.filePath}|${resolvedReference.languageCode}|${resolvedReference.transcript}"
 
         _state.value = TtsEngineState.Synthesizing
         return try {
             val result = withContext(computeDispatcher) {
-                val (voiceFile, voiceSpec) = voiceEntry
-                if (activeVoicePath != voiceFile.absolutePath) {
+                if (activeVoiceKey != voiceKey) {
                     currentBridge.openVoice(
                         handle = handle,
-                        voicePath = voiceFile.absolutePath,
-                        transcript = voiceSpec.transcript,
-                        language = voiceSpec.languageCode,
+                        voicePath = resolvedReference.filePath,
+                        transcript = resolvedReference.transcript,
+                        language = resolvedReference.languageCode,
                     )
-                    activeVoicePath = voiceFile.absolutePath
+                    activeVoiceKey = voiceKey
                 }
 
                 val startNs = nanoTimeProvider()
@@ -141,6 +152,68 @@ class NeuTtsEngine(
         }
     }
 
+    override suspend fun createVoice(
+        pcm16: ShortArray,
+        sampleRateHz: Int,
+        transcript: String,
+        language: SupportedLanguage,
+        outputFilePath: String,
+    ): Result<VoiceCreationResult> = mutex.withLock {
+        val cleanedTranscript = transcript.trim()
+        if (pcm16.isEmpty()) {
+            return Result.failure(IllegalArgumentException("El audio de referencia está vacío."))
+        }
+        if (cleanedTranscript.isEmpty()) {
+            return Result.failure(IllegalArgumentException("La transcripción de referencia no puede estar vacía."))
+        }
+
+        val currentBridge = bridge
+        val handle = nativeHandle
+        if (currentBridge == null || handle == 0L) {
+            return Result.failure(IllegalStateException("El motor TTS no está inicializado."))
+        }
+
+        val encoderFile = withContext(ioDispatcher) {
+            modelPaths?.encoderFile?.takeIf { it.isFile && it.length() > 0L }
+                ?: modelStorage.resolveEncoderFile()
+        } ?: return Result.failure(
+            IllegalStateException(
+                "Falta ${NeuTtsModelStorage.VOICE_ENCODER_FILE_NAME} en ${modelStorage.modelDir.absolutePath}. " +
+                    "Colócalo en assets/neutts/ o envíalo vía adb push para crear perfiles de voz.",
+            ),
+        )
+
+        return try {
+            val result = withContext(computeDispatcher) {
+                File(outputFilePath).parentFile?.mkdirs()
+                val startNs = nanoTimeProvider()
+                val warningsMask = currentBridge.createVoice(
+                    handle = handle,
+                    encoderPath = encoderFile.absolutePath,
+                    pcm16 = pcm16,
+                    sampleRateHz = sampleRateHz,
+                    transcript = cleanedTranscript,
+                    language = language.code,
+                    outputPath = outputFilePath,
+                )
+                val elapsedMs = max(0L, (nanoTimeProvider() - startNs) / 1_000_000L)
+                VoiceCreationResult(
+                    mtvFilePath = outputFilePath,
+                    warnings = VoiceQualityWarning.fromBitmask(warningsMask),
+                    creationTimeMs = elapsedMs,
+                )
+            }
+            Result.success(result)
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    override fun isVoiceEncoderAvailable(): Boolean =
+        modelPaths?.encoderFile?.let { it.isFile && it.length() > 0L }
+            ?: modelStorage.resolveEncoderFile()?.let { it.isFile && it.length() > 0L }
+            ?: false
+
     override fun release() {
         releaseInternal()
         _state.value = TtsEngineState.Uninitialized
@@ -149,7 +222,7 @@ class NeuTtsEngine(
     private fun releaseInternal() {
         val handle = nativeHandle
         nativeHandle = 0L
-        activeVoicePath = null
+        activeVoiceKey = null
         modelPaths = null
         if (handle != 0L) {
             runCatching { bridge?.destroy(handle) }

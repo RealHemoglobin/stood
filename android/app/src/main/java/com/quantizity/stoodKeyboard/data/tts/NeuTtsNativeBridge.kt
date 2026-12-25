@@ -18,6 +18,16 @@ interface NeuTtsNativeBridge {
         language: String,
     )
 
+    fun createVoice(
+        handle: Long,
+        encoderPath: String,
+        pcm16: ShortArray,
+        sampleRateHz: Int,
+        transcript: String,
+        language: String,
+        outputPath: String,
+    ): Int
+
     fun synthesize(
         handle: Long,
         text: String,
@@ -51,6 +61,24 @@ class JniNeuTtsNativeBridge : NeuTtsNativeBridge {
         language: String,
     ) = nativeOpenVoice(handle, voicePath, transcript, language)
 
+    override fun createVoice(
+        handle: Long,
+        encoderPath: String,
+        pcm16: ShortArray,
+        sampleRateHz: Int,
+        transcript: String,
+        language: String,
+        outputPath: String,
+    ): Int = nativeCreateVoice(
+        handle = handle,
+        encoderPath = encoderPath,
+        pcm16 = pcm16,
+        sampleRate = sampleRateHz,
+        transcript = transcript,
+        language = language,
+        outPath = outputPath,
+    )
+
     override fun synthesize(
         handle: Long,
         text: String,
@@ -74,6 +102,16 @@ class JniNeuTtsNativeBridge : NeuTtsNativeBridge {
         transcript: String,
         language: String,
     )
+
+    private external fun nativeCreateVoice(
+        handle: Long,
+        encoderPath: String,
+        pcm16: ShortArray,
+        sampleRate: Int,
+        transcript: String,
+        language: String,
+        outPath: String,
+    ): Int
 
     private external fun nativeSynthesize(
         handle: Long,

@@ -14,4 +14,8 @@ class DataStoreSettingsRepository(
     override suspend fun setThemeMode(mode: ThemeMode) {
         preferencesDataSource.setThemeMode(mode)
     }
+
+    override suspend fun setActiveVoiceProfileId(profileId: String?) {
+        preferencesDataSource.setActiveVoiceProfileId(profileId)
+    }
 }

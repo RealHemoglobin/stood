@@ -5,11 +5,15 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.quantizity.stoodKeyboard.audio.AudioPlayer
 import com.quantizity.stoodKeyboard.domain.model.SupportedLanguage
+import com.quantizity.stoodKeyboard.domain.model.VoiceProfile
+import com.quantizity.stoodKeyboard.domain.repository.SettingsRepository
+import com.quantizity.stoodKeyboard.domain.repository.VoiceProfileRepository
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngine
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngineState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -17,6 +21,7 @@ data class HomeUiState(
     val engineState: TtsEngineState = TtsEngineState.Uninitialized,
     val inputText: String = DEFAULT_SAMPLE_TEXT,
     val selectedLanguage: SupportedLanguage = SupportedLanguage.ES,
+    val activeVoiceProfile: VoiceProfile? = null,
     val isPlaying: Boolean = false,
     val lastSynthesisTimeMs: Long? = null,
     val lastAudioDurationMs: Long? = null,
@@ -40,6 +45,9 @@ data class HomeUiState(
 class HomeViewModel(
     private val ttsEngine: TtsEngine,
     private val audioPlayer: AudioPlayer,
+    private val voiceProfileRepository: VoiceProfileRepository? = null,
+    private val settingsRepository: SettingsRepository? = null,
+    private val builtInProfilesProvider: () -> List<VoiceProfile> = { emptyList() },
     autoInitialize: Boolean = true,
 ) : ViewModel() {
 
@@ -49,12 +57,38 @@ class HomeViewModel(
     init {
         viewModelScope.launch {
             ttsEngine.state.collect { engineState ->
-                _uiState.update { it.copy(engineState = engineState) }
+                _uiState.update { state ->
+                    state.copy(
+                        engineState = engineState,
+                        activeVoiceProfile = state.activeVoiceProfile
+                            ?: if (engineState is TtsEngineState.Ready) {
+                                builtInProfilesProvider().firstOrNull()
+                            } else {
+                                null
+                            },
+                    )
+                }
             }
         }
         viewModelScope.launch {
             audioPlayer.isPlaying.collect { playing ->
                 _uiState.update { it.copy(isPlaying = playing) }
+            }
+        }
+        if (voiceProfileRepository != null && settingsRepository != null) {
+            viewModelScope.launch {
+                combine(
+                    voiceProfileRepository.profiles,
+                    settingsRepository.settings,
+                ) { userProfiles, settings ->
+                    val builtIns = builtInProfilesProvider()
+                    val all = userProfiles + builtIns
+                    all.firstOrNull { it.id == settings.activeVoiceProfileId }
+                        ?: userProfiles.firstOrNull()
+                        ?: builtIns.firstOrNull()
+                }.collect { resolvedProfile ->
+                    _uiState.update { it.copy(activeVoiceProfile = resolvedProfile) }
+                }
             }
         }
         if (autoInitialize) {
@@ -91,7 +125,11 @@ class HomeViewModel(
         audioPlayer.stop()
         viewModelScope.launch {
             _uiState.update { it.copy(errorMessage = null) }
-            ttsEngine.synthesize(text = text, language = current.selectedLanguage)
+            ttsEngine.synthesize(
+                text = text,
+                language = current.selectedLanguage,
+                voiceReference = current.activeVoiceProfile?.toVoiceReference(),
+            )
                 .onSuccess { result ->
                     _uiState.update {
                         it.copy(
@@ -126,6 +164,9 @@ class HomeViewModel(
         fun factory(
             ttsEngine: TtsEngine,
             audioPlayer: AudioPlayer,
+            voiceProfileRepository: VoiceProfileRepository? = null,
+            settingsRepository: SettingsRepository? = null,
+            builtInProfilesProvider: () -> List<VoiceProfile> = { emptyList() },
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -135,6 +176,9 @@ class HomeViewModel(
                 return HomeViewModel(
                     ttsEngine = ttsEngine,
                     audioPlayer = audioPlayer,
+                    voiceProfileRepository = voiceProfileRepository,
+                    settingsRepository = settingsRepository,
+                    builtInProfilesProvider = builtInProfilesProvider,
                 ) as T
             }
         }

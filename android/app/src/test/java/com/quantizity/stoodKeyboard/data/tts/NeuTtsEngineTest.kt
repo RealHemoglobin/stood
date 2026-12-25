@@ -2,6 +2,8 @@ package com.quantizity.stoodKeyboard.data.tts
 
 import com.quantizity.stoodKeyboard.domain.model.SupportedLanguage
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngineState
+import com.quantizity.stoodKeyboard.domain.tts.VoiceQualityWarning
+import com.quantizity.stoodKeyboard.domain.tts.VoiceReference
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -128,5 +130,110 @@ class NeuTtsEngineTest {
         val state = engine.state.value
         assertTrue(state is TtsEngineState.Error)
         assertEquals("modelo corrupto", (state as TtsEngineState.Error).message)
+    }
+
+    @Test
+    fun `synthesize reopens voice only when VoiceReference changes`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val storage = mockk<NeuTtsModelStorage>()
+        val bridge = mockk<NeuTtsNativeBridge>()
+        val paths = fakePaths()
+
+        every { storage.ensureAssets() } returns ModelAssetsResult.Ready(paths)
+        every { bridge.create(any(), any(), any(), any()) } returns 7L
+        every { bridge.openVoice(7L, any(), any(), any()) } just runs
+        every { bridge.synthesize(7L, any(), any()) } returns ShortArray(24_000) { 1 }
+        every { bridge.getSampleRate(7L) } returns 24_000
+
+        val engine = NeuTtsEngine(
+            modelStorage = storage,
+            bridgeFactory = { bridge },
+            ioDispatcher = dispatcher,
+            computeDispatcher = dispatcher,
+        )
+        engine.initialize()
+
+        val voiceA = VoiceReference("/tmp/a.mtv", "Hola uno", "es")
+        val voiceB = VoiceReference("/tmp/b.mtv", "Hello two", "en")
+
+        engine.synthesize("uno", SupportedLanguage.ES, voiceA)
+        engine.synthesize("dos", SupportedLanguage.ES, voiceA)
+        engine.synthesize("three", SupportedLanguage.EN, voiceB)
+
+        verify(exactly = 1) { bridge.openVoice(7L, "/tmp/a.mtv", "Hola uno", "es") }
+        verify(exactly = 1) { bridge.openVoice(7L, "/tmp/b.mtv", "Hello two", "en") }
+    }
+
+    @Test
+    fun `createVoice decodes quality warnings bitmask when encoder exists`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val storage = mockk<NeuTtsModelStorage>()
+        val bridge = mockk<NeuTtsNativeBridge>()
+        val paths = fakePaths()
+        val encoder = File(paths.rootDir, NeuTtsModelStorage.VOICE_ENCODER_FILE_NAME).apply {
+            writeBytes(byteArrayOf(1, 2, 3))
+            deleteOnExit()
+        }
+        val readyPaths = paths.copy(encoderFile = encoder)
+
+        every { storage.ensureAssets() } returns ModelAssetsResult.Ready(readyPaths)
+        every { bridge.create(any(), any(), any(), any()) } returns 9L
+        every {
+            bridge.createVoice(9L, encoder.absolutePath, any(), 16_000, "Hola prueba", "es", "/tmp/out.mtv")
+        } returns (VoiceQualityWarning.SHORT.bitMask or VoiceQualityWarning.NOISY.bitMask)
+
+        val engine = NeuTtsEngine(
+            modelStorage = storage,
+            bridgeFactory = { bridge },
+            ioDispatcher = dispatcher,
+            computeDispatcher = dispatcher,
+        )
+        engine.initialize()
+
+        val result = engine.createVoice(
+            pcm16 = ShortArray(16_000) { 100 },
+            sampleRateHz = 16_000,
+            transcript = "Hola prueba",
+            language = SupportedLanguage.ES,
+            outputFilePath = "/tmp/out.mtv",
+        )
+
+        assertTrue(result.isSuccess)
+        assertEquals(
+            setOf(VoiceQualityWarning.SHORT, VoiceQualityWarning.NOISY),
+            result.getOrThrow().warnings,
+        )
+    }
+
+    @Test
+    fun `createVoice fails cleanly when encoder file is missing`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val storage = mockk<NeuTtsModelStorage>()
+        val bridge = mockk<NeuTtsNativeBridge>()
+        val paths = fakePaths().copy(encoderFile = null)
+
+        every { storage.ensureAssets() } returns ModelAssetsResult.Ready(paths)
+        every { storage.resolveEncoderFile() } returns null
+        every { storage.modelDir } returns paths.rootDir
+        every { bridge.create(any(), any(), any(), any()) } returns 9L
+
+        val engine = NeuTtsEngine(
+            modelStorage = storage,
+            bridgeFactory = { bridge },
+            ioDispatcher = dispatcher,
+            computeDispatcher = dispatcher,
+        )
+        engine.initialize()
+
+        val result = engine.createVoice(
+            pcm16 = ShortArray(16_000) { 100 },
+            sampleRateHz = 16_000,
+            transcript = "Hola prueba",
+            language = SupportedLanguage.ES,
+            outputFilePath = "/tmp/out.mtv",
+        )
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull()?.message?.contains(NeuTtsModelStorage.VOICE_ENCODER_FILE_NAME) == true)
     }
 }

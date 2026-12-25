@@ -2,7 +2,7 @@
 
 > 🌐 **Idioma:** Español | [English](README.en.md)
 
-Proyecto Android de **Stood Keyboard** (Fase 2: integración nativa de `neutts-mini-1` vía NDK/JNI, 100 % offline en CPU).
+Proyecto Android de **Stood Keyboard** (Fase 3: grabación local, gestión de perfiles y clonación de voz con `neutts-mini-1` vía NDK/JNI, 100 % offline en CPU).
 
 ## Requisitos
 - JDK 21 (`JAVA_HOME` apuntando a Java 21)
@@ -27,11 +27,11 @@ Artefactos generados (todos ignorados por Git):
 ## 2. Proveer los pesos de `neutts-mini-1` (local)
 `neuphonic/neutts-mini-1` está bajo *NeuTTS Open License 1.1* y requiere aceptar los términos manualmente en [Hugging Face](https://huggingface.co/neuphonic/neutts-mini-1).
 
-Descarga los pesos CPU (`--cpu-only`, añadiendo `--japanese` si quieres soporte de japonés offline ~107 MB) con el script del propio repositorio:
+Descarga los pesos CPU (`--cpu-only`, añadiendo `--cloning` para clonación local de voz y `--japanese` si quieres soporte de japonés offline ~107 MB) con el script del propio repositorio:
 
 ```bash
 hf auth login
-./android/.neutts-build/neutts/runtime/scripts/get_models.sh --cpu-only --japanese android/app/src/main/assets/neutts
+./android/.neutts-build/neutts/runtime/scripts/get_models.sh --cpu-only --cloning --japanese android/app/src/main/assets/neutts
 ```
 
 Los ficheros necesarios son:
@@ -39,20 +39,21 @@ Los ficheros necesarios son:
 - `neutts-decoder-q8_0.gguf`
 - `neutts-data/` (generado por `build-neutts-android.sh`)
 - `voices/*.mtv` (p. ej. `carmen.mtv`, `amelia.mtv`, generados por `build-neutts-android.sh`)
+- `neutts-voice-encoder-q8_0.gguf` *(necesario solo para **crear/clonar** nuevos perfiles de voz desde grabación o archivo importado; si falta, la síntesis con voces existentes sigue funcionando)*
 - `japanese/` *(opcional, solo necesario para síntesis en japonés `ja`, ~107 MB)*
 
 > **Alternativa de desarrollo (`adb push`):** en lugar de incluir los `.gguf` dentro de `assets/neutts/`, puedes subirlos directamente al almacenamiento privado de la app:
 > ```bash
 > adb shell mkdir -p /data/user/0/com.quantizity.stoodKeyboard/files/neutts
-> adb push neutts-backbone-q8_0.gguf neutts-decoder-q8_0.gguf /data/user/0/com.quantizity.stoodKeyboard/files/neutts/
+> adb push neutts-backbone-q8_0.gguf neutts-decoder-q8_0.gguf neutts-voice-encoder-q8_0.gguf /data/user/0/com.quantizity.stoodKeyboard/files/neutts/
 > ```
 
 ## Estructura de paquetes
 Bajo `app/src/main/java/com/quantizity/stoodKeyboard/`:
-- `ui/` — tema Material 3 claro/oscuro, navegación inferior (`NavigationBar`) y las 4 pantallas (`Inicio` con prueba de síntesis offline, `Perfiles de voz`, `Idiomas`, `Ajustes`).
-- `domain/` — modelos de dominio (`ThemeMode`, `AppSettings`, `SupportedLanguage`), `SettingsRepository` y contratos TTS (`TtsEngine`, `TtsEngineState`, `SynthesisResult`).
-- `data/` — persistencia DataStore y motor TTS (`NeuTtsNativeBridge`, `NeuTtsModelStorage`, `NeuTtsEngine`).
-- `audio/` — constantes PCM 16-bit mono y reproductor local `AndroidAudioPlayer` (`AudioTrack`).
+- `ui/` — tema Material 3 claro/oscuro, navegación inferior (`NavigationBar`) y las 4 pantallas (`Inicio` con síntesis usando el perfil activo, `Perfiles de voz` con grabación, importación, gestión y prueba rápida, `Idiomas`, `Ajustes`).
+- `domain/` — modelos de dominio (`ThemeMode`, `AppSettings`, `SupportedLanguage`, `VoiceProfile`), repositorios (`SettingsRepository`, `VoiceProfileRepository`) y contratos TTS (`TtsEngine`, `TtsEngineState`, `SynthesisResult`, `VoiceReference`, `VoiceQualityWarning`, `VoiceCreationResult`).
+- `data/` — persistencia DataStore, repositorio local de perfiles (`filesDir/profiles/` + `profiles.json` vía `org.json`) y motor TTS (`NeuTtsNativeBridge`, `NeuTtsModelStorage`, `NeuTtsEngine`).
+- `audio/` — constantes PCM, utilidades puras (`AudioProcessingUtils`), grabador (`AndroidAudioRecorder` con `AudioRecord`), decodificador (`AndroidAudioFileDecoder` con WAV directo y `MediaExtractor`+`MediaCodec`) y reproductor (`AndroidAudioPlayer` con `AudioTrack`).
 - `di/` — inyección manual mediante `AppContainer`.
 - `app/src/main/cpp/` — puente JNI nativo (`libstood_tts_jni.so`) enlazado contra `neutts::neutts`.
 

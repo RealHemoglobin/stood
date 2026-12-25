@@ -93,5 +93,36 @@ class NeuTtsModelStorageTest {
         assertTrue(paths.decoderFile.isFile && paths.decoderFile.length() == 2L)
         assertTrue(File(paths.dataDir, "sub/table.bin").isFile)
         assertTrue(File(paths.voicesDir, "carmen.mtv").isFile)
+        assertEquals(null, paths.encoderFile)
+    }
+
+    @Test
+    fun `extracts optional voice encoder when available in assets`() {
+        val assetSource = FakeAssetSource(
+            files = mapOf(
+                "neutts/${NeuTtsModelStorage.BACKBONE_FILE_NAME}" to byteArrayOf(10, 20),
+                "neutts/${NeuTtsModelStorage.DECODER_FILE_NAME}" to byteArrayOf(30, 40),
+                "neutts/${NeuTtsModelStorage.VOICE_ENCODER_FILE_NAME}" to byteArrayOf(90, 91, 92),
+                "neutts/neutts-data/sub/table.bin" to byteArrayOf(50),
+                "neutts/voices/carmen.mtv" to byteArrayOf(60, 70),
+            ),
+            listings = mapOf(
+                "neutts/neutts-data" to listOf("sub"),
+                "neutts/neutts-data/sub" to listOf("table.bin"),
+                "neutts/voices" to listOf("carmen.mtv"),
+            ),
+        )
+
+        val storage = NeuTtsModelStorage(
+            baseFilesDir = tempDir,
+            assetSource = assetSource,
+        )
+
+        val result = storage.ensureAssets()
+        assertTrue(result is ModelAssetsResult.Ready)
+        val paths = (result as ModelAssetsResult.Ready).paths
+        assertTrue(paths.encoderFile?.isFile == true)
+        assertEquals(3L, paths.encoderFile?.length())
+        assertEquals(paths.encoderFile?.absolutePath, storage.resolveEncoderFile()?.absolutePath)
     }
 }

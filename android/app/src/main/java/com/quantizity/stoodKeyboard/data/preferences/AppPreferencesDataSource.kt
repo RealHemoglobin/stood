@@ -21,6 +21,7 @@ class AppPreferencesDataSource(
     val settings: Flow<AppSettings> = dataStore.data.map { preferences ->
         AppSettings(
             themeMode = ThemeMode.fromStorageKey(preferences[THEME_MODE_KEY]),
+            activeVoiceProfileId = preferences[ACTIVE_VOICE_PROFILE_ID_KEY],
         )
     }
 
@@ -30,7 +31,18 @@ class AppPreferencesDataSource(
         }
     }
 
+    suspend fun setActiveVoiceProfileId(profileId: String?) {
+        dataStore.edit { preferences ->
+            if (profileId.isNullOrBlank()) {
+                preferences.remove(ACTIVE_VOICE_PROFILE_ID_KEY)
+            } else {
+                preferences[ACTIVE_VOICE_PROFILE_ID_KEY] = profileId
+            }
+        }
+    }
+
     private companion object {
         val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
+        val ACTIVE_VOICE_PROFILE_ID_KEY = stringPreferencesKey("active_voice_profile_id")
     }
 }

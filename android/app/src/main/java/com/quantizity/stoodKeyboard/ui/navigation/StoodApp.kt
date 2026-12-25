@@ -23,6 +23,7 @@ import com.quantizity.stoodKeyboard.ui.screens.home.HomeScreen
 import com.quantizity.stoodKeyboard.ui.screens.home.HomeViewModel
 import com.quantizity.stoodKeyboard.ui.screens.languages.LanguagesScreen
 import com.quantizity.stoodKeyboard.ui.screens.profiles.VoiceProfilesScreen
+import com.quantizity.stoodKeyboard.ui.screens.profiles.VoiceProfilesViewModel
 import com.quantizity.stoodKeyboard.ui.screens.settings.SettingsScreen
 import com.quantizity.stoodKeyboard.ui.screens.settings.SettingsViewModel
 
@@ -42,9 +43,24 @@ fun StoodApp(
         factory = HomeViewModel.factory(
             ttsEngine = appContainer.ttsEngine,
             audioPlayer = appContainer.audioPlayer,
+            voiceProfileRepository = appContainer.voiceProfileRepository,
+            settingsRepository = appContainer.settingsRepository,
+            builtInProfilesProvider = appContainer::loadBuiltInVoiceProfiles,
         ),
     )
     val homeUiState by homeViewModel.uiState.collectAsStateWithLifecycle()
+    val voiceProfilesViewModel: VoiceProfilesViewModel = viewModel(
+        factory = VoiceProfilesViewModel.factory(
+            voiceProfileRepository = appContainer.voiceProfileRepository,
+            settingsRepository = appContainer.settingsRepository,
+            ttsEngine = appContainer.ttsEngine,
+            audioPlayer = appContainer.audioPlayer,
+            audioRecorder = appContainer.audioRecorder,
+            audioFileDecoder = appContainer.audioFileDecoder,
+            builtInProfilesProvider = appContainer::loadBuiltInVoiceProfiles,
+        ),
+    )
+    val voiceProfilesUiState by voiceProfilesViewModel.uiState.collectAsStateWithLifecycle()
 
     Scaffold(
         modifier = modifier,
@@ -89,7 +105,39 @@ fun StoodApp(
                 )
             }
             composable(StoodDestination.VoiceProfiles.route) {
-                VoiceProfilesScreen()
+                VoiceProfilesScreen(
+                    uiState = voiceProfilesUiState,
+                    onOpenRecorder = voiceProfilesViewModel::openRecorder,
+                    onDismissRecorder = voiceProfilesViewModel::dismissRecorder,
+                    onRecordingLanguageSelected = voiceProfilesViewModel::onRecordingLanguageSelected,
+                    onRecordingTranscriptChanged = voiceProfilesViewModel::onRecordingTranscriptChanged,
+                    onRecordingNameChanged = voiceProfilesViewModel::onRecordingNameChanged,
+                    onStartRecording = voiceProfilesViewModel::startRecording,
+                    onStopRecording = voiceProfilesViewModel::stopRecording,
+                    onPreviewRecordedAudio = voiceProfilesViewModel::previewRecordedAudio,
+                    onSaveRecordedProfile = voiceProfilesViewModel::saveRecordedProfile,
+                    onImportFileSelected = voiceProfilesViewModel::onImportFileSelected,
+                    onDismissImportDialog = voiceProfilesViewModel::dismissImportDialog,
+                    onImportLanguageSelected = voiceProfilesViewModel::onImportLanguageSelected,
+                    onImportTranscriptChanged = voiceProfilesViewModel::onImportTranscriptChanged,
+                    onImportNameChanged = voiceProfilesViewModel::onImportNameChanged,
+                    onPreviewImportedAudio = voiceProfilesViewModel::previewImportedAudio,
+                    onSaveImportedProfile = voiceProfilesViewModel::saveImportedProfile,
+                    onSelectActiveProfile = voiceProfilesViewModel::selectActiveProfile,
+                    onRequestRenameProfile = voiceProfilesViewModel::requestRenameProfile,
+                    onRenameDraftChanged = voiceProfilesViewModel::onRenameDraftChanged,
+                    onDismissRenameDialog = voiceProfilesViewModel::dismissRenameDialog,
+                    onConfirmRenameProfile = voiceProfilesViewModel::confirmRenameProfile,
+                    onRequestDeleteProfile = voiceProfilesViewModel::requestDeleteProfile,
+                    onDismissDeleteDialog = voiceProfilesViewModel::dismissDeleteDialog,
+                    onConfirmDeleteProfile = voiceProfilesViewModel::confirmDeleteProfile,
+                    onQuickTestProfileSelected = voiceProfilesViewModel::onQuickTestProfileSelected,
+                    onQuickTestLanguageSelected = voiceProfilesViewModel::onQuickTestLanguageSelected,
+                    onQuickTestTextChanged = voiceProfilesViewModel::onQuickTestTextChanged,
+                    onRunQuickTest = voiceProfilesViewModel::runQuickTest,
+                    onStopPlayback = voiceProfilesViewModel::stopPlayback,
+                    onClearFeedback = voiceProfilesViewModel::clearFeedback,
+                )
             }
             composable(StoodDestination.Languages.route) {
                 LanguagesScreen()

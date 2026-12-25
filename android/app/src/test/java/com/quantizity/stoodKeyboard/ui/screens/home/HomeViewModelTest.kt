@@ -1,7 +1,11 @@
 package com.quantizity.stoodKeyboard.ui.screens.home
 
 import com.quantizity.stoodKeyboard.audio.AudioPlayer
+import com.quantizity.stoodKeyboard.domain.model.AppSettings
 import com.quantizity.stoodKeyboard.domain.model.SupportedLanguage
+import com.quantizity.stoodKeyboard.domain.model.VoiceProfile
+import com.quantizity.stoodKeyboard.domain.repository.SettingsRepository
+import com.quantizity.stoodKeyboard.domain.repository.VoiceProfileRepository
 import com.quantizity.stoodKeyboard.domain.tts.SynthesisResult
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngine
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngineState
@@ -77,7 +81,7 @@ class HomeViewModelTest {
 
         val engine = mockk<TtsEngine> {
             every { state } returns engineState
-            coEvery { synthesize("Hello world", SupportedLanguage.EN) } returns Result.success(result)
+            coEvery { synthesize("Hello world", SupportedLanguage.EN, null) } returns Result.success(result)
         }
         val player = mockk<AudioPlayer> {
             every { isPlaying } returns playingState
@@ -115,6 +119,58 @@ class HomeViewModelTest {
         advanceUntilIdle()
 
         assertNotNull(viewModel.uiState.value.errorMessage)
-        coVerify(exactly = 0) { engine.synthesize(any(), any()) }
+        coVerify(exactly = 0) { engine.synthesize(any(), any(), any()) }
+    }
+
+    @Test
+    fun `synthesizeAndPlay uses active voice profile reference when configured`() = runTest {
+        val activeProfile = VoiceProfile(
+            id = "u1",
+            name = "Mi voz",
+            mtvFilePath = "/tmp/u1.mtv",
+            languageCode = "es",
+            transcript = "Hola referencia",
+            durationMs = 6_000L,
+            createdAtEpochMs = 1L,
+        )
+        val engineState = MutableStateFlow<TtsEngineState>(TtsEngineState.Ready)
+        val playingState = MutableStateFlow(false)
+        val pcm = ShortArray(100) { 1 }
+        val result = SynthesisResult(pcm, 24_000, 50L, 400L)
+
+        val engine = mockk<TtsEngine> {
+            every { state } returns engineState
+            coEvery {
+                synthesize("Hola", SupportedLanguage.ES, activeProfile.toVoiceReference())
+            } returns Result.success(result)
+        }
+        val player = mockk<AudioPlayer> {
+            every { isPlaying } returns playingState
+            every { stop() } just runs
+            every { play(pcm, 24_000, any()) } just runs
+        }
+        val profileRepo = mockk<VoiceProfileRepository> {
+            every { profiles } returns MutableStateFlow(listOf(activeProfile))
+        }
+        val settingsRepo = mockk<SettingsRepository> {
+            every { settings } returns MutableStateFlow(AppSettings(activeVoiceProfileId = "u1"))
+        }
+
+        val viewModel = HomeViewModel(
+            ttsEngine = engine,
+            audioPlayer = player,
+            voiceProfileRepository = profileRepo,
+            settingsRepository = settingsRepo,
+            autoInitialize = false,
+        )
+        advanceUntilIdle()
+        viewModel.onInputTextChanged("Hola")
+        viewModel.synthesizeAndPlay()
+        advanceUntilIdle()
+
+        assertEquals("Mi voz", viewModel.uiState.value.activeVoiceProfile?.name)
+        coVerify(exactly = 1) {
+            engine.synthesize("Hola", SupportedLanguage.ES, activeProfile.toVoiceReference())
+        }
     }
 }

@@ -67,6 +67,22 @@ fun HomeScreen(
             )
         }
 
+        if (uiState.activeVoiceProfile != null) {
+            item {
+                val activeProfile = uiState.activeVoiceProfile
+                val voiceLabel = if (activeProfile.isBuiltIn) {
+                    stringResource(R.string.home_active_voice_built_in, activeProfile.name)
+                } else {
+                    stringResource(R.string.home_active_voice_user, activeProfile.name)
+                }
+                Text(
+                    text = voiceLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(

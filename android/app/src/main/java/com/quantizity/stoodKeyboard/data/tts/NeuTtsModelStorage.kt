@@ -28,6 +28,7 @@ data class ReferenceVoiceSpec(
     val fileName: String,
     val languageCode: String,
     val transcript: String,
+    val displayName: String = fileName.substringBeforeLast('.').replaceFirstChar { it.uppercaseChar() },
 )
 
 data class NeuTtsModelPaths(
@@ -36,6 +37,7 @@ data class NeuTtsModelPaths(
     val decoderFile: File,
     val dataDir: File,
     val voicesDir: File,
+    val encoderFile: File? = null,
 ) {
     fun resolveVoice(languageCode: String): Pair<File, ReferenceVoiceSpec>? {
         val preferred = NeuTtsModelStorage.DEFAULT_VOICES
@@ -76,6 +78,7 @@ class NeuTtsModelStorage(
         val targetDir = modelDir
         val backboneFile = File(targetDir, BACKBONE_FILE_NAME)
         val decoderFile = File(targetDir, DECODER_FILE_NAME)
+        val encoderFile = File(targetDir, VOICE_ENCODER_FILE_NAME)
         val dataDir = File(targetDir, DATA_DIR_NAME)
         val voicesDir = File(targetDir, VOICES_DIR_NAME)
 
@@ -83,6 +86,8 @@ class NeuTtsModelStorage(
 
         extractFileIfMissing("$ASSET_ROOT/$BACKBONE_FILE_NAME", backboneFile)
         extractFileIfMissing("$ASSET_ROOT/$DECODER_FILE_NAME", decoderFile)
+        // El encoder de voz es opcional: no bloquea la carga ni la síntesis con voces ya creadas.
+        extractFileIfMissing("$ASSET_ROOT/$VOICE_ENCODER_FILE_NAME", encoderFile)
 
         if (!isNonEmptyDirectory(dataDir)) {
             extractDirectoryRecursively("$ASSET_ROOT/$DATA_DIR_NAME", dataDir)
@@ -109,6 +114,7 @@ class NeuTtsModelStorage(
                     decoderFile = decoderFile,
                     dataDir = dataDir,
                     voicesDir = voicesDir,
+                    encoderFile = encoderFile.takeIf(::isNonEmptyFile),
                 ),
             )
         } else {
@@ -116,6 +122,29 @@ class NeuTtsModelStorage(
                 expectedDir = targetDir,
                 missingFiles = missing,
             )
+        }
+    }
+
+    /**
+     * Comprueba si `neutts-voice-encoder-q8_0.gguf` está presente en filesDir/neutts/
+     * (intentando extraerlo de assets si aún no existe).
+     */
+    fun resolveEncoderFile(): File? {
+        val encoderFile = File(modelDir, VOICE_ENCODER_FILE_NAME)
+        if (!isNonEmptyFile(encoderFile)) {
+            extractFileIfMissing("$ASSET_ROOT/$VOICE_ENCODER_FILE_NAME", encoderFile)
+        }
+        return encoderFile.takeIf(::isNonEmptyFile)
+    }
+
+    /**
+     * Devuelve las voces de ejemplo integradas presentes en filesDir/neutts/voices/.
+     */
+    fun listBuiltInVoices(): List<Pair<File, ReferenceVoiceSpec>> {
+        val voicesDir = File(modelDir, VOICES_DIR_NAME)
+        return DEFAULT_VOICES.mapNotNull { spec ->
+            val file = File(voicesDir, spec.fileName)
+            if (isNonEmptyFile(file)) file to spec else null
         }
     }
 
@@ -170,6 +199,7 @@ class NeuTtsModelStorage(
         const val NEUTTS_DIR_NAME = "neutts"
         const val BACKBONE_FILE_NAME = "neutts-backbone-q8_0.gguf"
         const val DECODER_FILE_NAME = "neutts-decoder-q8_0.gguf"
+        const val VOICE_ENCODER_FILE_NAME = "neutts-voice-encoder-q8_0.gguf"
         const val DATA_DIR_NAME = "neutts-data"
         const val JAPANESE_DIR_NAME = "japanese"
         const val VOICES_DIR_NAME = "voices"
@@ -179,11 +209,13 @@ class NeuTtsModelStorage(
                 fileName = "carmen.mtv",
                 languageCode = "es",
                 transcript = "Un ejemplo es visitar, tomar fotografías",
+                displayName = "Carmen",
             ),
             ReferenceVoiceSpec(
                 fileName = "amelia.mtv",
                 languageCode = "en",
                 transcript = "It is part of the National Underground Railroad Network",
+                displayName = "Amelia",
             ),
         )
     }

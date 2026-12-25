@@ -1,15 +1,23 @@
 package com.quantizity.stoodKeyboard.di
 
 import android.content.Context
+import com.quantizity.stoodKeyboard.audio.AndroidAudioFileDecoder
 import com.quantizity.stoodKeyboard.audio.AndroidAudioPlayer
+import com.quantizity.stoodKeyboard.audio.AndroidAudioRecorder
+import com.quantizity.stoodKeyboard.audio.AudioFileDecoder
 import com.quantizity.stoodKeyboard.audio.AudioPlayer
+import com.quantizity.stoodKeyboard.audio.AudioRecorder
 import com.quantizity.stoodKeyboard.data.preferences.AppPreferencesDataSource
 import com.quantizity.stoodKeyboard.data.preferences.stoodSettingsDataStore
 import com.quantizity.stoodKeyboard.data.repository.DataStoreSettingsRepository
+import com.quantizity.stoodKeyboard.data.repository.LocalVoiceProfileRepository
 import com.quantizity.stoodKeyboard.data.tts.AndroidAssetSource
 import com.quantizity.stoodKeyboard.data.tts.NeuTtsEngine
 import com.quantizity.stoodKeyboard.data.tts.NeuTtsModelStorage
+import com.quantizity.stoodKeyboard.domain.model.VoiceProfile
+import com.quantizity.stoodKeyboard.domain.model.VoiceProfileSource
 import com.quantizity.stoodKeyboard.domain.repository.SettingsRepository
+import com.quantizity.stoodKeyboard.domain.repository.VoiceProfileRepository
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngine
 
 /**
@@ -19,6 +27,10 @@ interface AppContainer {
     val settingsRepository: SettingsRepository
     val ttsEngine: TtsEngine
     val audioPlayer: AudioPlayer
+    val audioRecorder: AudioRecorder
+    val audioFileDecoder: AudioFileDecoder
+    val voiceProfileRepository: VoiceProfileRepository
+    fun loadBuiltInVoiceProfiles(): List<VoiceProfile>
 }
 
 class DefaultAppContainer(context: Context) : AppContainer {
@@ -45,5 +57,39 @@ class DefaultAppContainer(context: Context) : AppContainer {
 
     override val audioPlayer: AudioPlayer by lazy {
         AndroidAudioPlayer()
+    }
+
+    override val audioRecorder: AudioRecorder by lazy {
+        AndroidAudioRecorder()
+    }
+
+    override val audioFileDecoder: AudioFileDecoder by lazy {
+        AndroidAudioFileDecoder(appContext.contentResolver)
+    }
+
+    override val voiceProfileRepository: VoiceProfileRepository by lazy {
+        LocalVoiceProfileRepository(
+            baseFilesDir = appContext.filesDir,
+            ttsEngine = ttsEngine,
+        )
+    }
+
+    override fun loadBuiltInVoiceProfiles(): List<VoiceProfile> =
+        modelStorage.listBuiltInVoices().map { (file, spec) ->
+            VoiceProfile(
+                id = BUILT_IN_ID_PREFIX + spec.fileName.substringBeforeLast('.'),
+                name = spec.displayName,
+                mtvFilePath = file.absolutePath,
+                languageCode = spec.languageCode,
+                transcript = spec.transcript,
+                durationMs = 0L,
+                createdAtEpochMs = 0L,
+                isBuiltIn = true,
+                source = VoiceProfileSource.BUILT_IN,
+            )
+        }
+
+    companion object {
+        const val BUILT_IN_ID_PREFIX = "builtin:"
     }
 }

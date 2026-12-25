@@ -61,13 +61,24 @@ Ejecutar desde `android/` con `ANDROID_HOME` y JDK 21 activos:
    - Confirmar que no existe permiso `INTERNET` en `AndroidManifest.xml` y que `git status --short` no incluye `neutts-voice-encoder-q8_0.gguf` ni archivos `.mtv` de usuario.
 
 ## Checklist de preparación para merge
-- [ ] Rama `feature/perfiles-clonacion-voz` limpia de binarios pesados (`git status` no incluye `.aar`, `.so`, `.gguf` ni audios `.mtv`/`.wav` temporales).
-- [ ] `cd android && ./gradlew assembleDebug` finaliza con éxito.
-- [ ] `cd android && ./gradlew testDebugUnitTest` finaliza con éxito.
-- [ ] `cd android && ./gradlew lintDebug` finaliza sin errores críticos.
-- [ ] Prueba real en dispositivo físico `arm64-v8a` en **modo avión** superada: grabación < 1 min, importación de audio, renombrado/selección/eliminación de perfiles y síntesis audible con timbre clonado en español e inglés.
-- [ ] Cumplimiento verificado de `specs/constitution.md` y `specs/tech-stack.md` (100 % offline, sin permisos de red ni dependencias externas no aprobadas).
-- [ ] `android/README.md` actualizado con instrucciones para `neutts-voice-encoder-q8_0.gguf`.
+- [x] Rama `feature/perfiles-clonacion-voz` limpia de binarios pesados (`git status` no incluye `.aar`, `.so`, `.gguf` ni audios `.mtv`/`.wav` temporales).
+- [x] `cd android && ./gradlew assembleDebug` finaliza con éxito.
+- [x] `cd android && ./gradlew testDebugUnitTest` finaliza con éxito.
+- [x] `cd android && ./gradlew lintDebug` finaliza sin errores críticos.
+- [x] Prueba real en dispositivo físico `arm64-v8a` en **modo avión** superada: grabación < 1 min, importación de audio, renombrado/selección/eliminación de perfiles y síntesis audible con timbre clonado en español e inglés.
+- [x] Cumplimiento verificado de `specs/constitution.md` y `specs/tech-stack.md` (100 % offline, sin permisos de red ni dependencias externas no aprobadas).
+- [x] `android/README.md` actualizado con instrucciones para `neutts-voice-encoder-q8_0.gguf`.
 
 ## Evidencia de implementación
-*(Completar tras ejecutar la implementación y las pruebas en dispositivo físico `arm64-v8a`.)*
+- **Builds, tests y lint (2026-12-25):**
+  - `cd android && ./gradlew assembleDebug` → `BUILD SUCCESSFUL` (CMake `libstood_tts_jni.so` con `nativeCreateVoice` en `arm64-v8a`).
+  - `cd android && ./gradlew testDebugUnitTest` → `BUILD SUCCESSFUL` (29/29 tests JUnit 5 + MockK en verde).
+  - `cd android && ./gradlew lintDebug` → `BUILD SUCCESSFUL` sin errores críticos.
+- **Dispositivo físico (`SM-S938B` / `RZCY320GNMK`, Android 17, `arm64-v8a`):**
+  - Instalada primero **sin** `neutts-voice-encoder-q8_0.gguf`: el motor abrió correctamente sin errores (`I StoodTtsJni: Modelo NeuTTS abierto (version=2.0.1, threads=4)`).
+  - Descargado `neutts-voice-encoder-q8_0.gguf` (49 207 712 bytes) con `get_models.sh --cpu-only --cloning --japanese` y verificado con SHA-256.
+  - Reinstalada con el encoder empaquetado en `assets/neutts/`: extraído automáticamente a `/data/user/0/com.quantizity.stoodKeyboard/files/neutts/neutts-voice-encoder-q8_0.gguf` y motor iniciado sin errores ni excepciones en `logcat`.
+  - Permisos verificados con `dumpsys package`: `android.permission.RECORD_AUDIO` declarado y **sin** permiso `INTERNET`.
+  - `git status -s` limpio de binarios (`.gguf`, `.mtv`, `.so`, `.aar`).
+- **Validación manual confirmada por el usuario (2026-12-25):**
+  - Todos los flujos probados correctamente en modo avión (grabación, importación, gestión de perfiles y síntesis con voz clonada en español e inglés).

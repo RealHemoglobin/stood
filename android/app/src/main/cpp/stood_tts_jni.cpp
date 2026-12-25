@@ -150,6 +150,77 @@ Java_com_quantizity_stoodKeyboard_data_tts_JniNeuTtsNativeBridge_nativeOpenVoice
     ctx->voice = nextVoice;
 }
 
+JNIEXPORT jint JNICALL
+Java_com_quantizity_stoodKeyboard_data_tts_JniNeuTtsNativeBridge_nativeCreateVoice(
+        JNIEnv * env,
+        jobject /* thiz */,
+        jlong handle,
+        jstring encoderPath,
+        jshortArray pcm16Array,
+        jint sampleRate,
+        jstring transcript,
+        jstring language,
+        jstring outPath) {
+    StoodTtsContext * ctx = asContext(handle);
+    if (ctx == nullptr || ctx->model == nullptr) {
+        throwIllegalState(env, "Motor NeuTTS no inicializado.");
+        return 0;
+    }
+
+    const std::string encoder = fromJString(env, encoderPath);
+    const std::string text = fromJString(env, transcript);
+    const std::string lang = fromJString(env, language);
+    const std::string out = fromJString(env, outPath);
+
+    if (encoder.empty() || text.empty() || lang.empty() || out.empty()) {
+        throwIllegalState(env, "Ruta de encoder, transcripción, idioma o salida vacíos.");
+        return 0;
+    }
+    if (pcm16Array == nullptr) {
+        throwIllegalState(env, "El buffer de audio PCM está vacío.");
+        return 0;
+    }
+    const jsize nSamples = env->GetArrayLength(pcm16Array);
+    if (nSamples <= 0) {
+        throwIllegalState(env, "El buffer de audio PCM no contiene muestras.");
+        return 0;
+    }
+    if (sampleRate < 8000 || sampleRate > 192000) {
+        throwIllegalState(env, "Frecuencia de muestreo fuera de rango (8000-192000 Hz).");
+        return 0;
+    }
+
+    std::vector<jshort> pcm16(static_cast<size_t>(nSamples));
+    env->GetShortArrayRegion(pcm16Array, 0, nSamples, pcm16.data());
+    if (env->ExceptionCheck()) {
+        return 0;
+    }
+
+    std::vector<float> samples(static_cast<size_t>(nSamples));
+    for (size_t i = 0; i < samples.size(); ++i) {
+        samples[i] = static_cast<float>(pcm16[i]) / 32768.0f;
+    }
+
+    uint32_t warnings = 0;
+    const neutts_status status = neutts_voice_create_ex(
+            ctx->model,
+            encoder.c_str(),
+            samples.data(),
+            samples.size(),
+            static_cast<int>(sampleRate),
+            text.c_str(),
+            lang.c_str(),
+            out.c_str(),
+            &warnings);
+    if (status != NEUTTS_OK) {
+        throwIllegalState(env, formatNeuttsError("No se pudo crear la voz clonada", status));
+        return 0;
+    }
+
+    LOGI("Perfil de voz creado en %s (warnings=0x%x)", out.c_str(), warnings);
+    return static_cast<jint>(warnings);
+}
+
 JNIEXPORT jshortArray JNICALL
 Java_com_quantizity_stoodKeyboard_data_tts_JniNeuTtsNativeBridge_nativeSynthesize(
         JNIEnv * env,
