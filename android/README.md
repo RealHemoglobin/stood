@@ -2,20 +2,59 @@
 
 > 🌐 **Idioma:** Español | [English](README.en.md)
 
-Proyecto Android de **Stood Keyboard** (Fase 1: esqueleto y arquitectura base).
+Proyecto Android de **Stood Keyboard** (Fase 2: integración nativa de `neutts-mini-1` vía NDK/JNI, 100 % offline en CPU).
 
 ## Requisitos
 - JDK 21 (`JAVA_HOME` apuntando a Java 21)
 - Android SDK 35 (`ANDROID_HOME` configurado)
+- **Android NDK r28+** (`ndk/28.2.13676358`, obligatorio por alineamiento de 16 KB en `neuphonic/neutts`)
+- CMake `3.22.1` (instalado desde el SDK Manager) y Ninja
+- Herramientas de host para compilar `neutts.aar` (ICU): `git`, `make`, `curl`, `zip`, `unzip`, `python3`, `clang`/`clang++`
 - Dispositivo físico Android `arm64-v8a` con depuración USB (`adb`) para validación manual
+
+## 1. Compilar el motor nativo (`neutts.aar`)
+El script clona `neuphonic/neutts` en `android/.neutts-build/` (ignorado en Git), compila `libneutts.so` para `arm64-v8a` **sin telemetría** y copia los artefactos locales:
+
+```bash
+./android/scripts/build-neutts-android.sh
+```
+
+Artefactos generados (todos ignorados por Git):
+- `android/app/libs/neutts.aar` (paquete Prefab con `libneutts.so` y `neutts.h`)
+- `android/app/src/main/assets/neutts/neutts-data/`
+- `android/app/src/main/assets/neutts/voices/` (`carmen.mtv`, `amelia.mtv`)
+
+## 2. Proveer los pesos de `neutts-mini-1` (local)
+`neuphonic/neutts-mini-1` está bajo *NeuTTS Open License 1.1* y requiere aceptar los términos manualmente en [Hugging Face](https://huggingface.co/neuphonic/neutts-mini-1).
+
+Descarga los pesos CPU (`--cpu-only`, añadiendo `--japanese` si quieres soporte de japonés offline ~107 MB) con el script del propio repositorio:
+
+```bash
+hf auth login
+./android/.neutts-build/neutts/runtime/scripts/get_models.sh --cpu-only --japanese android/app/src/main/assets/neutts
+```
+
+Los ficheros necesarios son:
+- `neutts-backbone-q8_0.gguf`
+- `neutts-decoder-q8_0.gguf`
+- `neutts-data/` (generado por `build-neutts-android.sh`)
+- `voices/*.mtv` (p. ej. `carmen.mtv`, `amelia.mtv`, generados por `build-neutts-android.sh`)
+- `japanese/` *(opcional, solo necesario para síntesis en japonés `ja`, ~107 MB)*
+
+> **Alternativa de desarrollo (`adb push`):** en lugar de incluir los `.gguf` dentro de `assets/neutts/`, puedes subirlos directamente al almacenamiento privado de la app:
+> ```bash
+> adb shell mkdir -p /data/user/0/com.quantizity.stoodKeyboard/files/neutts
+> adb push neutts-backbone-q8_0.gguf neutts-decoder-q8_0.gguf /data/user/0/com.quantizity.stoodKeyboard/files/neutts/
+> ```
 
 ## Estructura de paquetes
 Bajo `app/src/main/java/com/quantizity/stoodKeyboard/`:
-- `ui/` — tema Material 3 claro/oscuro, navegación inferior (`NavigationBar`) y las 4 pantallas (`Inicio`, `Perfiles de voz`, `Idiomas`, `Ajustes`).
-- `domain/` — modelos de dominio (`ThemeMode`, `AppSettings`, `SupportedLanguage`) e interfaz `SettingsRepository`.
-- `data/` — persistencia local con Jetpack DataStore Preferences (`AppPreferencesDataSource`, `DataStoreSettingsRepository`).
-- `audio/` — constantes y contratos base PCM 16-bit mono preparados para fases futuras.
+- `ui/` — tema Material 3 claro/oscuro, navegación inferior (`NavigationBar`) y las 4 pantallas (`Inicio` con prueba de síntesis offline, `Perfiles de voz`, `Idiomas`, `Ajustes`).
+- `domain/` — modelos de dominio (`ThemeMode`, `AppSettings`, `SupportedLanguage`), `SettingsRepository` y contratos TTS (`TtsEngine`, `TtsEngineState`, `SynthesisResult`).
+- `data/` — persistencia DataStore y motor TTS (`NeuTtsNativeBridge`, `NeuTtsModelStorage`, `NeuTtsEngine`).
+- `audio/` — constantes PCM 16-bit mono y reproductor local `AndroidAudioPlayer` (`AudioTrack`).
 - `di/` — inyección manual mediante `AppContainer`.
+- `app/src/main/cpp/` — puente JNI nativo (`libstood_tts_jni.so`) enlazado contra `neutts::neutts`.
 
 ## Comandos
 Ejecutar desde `android/`:
@@ -26,6 +65,9 @@ Ejecutar desde `android/`:
 
 # Ejecutar tests unitarios (JUnit 5 + MockK)
 ./gradlew testDebugUnitTest
+
+# Verificación de Lint
+./gradlew lintDebug
 
 # Instalar y lanzar en dispositivo físico conectado
 ./gradlew installDebug

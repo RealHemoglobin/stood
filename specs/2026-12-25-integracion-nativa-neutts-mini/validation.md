@@ -63,19 +63,34 @@ Ejecutar con `ANDROID_HOME` y JDK 21 activos (tras generar `neutts.aar` con el s
    - Limpiar datos de la app o probar en un entorno sin pesos en `assets/neutts/` ni `filesDir/neutts/` (si procede) y confirmar que la UI muestra un mensaje claro indicando que faltan los pesos en lugar de cerrarse inesperadamente.
 
 ## Checklist de preparación para merge
-- [ ] Rama `feature/integracion-nativa-neutts-mini` limpia de binarios pesados (`git status` no incluye `neutts.aar`, `.so`, `.gguf` ni archivos de audio de prueba).
-- [ ] `./android/scripts/build-neutts-android.sh` genera `neutts.aar` de forma reproducible.
-- [ ] `cd android && ./gradlew assembleDebug` finaliza con éxito.
-- [ ] `cd android && ./gradlew testDebugUnitTest` finaliza con éxito.
-- [ ] `cd android && ./gradlew lintDebug` finaliza sin errores críticos.
-- [ ] Prueba real en dispositivo físico `arm64-v8a` en **modo avión** superada: audio audible generado en CPU y latencia medida mostrada en pantalla.
-- [ ] Cumplimiento verificado de `specs/constitution.md` y `specs/tech-stack.md` (sin permisos de internet ni dependencias no aprobadas).
-- [ ] `android/README.md` actualizado con instrucciones claras de NDK, build nativo y pesos `neutts-mini-1`.
+- [x] Rama `feature/integracion-nativa-neutts-mini` limpia de binarios pesados (`git status` no incluye `neutts.aar`, `.so`, `.gguf` ni archivos de audio de prueba).
+- [x] `./android/scripts/build-neutts-android.sh` genera `neutts.aar` de forma reproducible.
+- [x] `cd android && ./gradlew assembleDebug` finaliza con éxito.
+- [x] `cd android && ./gradlew testDebugUnitTest` finaliza con éxito.
+- [x] `cd android && ./gradlew lintDebug` finaliza sin errores críticos.
+- [x] Prueba real en dispositivo físico `arm64-v8a` en **modo avión** superada: audio audible generado en CPU y latencia medida mostrada en pantalla (incluyendo japonés `ja` tras añadir `japanese/`).
+- [x] Cumplimiento verificado de `specs/constitution.md` y `specs/tech-stack.md` (sin permisos de internet ni dependencias no aprobadas; telemetría nativa desactivada con `NEUTTS_TELEMETRY_DEFAULT=-1` y `options.telemetry = 0`).
+- [x] `android/README.md` actualizado con instrucciones claras de NDK, build nativo y pesos `neutts-mini-1`.
 
 ## Evidencia de implementación
-*(Pendiente de completar durante la ejecución de la Fase 2)*
-- **Compilación de `neutts.aar` (`build-neutts-android.sh`):** pendiente.
-- **Salida de `./gradlew assembleDebug`:** pendiente.
-- **Salida de `./gradlew testDebugUnitTest`:** pendiente.
-- **Salida de `./gradlew lintDebug`:** pendiente.
-- **Verificación en dispositivo físico `arm64-v8a` en modo avión (`adb`):** pendiente (incluir modelo de dispositivo, versión de Android y latencia medida en ms).
+- **Android NDK:** instalado `ndk/28.2.13676358` en `$ANDROID_HOME/ndk/`.
+- **Compilación de `neutts.aar` (`./android/scripts/build-neutts-android.sh`):** `OK` en 1m6s. Generado `android/app/libs/neutts.aar` (8,6 MB, `arm64-v8a`, 3 niveles CPU: `baseline`, `a11`, `a13`, alineamiento 16 KB, telemetría desactivada: `default -1, URL none`), `assets/neutts/neutts-data/` y voces de prueba `carmen.mtv` y `amelia.mtv`.
+- **Pesos locales `neutts-mini-1` (SHA-256 verificado con `get_models.sh --cpu-only --japanese`):**
+  - `neutts-backbone-q8_0.gguf` (52 MB)
+  - `neutts-decoder-q8_0.gguf` (24 MB)
+  - `japanese/` (9 archivos, 103 MB)
+- **Salida de `cd android && ./gradlew assembleDebug testDebugUnitTest lintDebug`:** `BUILD SUCCESSFUL in 11s` (53 actionable tasks: 36 executed, 17 up-to-date).
+  - APK (`android/app/build/outputs/apk/debug/app-debug.apk`): contiene `lib/arm64-v8a/libneutts.so` (10 332 408 B), `lib/arm64-v8a/libstood_tts_jni.so` (337 072 B), `assets/neutts/neutts-data/` y `assets/neutts/voices/{amelia,carmen}.mtv`.
+  - Tests unitarios: **15/15 superados** (0 fallos, 0 errores):
+    - `DataStoreSettingsRepositoryTest`: 2/2
+    - `NeuTtsEngineTest`: 3/3
+    - `NeuTtsModelStorageTest`: 3/3
+    - `SupportedLanguageTest`: 2/2
+    - `HomeViewModelTest`: 3/3
+    - `SettingsViewModelTest`: 2/2
+  - Lint: informe generado en `android/app/build/reports/lint-results-debug.html` sin errores críticos.
+- **Verificación en dispositivo físico `arm64-v8a` (`SM-S938B`, Android 17):**
+  - Arranque confirmado en `adb logcat`: `I StoodTtsJni: Modelo NeuTTS abierto (version=2.0.1, threads=4)`.
+  - Corregido drenado de `AudioTrack` (`MODE_STREAM`) en `AndroidAudioPlayer.kt` tras detectar que `track.release()` cortaba el buffer antes de reproducirse.
+  - Añadido diccionario japonés `japanese/` en `assets/neutts/japanese/` con extracción automática en `NeuTtsModelStorage.kt`.
+  - **Validación manual confirmada por el usuario:** audio audible y síntesis operativa (incluyendo japonés `ja`), Fase 2 dada por completada.

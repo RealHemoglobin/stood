@@ -11,15 +11,25 @@
     <!-- Inicio -->
     <string name="home_title">Stood Keyboard</string>
     <string name="home_subtitle">Traducción y clonación de voz 100 % local en tu dispositivo.</string>
-    <string name="home_status_title">Estado inicial</string>
-    <string name="home_status_body">Arquitectura base lista. Sin conexión ni telemetría.</string>
-    <string name="home_roadmap_title">Próximos módulos</string>
-    <string name="home_module_engine">Motor de voz (neutts-mini-1)</string>
-    <string name="home_module_engine_desc">Inferencia local ARM64 mediante NDK/JNI (Fase 2).</string>
-    <string name="home_module_profiles">Perfiles de voz clonada</string>
-    <string name="home_module_profiles_desc">Grabación e importación de muestras PCM (Fase 3).</string>
-    <string name="home_module_languages">Traducción offline</string>
-    <string name="home_module_languages_desc">Paquetes locales con ML Kit (Fase 4).</string>
+    <string name="home_engine_card_title">Motor neutts-mini-1 (offline)</string>
+    <string name="home_engine_uninitialized">Motor no inicializado.</string>
+    <string name="home_engine_preparing">Preparando archivos del modelo…</string>
+    <string name="home_engine_loading">Cargando neutts-mini-1 en CPU…</string>
+    <string name="home_engine_ready">Listo para sintetizar en local (CPU, sin red).</string>
+    <string name="home_engine_synthesizing">Sintetizando audio en CPU…</string>
+    <string name="home_engine_missing_assets">Faltan archivos locales (%1$s). Colócalos en %2$s (o en assets/neutts/ antes de compilar).</string>
+    <string name="home_engine_error">Error al iniciar el motor: %1$s</string>
+    <string name="home_engine_retry">Reintentar</string>
+    <string name="home_tts_language_label">Idioma de síntesis</string>
+    <string name="home_tts_input_label">Texto a sintetizar</string>
+    <string name="home_tts_input_placeholder">Escribe una frase para probar la síntesis offline…</string>
+    <string name="home_tts_synthesize_play">Sintetizar y reproducir</string>
+    <string name="home_tts_synthesizing">Sintetizando…</string>
+    <string name="home_tts_stop">Detener</string>
+    <string name="home_metrics_title">Última ejecución</string>
+    <string name="home_metrics_latency">Tiempo de síntesis: %1$d ms</string>
+    <string name="home_metrics_duration">Duración del audio: %1$d ms</string>
+    <string name="home_metrics_rtf">RTF: %1$s×</string>
 
     <!-- Perfiles de voz -->
     <string name="profiles_title">Perfiles de voz</string>

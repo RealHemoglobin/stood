@@ -7,6 +7,7 @@ plugins {
 android {
     namespace = "com.quantizity.stoodKeyboard"
     compileSdk = 35
+    ndkVersion = "28.2.13676358"
 
     defaultConfig {
         applicationId = "com.quantizity.stoodKeyboard"
@@ -17,6 +18,12 @@ android {
 
         ndk {
             abiFilters += listOf("arm64-v8a")
+        }
+
+        externalNativeBuild {
+            cmake {
+                cppFlags += "-std=c++17"
+            }
         }
 
         vectorDrawables {
@@ -45,6 +52,18 @@ android {
 
     buildFeatures {
         compose = true
+        prefab = true
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+
+    androidResources {
+        noCompress += listOf("gguf", "mtv", "wav", "bin", "dat", "dic")
     }
 
     testOptions {
@@ -61,6 +80,8 @@ android {
 }
 
 dependencies {
+    implementation(files("libs/neutts.aar"))
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)

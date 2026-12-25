@@ -17,14 +17,14 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - [x] El proyecto compila sin errores, pasa los tests unitarios base y arranca correctamente en un dispositivo o emulador `arm64-v8a`.
 
-### Fase 2: Integración nativa de NeuTTS Mini 1 (NDK/JNI)
+### ✅ Fase 2: Integración nativa de NeuTTS Mini 1 (NDK/JNI) *(Completada)*
 **Objetivo:** Compilar e integrar `libneutts.so` y lograr síntesis de voz 100 % offline en CPU.
 - **Entregables:**
-  - Compilación e integración de `libneutts.so` vía Android NDK/CMake y puente JNI hacia Kotlin.
-  - Carga local de los pesos cuantizados de `neutts-mini-1` en memoria.
-  - Pantalla mínima de prueba ("Texto → Sintetizar y reproducir") con medición de latencia.
+  - [x] Compilación e integración de `libneutts.so` vía Android NDK/CMake y puente JNI hacia Kotlin.
+  - [x] Carga local de los pesos cuantizados de `neutts-mini-1` en memoria.
+  - [x] Pantalla mínima de prueba ("Texto → Sintetizar y reproducir") con medición de latencia.
 - **Criterios de verificación:**
-  - Al pulsar el botón de prueba en modo avión (sin internet), la app genera y reproduce audio audible a partir de texto en CPU y muestra el tiempo de síntesis.
+  - [x] Al pulsar el botón de prueba en modo avión (sin internet), la app genera y reproduce audio audible a partir de texto en CPU y muestra el tiempo de síntesis.
 
 ### Fase 3: Grabación de voz, perfiles y clonación local
 **Objetivo:** Permitir al usuario grabar o importar su propia voz y usarla como referencia local para sintetizar texto.

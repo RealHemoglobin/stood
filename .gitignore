@@ -27,3 +27,12 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Native NeuTTS build outputs & local model weights
+android/app/libs/neutts.aar
+android/app/src/main/assets/neutts/
+android/.neutts-build/
+*.so
+*.gguf
+*.mtv
+*.wav

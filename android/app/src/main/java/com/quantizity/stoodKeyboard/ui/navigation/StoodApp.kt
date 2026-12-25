@@ -20,6 +20,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.quantizity.stoodKeyboard.di.AppContainer
 import com.quantizity.stoodKeyboard.ui.screens.home.HomeScreen
+import com.quantizity.stoodKeyboard.ui.screens.home.HomeViewModel
 import com.quantizity.stoodKeyboard.ui.screens.languages.LanguagesScreen
 import com.quantizity.stoodKeyboard.ui.screens.profiles.VoiceProfilesScreen
 import com.quantizity.stoodKeyboard.ui.screens.settings.SettingsScreen
@@ -37,6 +38,13 @@ fun StoodApp(
         factory = SettingsViewModel.factory(appContainer.settingsRepository),
     )
     val settings by settingsViewModel.uiState.collectAsStateWithLifecycle()
+    val homeViewModel: HomeViewModel = viewModel(
+        factory = HomeViewModel.factory(
+            ttsEngine = appContainer.ttsEngine,
+            audioPlayer = appContainer.audioPlayer,
+        ),
+    )
+    val homeUiState by homeViewModel.uiState.collectAsStateWithLifecycle()
 
     Scaffold(
         modifier = modifier,
@@ -71,7 +79,14 @@ fun StoodApp(
             modifier = Modifier.padding(innerPadding),
         ) {
             composable(StoodDestination.Home.route) {
-                HomeScreen()
+                HomeScreen(
+                    uiState = homeUiState,
+                    onInputTextChanged = homeViewModel::onInputTextChanged,
+                    onLanguageSelected = homeViewModel::onLanguageSelected,
+                    onSynthesizeAndPlay = homeViewModel::synthesizeAndPlay,
+                    onStopPlayback = homeViewModel::stopPlayback,
+                    onRetryInit = homeViewModel::initializeEngine,
+                )
             }
             composable(StoodDestination.VoiceProfiles.route) {
                 VoiceProfilesScreen()
