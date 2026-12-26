@@ -6,23 +6,39 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.quantizity.stoodKeyboard.R
 import com.quantizity.stoodKeyboard.domain.model.AppSettings
 import com.quantizity.stoodKeyboard.domain.model.ThemeMode
+import com.quantizity.stoodKeyboard.ime.ImeStatus
+import com.quantizity.stoodKeyboard.ime.ImeStatusChecker
 
 @Composable
 fun SettingsScreen(
@@ -30,15 +46,38 @@ fun SettingsScreen(
     onThemeModeSelected: (ThemeMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var imeStatus by remember { mutableStateOf(ImeStatusChecker.getStatus(context)) }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                imeStatus = ImeStatusChecker.getStatus(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
             text = stringResource(R.string.settings_title),
             style = MaterialTheme.typography.headlineMedium,
+        )
+
+        KeyboardStatusCard(
+            status = imeStatus,
+            onOpenSettings = { ImeStatusChecker.openInputMethodSettings(context) },
+            onSelectKeyboard = { ImeStatusChecker.showInputMethodPicker(context) },
         )
 
         ElevatedCard(modifier = Modifier.fillMaxWidth()) {
@@ -97,6 +136,74 @@ fun SettingsScreen(
                     text = stringResource(R.string.settings_privacy_body),
                     style = MaterialTheme.typography.bodyMedium,
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun KeyboardStatusCard(
+    status: ImeStatus,
+    onOpenSettings: () -> Unit,
+    onSelectKeyboard: () -> Unit,
+) {
+    val statusText = when {
+        status.isEnabled && status.isSelected -> stringResource(R.string.settings_keyboard_status_active)
+        status.isEnabled -> stringResource(R.string.settings_keyboard_status_enabled)
+        else -> stringResource(R.string.settings_keyboard_status_disabled)
+    }
+    val badgeContainerColor = when {
+        status.isEnabled && status.isSelected -> MaterialTheme.colorScheme.primaryContainer
+        status.isEnabled -> MaterialTheme.colorScheme.secondaryContainer
+        else -> MaterialTheme.colorScheme.surfaceVariant
+    }
+    val badgeContentColor = when {
+        status.isEnabled && status.isSelected -> MaterialTheme.colorScheme.onPrimaryContainer
+        status.isEnabled -> MaterialTheme.colorScheme.onSecondaryContainer
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.settings_keyboard_section),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                text = stringResource(R.string.settings_keyboard_description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Surface(
+                color = badgeContainerColor,
+                contentColor = badgeContentColor,
+                shape = MaterialTheme.shapes.small,
+            ) {
+                Text(
+                    text = statusText,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(
+                    onClick = onOpenSettings,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(text = stringResource(R.string.settings_keyboard_enable_button))
+                }
+                Button(
+                    onClick = onSelectKeyboard,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(text = stringResource(R.string.settings_keyboard_select_button))
+                }
             }
         }
     }

@@ -167,4 +167,33 @@
     <string name="settings_theme_dark">Oscuro</string>
     <string name="settings_privacy_section">Privacidad</string>
     <string name="settings_privacy_body">Las preferencias se guardan únicamente en el almacenamiento privado de tu dispositivo mediante Jetpack DataStore.</string>
+
+    <!-- Teclado Stood (IME) -->
+    <string name="ime_service_label">Stood Keyboard</string>
+    <string name="ime_subtype_es">Español (QWERTY)</string>
+    <string name="ime_subtype_en">English (QWERTY)</string>
+    <string name="ime_space_label">Stood</string>
+    <string name="ime_topbar_brand">Stood</string>
+    <string name="ime_topbar_ready">Listo para escribir</string>
+    <string name="ime_topbar_sensitive">Campo protegido</string>
+    <string name="ime_topbar_char_count">%1$d car.</string>
+    <string name="ime_topbar_open_app">Abrir Stood Keyboard</string>
+    <string name="ime_key_shift">Mayúsculas</string>
+    <string name="ime_key_backspace">Borrar</string>
+    <string name="ime_key_language_switch">Cambiar teclado</string>
+    <string name="ime_enter_newline">Intro</string>
+    <string name="ime_enter_send">Enviar</string>
+    <string name="ime_enter_search">Buscar</string>
+    <string name="ime_enter_go">Ir</string>
+    <string name="ime_enter_done">Listo</string>
+    <string name="ime_enter_next">Siguiente</string>
+
+    <!-- Tarjeta de estado del teclado en Ajustes -->
+    <string name="settings_keyboard_section">Teclado Stood</string>
+    <string name="settings_keyboard_description">Activa y selecciona Stood Keyboard para escribir desde cualquier aplicación.</string>
+    <string name="settings_keyboard_status_active">Activado y seleccionado</string>
+    <string name="settings_keyboard_status_enabled">Activado (no seleccionado)</string>
+    <string name="settings_keyboard_status_disabled">Desactivado</string>
+    <string name="settings_keyboard_enable_button">Activar en Ajustes</string>
+    <string name="settings_keyboard_select_button">Seleccionar teclado</string>
 </resources>

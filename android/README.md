@@ -2,7 +2,7 @@
 
 > 🌐 **Idioma:** Español | [English](README.en.md)
 
-Proyecto Android de **Stood Keyboard** (Fase 5: pipeline completo 100 % offline `Texto → Traducción ML Kit → Voz clonada NeuTTS Mini 1 → .m4a AAC-LC`, vista previa y compartición vía `FileProvider` + `Intent.ACTION_SEND`).
+Proyecto Android de **Stood Keyboard** (Fase 6: teclado Android base `InputMethodService` en Jetpack Compose + pipeline completo 100 % offline `Texto → Traducción ML Kit → Voz clonada NeuTTS Mini 1 → .m4a AAC-LC`).
 
 ## Requisitos
 - JDK 21 (`JAVA_HOME` apuntando a Java 21)
@@ -62,8 +62,26 @@ La pantalla **Inicio** encadena de forma local, secuencial y cancelable el flujo
 4. **Caché segura y compartición:** `SharedAudioStorage` guarda los `.m4a` en `cacheDir/shared_audio/` conservando automáticamente los últimos **5 archivos recientes** (y purgando los mayores de 24 h). `AudioShareHelper` los expone mediante `FileProvider` (`res/xml/file_paths.xml`, `FLAG_GRANT_READ_URI_PERMISSION`) y `Intent.ACTION_SEND` para compartirlos directamente en WhatsApp o Telegram.
 5. **Vista previa real:** `AndroidAudioFilePlayer` (`MediaPlayer`) reproduce el propio `.m4a` generado con control de reproducción/pausa y barra de progreso antes de compartir.
 
+## 5. Teclado del sistema (`InputMethodService`)
+El servicio `StoodInputMethodService` está declarado en `AndroidManifest.xml` con `BIND_INPUT_METHOD` y metadatos `res/xml/method.xml`, y construido en **Jetpack Compose** respetando el tema Material 3 configurado en `Ajustes` (sin inicializar `NeuTtsEngine` al abrir el teclado para mantener arranque instantáneo y bajo consumo de memoria).
+
+### Cómo activar y probar Stood Keyboard
+1. Instala la app (`./gradlew installDebug`) y ábrela.
+2. Ve a la pestaña **Ajustes** → tarjeta **Teclado Stood**.
+3. Pulsa **Activar en Ajustes**, habilita **Stood Keyboard** en el sistema y vuelve a la app.
+4. Pulsa **Seleccionar teclado** y elige **Stood Keyboard**.
+5. Abre cualquier campo de texto (WhatsApp, Telegram, búsqueda, etc.) para escribir:
+   - QWERTY con `Ñ`, mayúsculas (`Shift`) y Bloq Mayús (doble toque o pulsación larga).
+   - Acentos básicos por pulsación larga en vocales (`a, e, i, o, u`), `n` y `c`.
+   - Números y símbolos frecuentes (`?123`) y extendidos (`=\<`).
+   - Borrado individual y continuo manteniendo pulsado `Backspace`.
+   - `Enter` contextual (`Enviar`, `Buscar`, `Ir`, `Listo`, `Siguiente` o salto de línea).
+   - Botón `🌐` para volver al teclado anterior en un toque (pulsación larga abre el selector de teclados del sistema).
+   - La barra superior (`KeyboardTopBar`) muestra estado seguro de composición (oculta contenido en campos de contraseña) y deja lista la estructura para integrar traducción y voz en Fase 7.
+
 ## Estructura de paquetes
 Bajo `app/src/main/java/com/quantizity/stoodKeyboard/`:
+- `ime/` — servicio `StoodInputMethodService`, controlador desacoplado (`KeyboardInputController`, `ImeConnection`/`AndroidImeConnection`), modelos y distribuciones (`KeyboardModels`, `KeyboardLayouts`), checker de estado (`ImeStatusChecker`) y componentes Compose en `ime/ui/` (`KeyboardView`, `KeyboardTopBar`, `KeyButton`).
 - `ui/` — tema Material 3 claro/oscuro, navegación inferior (`NavigationBar`) y las 4 pantallas (`Inicio` con pipeline completo, vista previa `.m4a` y botón **Compartir audio**, `Perfiles de voz` con grabación, importación, gestión y prueba rápida, `Idiomas` con gestión de paquetes ML Kit y prueba rápida de traducción, `Ajustes`).
 - `domain/` — modelos de dominio (`ThemeMode`, `AppSettings`, `SupportedLanguage`, `VoiceProfile`), orquestador del pipeline (`VoiceTranslationPipeline`, `PipelineStage`, `GeneratedVoiceAudio`), repositorios (`SettingsRepository`, `VoiceProfileRepository`), contratos de traducción (`LanguageModelManager`, `TranslationService`, `LanguagePackInfo`, `TranslationResult`, `TranslationException`) y contratos TTS (`TtsEngine`, `TtsEngineState`, `SynthesisResult`, `VoiceReference`, `VoiceQualityWarning`, `VoiceCreationResult`).
 - `data/` — persistencia DataStore, repositorio local de perfiles (`filesDir/profiles/` + `profiles.json` vía `org.json`), adaptadores ML Kit (`MlKitLanguageMapper`, `MlKitLanguageModelManager`, `MlKitTranslationService`) y motor TTS (`NeuTtsNativeBridge`, `NeuTtsModelStorage`, `NeuTtsEngine`).

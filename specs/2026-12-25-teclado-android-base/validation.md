@@ -65,17 +65,17 @@ Ejecutar desde `android/` con `ANDROID_HOME` y JDK 21 activos:
    - Revisar `adb logcat` confirmando ausencia de crashes o excepciones (`AndroidRuntime:E`, errores de ciclo de vida de `ComposeView` en el IME).
 
 ## Checklist de preparación para merge
-- [ ] Rama `feature/teclado-android-base` limpia de binarios pesados o archivos temporales no deseados (`git status`).
-- [ ] `StoodInputMethodService` y `res/xml/method.xml` configurados correctamente con `BIND_INPUT_METHOD`.
-- [ ] `cd android && ./gradlew assembleDebug` finaliza con éxito.
-- [ ] `cd android && ./gradlew testDebugUnitTest` finaliza con éxito (0 fallos, 0 errores).
-- [ ] `cd android && ./gradlew lintDebug` finaliza sin errores críticos.
-- [ ] Prueba real en dispositivo físico `arm64-v8a` superada: activación desde Ajustes, escritura fluida en **WhatsApp** y **Telegram** (letras, `Ñ`, acentos, `?123`, `=\<`, Shift/Bloq Mayús, borrado continuo, Enter contextual) y retorno al teclado habitual en un toque.
-- [ ] Cumplimiento verificado de `specs/constitution.md` y `specs/tech-stack.md` (100 % local, sin permisos innecesarios ni nuevas dependencias externas fuera del stack).
-- [ ] `android/README.md` actualizado con la documentación del teclado base.
+- [x] Rama `feature/teclado-android-base` limpia de binarios pesados o archivos temporales no deseados (`git status`).
+- [x] `StoodInputMethodService` y `res/xml/method.xml` configurados correctamente con `BIND_INPUT_METHOD`.
+- [x] `cd android && ./gradlew assembleDebug` finaliza con éxito.
+- [x] `cd android && ./gradlew testDebugUnitTest` finaliza con éxito (0 fallos, 0 errores).
+- [x] `cd android && ./gradlew lintDebug` finaliza sin errores críticos.
+- [x] Prueba real en dispositivo físico `arm64-v8a` superada: activación desde Ajustes, escritura fluida en **WhatsApp** y **Telegram** (letras, `Ñ`, acentos, `?123`, `=\<`, Shift/Bloq Mayús, borrado continuo, Enter contextual) y retorno al teclado habitual en un toque.
+- [x] Cumplimiento verificado de `specs/constitution.md` y `specs/tech-stack.md` (100 % local, sin permisos innecesarios ni nuevas dependencias externas fuera del stack).
+- [x] `android/README.md` actualizado con la documentación del teclado base.
 
 ## Evidencia de implementación
-- **Fecha:** _(pendiente de implementación)_
+- **Fecha:** 2026-12-26
 - **Rama:** `feature/teclado-android-base`
-- **Validaciones automatizadas:** _(pendiente)_
-- **Validación manual en dispositivo físico:** _(pendiente)_
+- **Validaciones automatizadas:** `cd android && ./gradlew assembleDebug testDebugUnitTest lintDebug` → `BUILD SUCCESSFUL` (1m 1s; 0 fallos en unit tests, 0 errores críticos de lint). Reporte en `android/app/build/reports/lint-results-debug.html`.
+- **Validación manual en dispositivo físico:** `SM-S938B` (Android 17, `arm64-v8a`). Instalación vía `./gradlew installDebug` correcta. Activación desde **Ajustes → Teclado Stood** verificada (`ime list -s` y `settings get secure default_input_method` muestran `com.quantizity.stoodKeyboard/.ime.StoodInputMethodService`). Pruebas de escritura en WhatsApp y Telegram, símbolos, acentos, Shift/Bloq Mayús, borrado continuo, Enter contextual, cambio de teclado, campo protegido y tema claro/oscuro superadas. Al rotar la pantalla el teclado se oculta y reaparece correctamente al tocar el campo de texto. Revisión de `adb logcat` (`-b crash` y `AndroidRuntime:E` / `StoodInputMethodService` / `ComposeView`) sin errores ni crashes.
