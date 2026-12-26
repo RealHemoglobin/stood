@@ -81,6 +81,66 @@
             value="0"
           />
         </div>
+
+        <div class="sync-group">
+          <div class="sync-header">
+            <span class="field-label">Sincronización de vídeo</span>
+            <span id="syncStatusBadge" class="sync-status-text hidden"></span>
+          </div>
+          <div class="segmented" role="group" aria-label="Modo de sincronización">
+            <button
+              type="button"
+              class="segmented-btn active"
+              data-sync-mode="auto"
+              aria-pressed="true"
+            >
+              Auto
+            </button>
+            <button
+              type="button"
+              class="segmented-btn"
+              data-sync-mode="sync"
+              aria-pressed="false"
+            >
+              Sincronizado
+            </button>
+            <button
+              type="button"
+              class="segmented-btn"
+              data-sync-mode="live"
+              aria-pressed="false"
+            >
+              Directo
+            </button>
+          </div>
+
+          <div id="syncOffsetGroup" class="slider-group">
+            <div class="slider-header">
+              <label for="syncOffsetSlider" class="field-label">Offset manual</label>
+              <div class="offset-controls">
+                <span id="syncOffsetLabel" class="volume-badge">0 ms</span>
+                <button
+                  id="resetOffsetBtn"
+                  class="reset-chip"
+                  type="button"
+                  title="Restablecer offset a 0 ms"
+                >
+                  0 ms
+                </button>
+              </div>
+            </div>
+            <input
+              id="syncOffsetSlider"
+              class="slider"
+              type="range"
+              min="-2000"
+              max="2000"
+              step="100"
+              value="0"
+            />
+            <p id="syncHintText" class="sync-hint hidden"></p>
+          </div>
+        </div>
       </section>
 
       <section id="sessionCard" class="card session-card hidden">

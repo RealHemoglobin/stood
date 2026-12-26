@@ -151,24 +151,35 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - [x] Abrir un vídeo en YouTube/Twitch en Chrome/Brave/Edge, activar la extensión y escuchar el doblaje continuo con la voz clonada del locutor. *(19/19 tests Vitest en verde, 36/36 tests `pytest` en verde, 9 idiomas verificados en Hugging Face con pivote vía `en` y validación manual completada por el usuario.)*
 
-### Fase 16: Sincronización de vídeo mediante buffer de retardo y modo directos
+### ✅ Fase 16: Sincronización de vídeo mediante buffer de retardo y modo directos *(Completada)*
 **Objetivo:** Reducir el desfase visual-sonoro mediante buffer de vídeo cuando el reproductor lo permita, manteniendo fallback fiable para directos.
 - **Entregables:**
-  - Content Script que detecta elementos `<video>` e implementa buffer/retardo controlado de reproducción para alinear imagen y audio doblado en vídeos VOD compatibles.
-  - Detección automática de directos o reproductores incompatibles con cambio transparente a "modo sin buffer" (retardo natural de ~2–4 s).
-  - Controles en el popup para alternar modo sincronizado/directo y ajustar manualmente el offset (en ms).
+  - [x] Content Script que detecta elementos `<video>` e implementa buffer/retardo controlado de reproducción para alinear imagen y audio doblado en vídeos VOD compatibles.
+  - [x] Detección automática de directos o reproductores incompatibles con cambio transparente a "modo sin buffer" (retardo natural de ~2–4 s).
+  - [x] Controles en el popup para alternar modo sincronizado/directo y ajustar manualmente el offset (en ms).
 - **Criterios de verificación:**
-  - En vídeos VOD compatibles la imagen se sincroniza aceptablemente con la voz doblada; en directos o reproductores no bufferizables el vídeo no se bloquea y el audio sigue fluyendo con el retardo natural.
+  - [x] En vídeos VOD compatibles la imagen se sincroniza aceptablemente con la voz doblada; en directos o reproductores no bufferizables el vídeo no se bloquea y el audio sigue fluyendo con el retardo natural. *(39/39 tests Vitest en verde, 36/36 tests `pytest` en verde, build MV3 + `video-sync.content.js` IIFE y validación manual completada por el usuario.)*
 
-### Fase 17: Instaladores Windows/Linux y documentación GitHub (Servidor Local)
-**Objetivo:** Facilitar que cualquier usuario en Windows o Linux pueda montar y ejecutar el servidor local desde GitHub sin conocimientos avanzados.
+### Fase 17: Instaladores Windows/Linux, servicio ligero y documentación GitHub (Servidor Local)
+**Objetivo:** Facilitar que cualquier usuario en Windows o Linux pueda instalar el servidor local sin abrir terminales manualmente, con bajo consumo de RAM en reposo.
 - **Entregables:**
   - Scripts de instalación y arranque en 1 paso para **Windows** (`.bat`/PowerShell) y **Linux** (`bash`), incluyendo comprobación de requisitos y descarga automática de modelos.
-  - `README.md` completo en GitHub: requisitos de CPU/RAM, guía paso a paso (Windows y Linux), cómo conectar la extensión y solución de problemas frecuentes.
+  - Registro opcional/automático como **servicio de usuario en segundo plano sin ventana de consola** (`systemd --user` en Linux y tarea programada / arranque oculto en Windows).
+  - **Carga bajo demanda y liberación en reposo** de los modelos de IA en el servidor para minimizar el consumo de RAM cuando no hay sesiones de doblaje activas.
+  - `README.md` completo en GitHub: requisitos de CPU/RAM, guía paso a paso (Windows y Linux), gestión del servicio, cómo conectar la extensión y solución de problemas frecuentes.
 - **Criterios de verificación:**
-  - Instalación limpia desde cero en Linux y en Windows siguiendo únicamente las instrucciones del `README.md`, dejando el servidor listo y respondiendo a la extensión.
+  - Instalación limpia desde cero en Linux y en Windows siguiendo únicamente las instrucciones del `README.md`, con el servidor corriendo en segundo plano sin terminal abierta y con bajo consumo de memoria en reposo.
 
-### Fase 18: Empaquetado y validación para Chrome Web Store (Extensión)
+### Fase 18: Arranque y parada del servidor desde la extensión (Native Messaging Host)
+**Objetivo:** Permitir al usuario iniciar y detener `stood-dub-server` directamente desde el popup de la extensión sin recurrir al terminal ni a comandos del sistema.
+- **Entregables:**
+  - Pequeño **Native Messaging Host** en Python (registrado automáticamente por los instaladores de Windows y Linux para Chrome, Brave y Edge) capaz de consultar estado, arrancar y detener el servidor/servicio local.
+  - Permiso mínimo `"nativeMessaging"` en `manifest.json` y comunicación tipada en la extensión.
+  - Botones de **Iniciar servidor** / **Detener servidor** en el popup (con opción de arranque automático al pulsar *Activar doblaje* si el servidor está parado).
+- **Criterios de verificación:**
+  - Con el servidor detenido, el usuario abre el popup, pulsa iniciar (o activa el doblaje) y el servidor arranca automáticamente; al pulsar detener, el proceso termina y libera memoria por completo.
+
+### Fase 19: Empaquetado y validación para Chrome Web Store (Extensión)
 **Objetivo:** Dejar la extensión lista para publicarse en el catálogo oficial de extensiones de navegadores Chromium.
 - **Entregables:**
   - Iconos, capturas promocionales, descripción clara y política de privacidad (procesamiento 100 % local).

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  clampSyncOffsetMs,
   clampVolume,
+  isValidSyncMode,
   sanitizeSettings,
   toWebSocketDubUrl,
   validateLocalServerUrl,
@@ -53,12 +55,29 @@ describe("sanitizeSettings & clampVolume", () => {
       sourceLang: "xx",
       targetLang: "auto", // auto is not allowed for target
       originalVolume: 4,
+      syncMode: "invalid" as "auto",
+      syncOffsetMs: 9999,
     });
     expect(clean).toEqual({
       serverUrl: "http://127.0.0.1:8765",
       sourceLang: "auto",
       targetLang: "es",
       originalVolume: 1,
+      syncMode: "auto",
+      syncOffsetMs: 2000,
     });
+  });
+
+  it("validates syncMode and clamps/rounds syncOffsetMs", () => {
+    expect(isValidSyncMode("auto")).toBe(true);
+    expect(isValidSyncMode("sync")).toBe(true);
+    expect(isValidSyncMode("live")).toBe(true);
+    expect(isValidSyncMode("turbo")).toBe(false);
+
+    expect(clampSyncOffsetMs(-5000)).toBe(-2000);
+    expect(clampSyncOffsetMs(5000)).toBe(2000);
+    expect(clampSyncOffsetMs(240)).toBe(200);
+    expect(clampSyncOffsetMs(-260)).toBe(-300);
+    expect(clampSyncOffsetMs(Number.NaN)).toBe(0);
   });
 });

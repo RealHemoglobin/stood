@@ -1,18 +1,36 @@
-import { clampVolume, loadSettings, saveSettings } from "../shared/config";
+import {
+  clampSyncOffsetMs,
+  clampVolume,
+  isValidSyncMode,
+  loadSettings,
+  saveSettings,
+} from "../shared/config";
 import { checkServerHealth } from "../shared/health";
 import {
   INITIAL_SESSION_STATE,
+  INITIAL_VIDEO_SYNC_STATE,
   type BackgroundResponse,
+  type BackgroundToContentMessage,
   type BackgroundToOffscreenMessage,
+  type ContentSyncStatusMessage,
   type OffscreenToBackgroundMessage,
   type PopupToBackgroundMessage,
   type SessionState,
   type StateBroadcastMessage,
 } from "../shared/messages";
+import { AdaptiveDelayEstimator } from "../sync/delay-estimator";
 
 const OFFSCREEN_DOCUMENT_PATH = "offscreen.html";
+const CONTENT_SCRIPT_PATH = "video-sync.content.js";
+const MIN_DELAY_UPDATE_DELTA_MS = 80;
+
 let creatingOffscreen: Promise<void> | null = null;
-let sessionState: SessionState = { ...INITIAL_SESSION_STATE };
+let sessionState: SessionState = {
+  ...INITIAL_SESSION_STATE,
+  videoSync: { ...INITIAL_VIDEO_SYNC_STATE },
+};
+const delayEstimator = new AdaptiveDelayEstimator();
+let lastSentBaseDelayMs = delayEstimator.getBaseDelayMs();
 
 const UNCAPTURABLE_PREFIXES = [
   "chrome://",
@@ -122,8 +140,62 @@ async function sendToOffscreen(message: BackgroundToOffscreenMessage): Promise<v
   await chrome.runtime.sendMessage(message);
 }
 
+async function sendToContent(tabId: number, message: BackgroundToContentMessage): Promise<boolean> {
+  try {
+    await chrome.tabs.sendMessage(tabId, message);
+    return true;
+  } catch {
+    // Tab might have closed or content script is not injected.
+    return false;
+  }
+}
+
+async function injectAndStartVideoSync(
+  tabId: number,
+  syncMode: import("../shared/config").SyncMode,
+  syncOffsetMs: number,
+): Promise<void> {
+  delayEstimator.reset();
+  lastSentBaseDelayMs = delayEstimator.getBaseDelayMs();
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      files: [CONTENT_SCRIPT_PATH],
+    });
+    await sendToContent(tabId, {
+      type: "CONTENT_SYNC_START",
+      syncMode,
+      syncOffsetMs,
+      baseDelayMs: lastSentBaseDelayMs,
+    });
+  } catch {
+    // Degrade cleanly to no-buffer mode if the tab disallows script injection.
+    setSessionState({
+      videoSync: {
+        active: true,
+        effectiveMode: "live",
+        reason: "unsupported",
+        targetDelayMs: 0,
+        bufferedMs: 0,
+        fps: 0,
+        isLiveDetected: false,
+      },
+    });
+  }
+}
+
+async function stopVideoSync(tabId: number | null): Promise<void> {
+  delayEstimator.reset();
+  lastSentBaseDelayMs = delayEstimator.getBaseDelayMs();
+  if (tabId !== null) {
+    await sendToContent(tabId, { type: "CONTENT_SYNC_STOP" });
+  }
+}
+
 async function stopDubbing(keepError = false): Promise<SessionState> {
   const prevError = keepError ? sessionState.errorMessage : null;
+  const tabId = sessionState.activeTabId;
+  await stopVideoSync(tabId);
   if (await hasOffscreenDocument()) {
     try {
       await sendToOffscreen({ type: "OFFSCREEN_STOP" });
@@ -134,6 +206,7 @@ async function stopDubbing(keepError = false): Promise<SessionState> {
   await closeOffscreenDocument();
   return setSessionState({
     ...INITIAL_SESSION_STATE,
+    videoSync: { ...INITIAL_VIDEO_SYNC_STATE },
     phase: prevError ? "error" : "idle",
     errorMessage: prevError,
   });
@@ -218,6 +291,8 @@ async function startDubbing(
     throw new Error(message);
   }
 
+  void injectAndStartVideoSync(tabId, settings.syncMode, settings.syncOffsetMs);
+
   return sessionState;
 }
 
@@ -255,6 +330,46 @@ async function handlePopupMessage(
               volume: clampVolume(next.originalVolume),
             }).catch(() => {});
           }
+          if (
+            (message.patch.syncMode !== undefined || message.patch.syncOffsetMs !== undefined) &&
+            sessionState.activeTabId !== null
+          ) {
+            await sendToContent(sessionState.activeTabId, {
+              type: "CONTENT_SYNC_UPDATE",
+              syncMode: next.syncMode,
+              syncOffsetMs: next.syncOffsetMs,
+            });
+          }
+        }
+        return { ok: true, data: next };
+      }
+
+      case "SET_SYNC_SETTINGS": {
+        const patch: Partial<import("../shared/config").ExtensionSettings> = {};
+        if (message.syncMode !== undefined && isValidSyncMode(message.syncMode)) {
+          patch.syncMode = message.syncMode;
+        }
+        if (message.syncOffsetMs !== undefined) {
+          patch.syncOffsetMs = clampSyncOffsetMs(message.syncOffsetMs);
+        }
+        const next = await saveSettings(patch);
+        if (
+          sessionState.phase !== "idle" &&
+          sessionState.phase !== "error" &&
+          sessionState.activeTabId !== null
+        ) {
+          const delivered = await sendToContent(sessionState.activeTabId, {
+            type: "CONTENT_SYNC_UPDATE",
+            syncMode: next.syncMode,
+            syncOffsetMs: next.syncOffsetMs,
+          });
+          if (!delivered) {
+            await injectAndStartVideoSync(
+              sessionState.activeTabId,
+              next.syncMode,
+              next.syncOffsetMs,
+            );
+          }
         }
         return { ok: true, data: next };
       }
@@ -288,9 +403,21 @@ async function handlePopupMessage(
 
 function handleOffscreenMessage(message: OffscreenToBackgroundMessage): void {
   switch (message.type) {
-    case "OFFSCREEN_STATE":
+    case "OFFSCREEN_STATE": {
       setSessionState(message.state);
+      const segment = message.state.lastSegment;
+      if (segment && sessionState.activeTabId !== null) {
+        const nextBaseDelayMs = delayEstimator.recordSegment(segment.totalS);
+        if (Math.abs(nextBaseDelayMs - lastSentBaseDelayMs) >= MIN_DELAY_UPDATE_DELTA_MS) {
+          lastSentBaseDelayMs = nextBaseDelayMs;
+          void sendToContent(sessionState.activeTabId, {
+            type: "CONTENT_SYNC_UPDATE",
+            baseDelayMs: nextBaseDelayMs,
+          });
+        }
+      }
       break;
+    }
 
     case "OFFSCREEN_ERROR":
       setSessionState({
@@ -302,8 +429,11 @@ function handleOffscreenMessage(message: OffscreenToBackgroundMessage): void {
     case "OFFSCREEN_STOPPED": {
       const keepError = sessionState.phase === "error" && Boolean(sessionState.errorMessage);
       const errorMessage = keepError ? sessionState.errorMessage : null;
+      const tabId = sessionState.activeTabId;
+      void stopVideoSync(tabId);
       setSessionState({
         ...INITIAL_SESSION_STATE,
+        videoSync: { ...INITIAL_VIDEO_SYNC_STATE },
         phase: keepError ? "error" : "idle",
         errorMessage,
       });
@@ -313,11 +443,33 @@ function handleOffscreenMessage(message: OffscreenToBackgroundMessage): void {
   }
 }
 
-chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) => {
+function handleContentStatusMessage(
+  message: ContentSyncStatusMessage,
+  sender: chrome.runtime.MessageSender,
+): void {
+  if (sessionState.phase === "idle" || sessionState.phase === "error") {
+    return;
+  }
+  if (
+    sessionState.activeTabId !== null &&
+    sender.tab?.id !== undefined &&
+    sender.tab.id !== sessionState.activeTabId
+  ) {
+    return;
+  }
+  setSessionState({ videoSync: message.status });
+}
+
+chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
   if (!message || typeof message !== "object" || !("type" in message)) {
     return false;
   }
   const type = String((message as { type: unknown }).type);
+
+  if (type === "CONTENT_SYNC_STATUS") {
+    handleContentStatusMessage(message as ContentSyncStatusMessage, sender);
+    return false;
+  }
 
   if (
     type === "OFFSCREEN_STATE" ||
@@ -334,6 +486,7 @@ chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) =
     type === "STOP_DUBBING" ||
     type === "UPDATE_SETTINGS" ||
     type === "SET_VOLUME" ||
+    type === "SET_SYNC_SETTINGS" ||
     type === "RECAPTURE_VOICE"
   ) {
     void handlePopupMessage(message as PopupToBackgroundMessage).then(sendResponse);

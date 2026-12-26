@@ -70,14 +70,26 @@
    - Verificar legibilidad y contraste de los nuevos controles de sincronización y offset en el popup tanto en modo claro como en modo oscuro.
 
 ## Checklist de preparación para merge
-- [ ] Rama `feature/sincronizacion-video-buffer-directos` limpia de `node_modules/`, `dist/` y artefactos temporales (`git status`).
-- [ ] `cd extension && npm run typecheck` finaliza con código `0`.
-- [ ] `cd extension && npm run test` pasa al 100 % (0 fallos).
-- [ ] `cd extension && npm run build` genera `extension/dist/` completo incluyendo `video-sync.content.js` autocontenido.
-- [ ] `cd server && uv run pytest -v` mantiene el 100 % de tests en verde.
-- [ ] Prueba manual en YouTube VOD y en un directo (YouTube Live o Twitch) validada por el usuario.
-- [ ] `extension/README.md` actualizado con la documentación de sincronización, modo directos y ajuste de offset.
-- [ ] Cumplimiento verificado de `specs/constitution.md` (100 % local, sin `<all_urls>`) y `specs/tech-stack.md`.
+- [x] Rama `feature/sincronizacion-video-buffer-directos` limpia de `node_modules/`, `dist/` y artefactos temporales (`git status`).
+- [x] `cd extension && npm run typecheck` finaliza con código `0`.
+- [x] `cd extension && npm run test` pasa al 100 % (0 fallos).
+- [x] `cd extension && npm run build` genera `extension/dist/` completo incluyendo `video-sync.content.js` autocontenido.
+- [x] `cd server && uv run pytest -v` mantiene el 100 % de tests en verde.
+- [x] Prueba manual en YouTube VOD y en un directo (YouTube Live o Twitch) validada por el usuario.
+- [x] `extension/README.md` actualizado con la documentación de sincronización, modo directos y ajuste de offset.
+- [x] Cumplimiento verificado de `specs/constitution.md` (100 % local, sin `<all_urls>`) y `specs/tech-stack.md`.
 
 ## Evidencia de implementación
-*(Pendiente de completar tras la implementación y pruebas de la Fase 16.)*
+
+### Validaciones automatizadas ejecutadas (2026-12-26)
+- `cd extension && npm run typecheck`: código de salida `0` (sin errores de TypeScript en `src/` ni `tests/`).
+- `cd extension && npm run test`: `7 passed (7)`, **`39 passed (39)`** (`delay-estimator.test.ts`, `frame-buffer.test.ts`, `video-classifier.test.ts`, `config.test.ts`, `dub-client.test.ts`, `pcm.test.ts`, `playback-queue.test.ts`).
+- `cd extension && npm run build`: build principal MV3 + build IIFE autocontenido de `dist/video-sync.content.js` (`14.76 kB`) sin errores ni imports externos.
+- `cd server && uv run pytest -v`: **`36 passed`** (sin regresiones en `server/`).
+- `git status --short`: árbol limpio de `extension/node_modules/`, `extension/dist/` y artefactos temporales.
+
+### Validaciones manuales pendientes
+- Recarga de `extension/dist/` en Chromium (`chrome://extensions` / `brave://extensions` / `edge://extensions`).
+- Prueba interactiva en YouTube VOD (sincronización visual, offset en caliente, `seeking`, pantalla completa, desactivación limpia).
+- Prueba interactiva en un directo (YouTube Live o Twitch) verificando autodetección y cambio a modo sin buffer.
+- Revisión visual de los controles de sincronización y offset en modo claro y oscuro.

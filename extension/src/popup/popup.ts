@@ -1,8 +1,10 @@
 import {
+  clampSyncOffsetMs,
   loadSettings,
   saveSettings,
   validateLocalServerUrl,
   type ExtensionSettings,
+  type SyncMode,
 } from "../shared/config";
 import { checkServerHealth, type HealthCheckResult } from "../shared/health";
 import { SOURCE_LANGUAGE_OPTIONS, SUPPORTED_LANGUAGES } from "../shared/languages";
@@ -27,6 +29,16 @@ const targetLangSelect = document.getElementById("targetLangSelect") as HTMLSele
 const swapLangBtn = document.getElementById("swapLangBtn") as HTMLButtonElement;
 const originalVolumeSlider = document.getElementById("originalVolumeSlider") as HTMLInputElement;
 const originalVolumeLabel = document.getElementById("originalVolumeLabel") as HTMLSpanElement;
+
+const syncModeButtons = Array.from(
+  document.querySelectorAll<HTMLButtonElement>("[data-sync-mode]"),
+);
+const syncStatusBadge = document.getElementById("syncStatusBadge") as HTMLSpanElement;
+const syncOffsetGroup = document.getElementById("syncOffsetGroup") as HTMLElement;
+const syncOffsetSlider = document.getElementById("syncOffsetSlider") as HTMLInputElement;
+const syncOffsetLabel = document.getElementById("syncOffsetLabel") as HTMLSpanElement;
+const resetOffsetBtn = document.getElementById("resetOffsetBtn") as HTMLButtonElement;
+const syncHintText = document.getElementById("syncHintText") as HTMLParagraphElement;
 
 const sessionCard = document.getElementById("sessionCard") as HTMLElement;
 const sessionPhaseBadge = document.getElementById("sessionPhaseBadge") as HTMLSpanElement;
@@ -73,6 +85,97 @@ function populateLanguageSelects(): void {
 
 function formatVolumeLabel(pct: number): string {
   return pct <= 0 ? "Silenciado (0 %)" : `${pct} %`;
+}
+
+function formatOffsetLabel(offsetMs: number): string {
+  if (offsetMs === 0) return "0 ms";
+  const sign = offsetMs > 0 ? "+" : "-";
+  const abs = Math.abs(offsetMs);
+  if (abs >= 1000) {
+    return `${sign}${(abs / 1000).toFixed(1).replace(".", ",")} s`;
+  }
+  return `${sign}${abs} ms`;
+}
+
+function formatDelayShort(delayMs: number): string {
+  return `${(delayMs / 1000).toFixed(1).replace(".", ",")} s`;
+}
+
+function renderSyncModeButtons(mode: SyncMode): void {
+  for (const btn of syncModeButtons) {
+    const active = btn.dataset.syncMode === mode;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  }
+}
+
+function renderSyncStatus(active: boolean): void {
+  const mode = currentSettings?.syncMode ?? "auto";
+  const offsetMs = currentSettings?.syncOffsetMs ?? 0;
+  renderSyncModeButtons(mode);
+  syncOffsetSlider.value = String(offsetMs);
+  syncOffsetLabel.textContent = formatOffsetLabel(offsetMs);
+  resetOffsetBtn.disabled = offsetMs === 0;
+
+  if (!active) {
+    syncStatusBadge.classList.add("hidden");
+    syncStatusBadge.classList.remove("sync-status-warn");
+    syncOffsetGroup.classList.toggle("is-dimmed", mode === "live");
+    if (mode === "live") {
+      syncHintText.textContent = "Preajuste guardado (sin buffer en modo Directo).";
+      syncHintText.classList.remove("hidden");
+    } else {
+      syncHintText.classList.add("hidden");
+    }
+    return;
+  }
+
+  const vs = currentState.videoSync;
+  syncStatusBadge.classList.remove("hidden", "sync-status-warn");
+
+  if (vs.effectiveMode === "sync") {
+    if (vs.bufferedMs > 0) {
+      const fpsSuffix = vs.fps > 0 ? ` (${vs.fps} fps)` : "";
+      syncStatusBadge.textContent = `Buffer: ${formatDelayShort(vs.targetDelayMs)}${fpsSuffix}`;
+    } else {
+      syncStatusBadge.textContent = `Llenando buffer… (${formatDelayShort(vs.targetDelayMs)})`;
+    }
+    syncOffsetGroup.classList.remove("is-dimmed");
+    syncHintText.classList.add("hidden");
+    return;
+  }
+
+  syncStatusBadge.classList.add("sync-status-warn");
+  syncOffsetGroup.classList.add("is-dimmed");
+
+  switch (vs.reason) {
+    case "live_stream":
+      syncStatusBadge.textContent = "Directo detectado";
+      syncHintText.textContent = "Modo directo detectado (sin buffer visual).";
+      break;
+    case "drm_protected":
+      syncStatusBadge.textContent = "Sin buffer (DRM)";
+      syncHintText.textContent = "Vídeo protegido/DRM: fallback automático sin buffer.";
+      break;
+    case "cors_blocked":
+      syncStatusBadge.textContent = "Sin buffer (CORS)";
+      syncHintText.textContent = "El reproductor bloquea lectura de frames (sin buffer).";
+      break;
+    case "no_video":
+      syncStatusBadge.textContent = "Sin vídeo detectado";
+      syncHintText.textContent = "No se encontró un <video> compatible en la pestaña.";
+      break;
+    case "unsupported":
+      syncStatusBadge.textContent = "Sin buffer";
+      syncHintText.textContent = "Esta página no admite sincronización visual.";
+      break;
+    case "user_live_mode":
+    default:
+      syncStatusBadge.textContent = "Modo directo";
+      syncHintText.textContent = "Buffer desactivado manualmente (retardo natural).";
+      break;
+  }
+  syncHintText.classList.remove("hidden");
 }
 
 function updateSwapButtonState(): void {
@@ -185,6 +288,8 @@ function renderSessionState(): void {
 
   recaptureBtn.disabled =
     isBusy || !(currentState.phase === "capturing_reference" || currentState.phase === "dubbing");
+
+  renderSyncStatus(active);
 }
 
 function wireEvents(): void {
@@ -226,6 +331,32 @@ function wireEvents(): void {
     const volume = pct / 100;
     if (currentSettings) currentSettings.originalVolume = volume;
     void sendBg({ type: "SET_VOLUME", volume });
+  });
+
+  for (const btn of syncModeButtons) {
+    btn.addEventListener("click", () => {
+      const mode = btn.dataset.syncMode as SyncMode | undefined;
+      if (!mode) return;
+      if (currentSettings) currentSettings.syncMode = mode;
+      renderSyncStatus(isActivePhase(currentState.phase));
+      void sendBg({ type: "SET_SYNC_SETTINGS", syncMode: mode });
+    });
+  }
+
+  syncOffsetSlider.addEventListener("input", () => {
+    const offsetMs = clampSyncOffsetMs(Number(syncOffsetSlider.value));
+    if (currentSettings) currentSettings.syncOffsetMs = offsetMs;
+    syncOffsetLabel.textContent = formatOffsetLabel(offsetMs);
+    resetOffsetBtn.disabled = offsetMs === 0;
+    void sendBg({ type: "SET_SYNC_SETTINGS", syncOffsetMs: offsetMs });
+  });
+
+  resetOffsetBtn.addEventListener("click", () => {
+    if (currentSettings) currentSettings.syncOffsetMs = 0;
+    syncOffsetSlider.value = "0";
+    syncOffsetLabel.textContent = formatOffsetLabel(0);
+    resetOffsetBtn.disabled = true;
+    void sendBg({ type: "SET_SYNC_SETTINGS", syncOffsetMs: 0 });
   });
 
   toggleBtn.addEventListener("click", async () => {

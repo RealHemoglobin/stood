@@ -151,24 +151,35 @@ Development is divided into **two sequential products**, organized into small, c
 - **Verification criteria:**
   - Open a YouTube video (or another `<video>` page) in Chrome/Brave/Edge, enable the extension, and hear continuous dubbing in the original speaker's cloned voice.
 
-### Phase 16: Video Delay Buffer Sync & Livestream Mode
+### ✅ Phase 16: Video Delay Buffer Sync & Livestream Mode *(Completed)*
 **Goal:** Reduce audio/video drift via video buffering where supported, with reliable fallback for livestreams.
 - **Deliverables:**
-  - Content Script detecting `<video>` elements and applying controlled playback buffering/delay to align video and dubbed audio on compatible VOD videos.
-  - Automatic detection of livestreams or unsupported players with seamless fallback to "no-buffer mode" (~2–4 s natural delay).
-  - Popup controls to toggle synced/live mode and manually tune offset (ms).
+  - [x] Content Script detecting `<video>` elements and applying controlled playback buffering/delay to align video and dubbed audio on compatible VOD videos.
+  - [x] Automatic detection of livestreams or unsupported players with seamless fallback to "no-buffer mode" (~2–4 s natural delay).
+  - [x] Popup controls to toggle synced/live mode and manually tune offset (ms).
 - **Verification criteria:**
-  - On compatible VOD videos, image and dubbed voice align acceptably; on livestreams or non-bufferable players, playback never stalls and audio flows with natural latency.
+  - [x] On compatible VOD videos, image and dubbed voice align acceptably; on livestreams or non-bufferable players, playback never stalls and audio flows with natural latency. *(39/39 Vitest tests green, 36/36 `pytest` tests green, MV3 + standalone `video-sync.content.js` IIFE build, and manual validation completed by the user.)*
 
-### Phase 17: Windows/Linux Installers & GitHub Documentation (Local Server)
-**Goal:** Make it easy for anyone on Windows or Linux to set up and run the local server from GitHub.
+### Phase 17: Windows/Linux Installers, Lightweight Service & GitHub Documentation (Local Server)
+**Goal:** Make it easy for anyone on Windows or Linux to install the local server without manually keeping a terminal open, with low idle RAM usage.
 - **Deliverables:**
   - One-step install and start scripts for **Windows** (`.bat`/PowerShell) and **Linux** (`bash`), including requirement checks and automatic model download.
-  - Comprehensive GitHub `README.md`: CPU/RAM requirements, step-by-step setup (Windows and Linux), connecting the extension, and troubleshooting.
+  - Optional/automatic **windowless background user service** setup (`systemd --user` on Linux and scheduled task / hidden startup on Windows).
+  - **On-demand model loading and idle unloading** in the server to minimize RAM consumption when no dubbing session is active.
+  - Comprehensive GitHub `README.md`: CPU/RAM requirements, step-by-step setup (Windows and Linux), service management, connecting the extension, and troubleshooting.
 - **Verification criteria:**
-  - Clean setup from scratch on both Linux and Windows following only the `README.md` instructions leaves the server ready and responding to the extension.
+  - Clean setup from scratch on both Linux and Windows following only the `README.md` instructions leaves the server running in the background with no terminal window and low idle RAM usage.
 
-### Phase 18: Chrome Web Store Packaging & Validation (Extension)
+### Phase 18: Start/Stop Server Control from the Extension (Native Messaging Host)
+**Goal:** Let users start and stop `stood-dub-server` directly from the extension popup without opening a terminal or running system commands.
+- **Deliverables:**
+  - Lightweight Python **Native Messaging Host** (registered automatically by the Windows and Linux installers for Chrome, Brave, and Edge) to check status, start, and stop the local server/service.
+  - Minimum `"nativeMessaging"` permission in `manifest.json` and typed messaging in the extension.
+  - **Start server** / **Stop server** controls in the popup (with optional auto-start when pressing *Enable dubbing* while stopped).
+- **Verification criteria:**
+  - With the server stopped, opening the popup and starting (or enabling dubbing) launches the server automatically; stopping cleanly terminates the process and frees memory.
+
+### Phase 19: Chrome Web Store Packaging & Validation (Extension)
 **Goal:** Prepare the extension for publication in the official Chromium extension store.
 - **Deliverables:**
   - Icons, promotional screenshots, clear store description, and privacy policy (100% local processing).

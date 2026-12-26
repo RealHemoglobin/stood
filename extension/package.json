@@ -6,7 +6,7 @@
   "description": "Chromium Manifest V3 extension for local real-time video dubbing with Stood Dub Server.",
   "scripts": {
     "dev": "vite build --watch",
-    "build": "vite build",
+    "build": "vite build && vite build --config vite.content.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest"

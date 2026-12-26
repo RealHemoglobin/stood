@@ -1,10 +1,18 @@
 import { isValidSourceLang, isValidTargetLang } from "./languages";
 
+export type SyncMode = "auto" | "sync" | "live";
+
+export const MIN_SYNC_OFFSET_MS = -2000;
+export const MAX_SYNC_OFFSET_MS = 2000;
+export const SYNC_OFFSET_STEP_MS = 100;
+
 export interface ExtensionSettings {
   serverUrl: string;
   sourceLang: string;
   targetLang: string;
   originalVolume: number; // 0.0 to 1.0
+  syncMode: SyncMode;
+  syncOffsetMs: number; // -2000 to +2000
 }
 
 export const DEFAULT_SERVER_URL = "http://127.0.0.1:8765";
@@ -14,6 +22,8 @@ export const DEFAULT_SETTINGS: Readonly<ExtensionSettings> = {
   sourceLang: "auto",
   targetLang: "es",
   originalVolume: 0,
+  syncMode: "auto",
+  syncOffsetMs: 0,
 };
 
 const STORAGE_KEY = "stoodDubSettings";
@@ -122,6 +132,20 @@ export function toWebSocketDubUrl(serverUrl: string): string {
   return `ws://${parsed.hostname}${portSuffix}/ws/dub`;
 }
 
+const VALID_SYNC_MODES = new Set<SyncMode>(["auto", "sync", "live"]);
+
+export function isValidSyncMode(value: unknown): value is SyncMode {
+  return typeof value === "string" && VALID_SYNC_MODES.has(value as SyncMode);
+}
+
+export function clampSyncOffsetMs(value: number): number {
+  if (!Number.isFinite(value)) {
+    return 0;
+  }
+  const clamped = Math.max(MIN_SYNC_OFFSET_MS, Math.min(MAX_SYNC_OFFSET_MS, value));
+  return Math.round(clamped / SYNC_OFFSET_STEP_MS) * SYNC_OFFSET_STEP_MS;
+}
+
 export function clampVolume(value: number): number {
   if (!Number.isFinite(value)) {
     return 0;
@@ -140,12 +164,18 @@ export function sanitizeSettings(raw: Partial<ExtensionSettings> | undefined): E
   const originalVolume = typeof raw?.originalVolume === "number"
     ? clampVolume(raw.originalVolume)
     : DEFAULT_SETTINGS.originalVolume;
+  const syncMode = isValidSyncMode(raw?.syncMode) ? raw.syncMode : DEFAULT_SETTINGS.syncMode;
+  const syncOffsetMs = typeof raw?.syncOffsetMs === "number"
+    ? clampSyncOffsetMs(raw.syncOffsetMs)
+    : DEFAULT_SETTINGS.syncOffsetMs;
 
   return {
     serverUrl: urlCheck.valid ? urlCheck.normalizedUrl : DEFAULT_SETTINGS.serverUrl,
     sourceLang,
     targetLang,
     originalVolume,
+    syncMode,
+    syncOffsetMs,
   };
 }
 
