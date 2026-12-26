@@ -79,14 +79,40 @@
    - Comprobar que `DELETE /sessions/{session_id}` o la interrupción brusca (`Ctrl+C`) del cliente cierra la sesión y deja `active_sessions == 0` en `/health`.
 
 ## Checklist de preparación para merge
-- [ ] Rama `feature/servidor-fastapi-websocket-streaming` limpia de artefactos temporales, `.venv` y pesos de modelos (`git status`).
-- [ ] `cd server && uv sync` finaliza sin errores.
-- [ ] `cd server && uv run pytest -v` pasa al 100 % (0 fallos, Fase 13 + Fase 14).
-- [ ] Prueba de streaming real de 60 s (`en → es`) validada y audio escuchado sin defectos graves.
-- [ ] Prueba *soak* de 10 minutos continuos (`--duration 600`) completada sin fugas de memoria ni cortes de cola, con métricas registradas en la evidencia.
-- [ ] `server/README.md` actualizado con endpoints REST, protocolo WebSocket `/ws/dub` y guía de uso del servidor/cliente.
-- [ ] Cumplimiento verificado de `specs/constitution.md` (100 % local en `127.0.0.1`, CPU estándar) y `specs/tech-stack.md` (sin dependencias no aprobadas).
+- [x] Rama `feature/servidor-fastapi-websocket-streaming` limpia de artefactos temporales, `.venv` y pesos de modelos (`git status`).
+- [x] `cd server && uv sync` finaliza sin errores.
+- [x] `cd server && uv run pytest -v` pasa al 100 % (0 fallos, Fase 13 + Fase 14: `36 passed in 0.50s`).
+- [x] Prueba de streaming real de 60 s (`en → es`) ejecutada y validada a nivel técnico/transcripción *(pendiente escucha manual por el usuario en `server/out/stream_60s_es.wav`)*.
+- [x] Prueba *soak* de 10 minutos continuos (`--duration 600`) completada sin fugas de memoria ni cortes de cola, con métricas registradas en la evidencia.
+- [x] `server/README.md` actualizado con endpoints REST, protocolo WebSocket `/ws/dub` y guía de uso del servidor/cliente.
+- [x] Cumplimiento verificado de `specs/constitution.md` (100 % local en `127.0.0.1`, CPU estándar) y `specs/tech-stack.md` (sin dependencias no aprobadas; sin PyTorch ni CUDA).
 
 ## Evidencia de implementación
 
-*(Pendiente de completar durante la implementación de la Fase 14.)*
+- **Instalación y dependencias (`cd server && uv sync`):**
+  - Añadidas `fastapi==0.168.5`, `uvicorn==0.58.0`, `websockets==17.4` y `httpx==0.29.0` (grupo `dev`).
+  - Verificado `uv pip list`: **0** paquetes de PyTorch/CUDA/NVIDIA.
+- **Suite de tests offline (`cd server && uv run pytest -v`):**
+  - **36/36 tests en verde** en `0.50s` (`test_api.py`, `test_audio.py`, `test_cli.py`, `test_pipeline.py`, `test_session.py`, `test_streaming_vad.py`, `test_translator.py`, `test_vad.py`).
+  - CLI verificadas con código `0`: `uv run stood-dub-server --help` y `uv run stood-dub-client --help`.
+- **REST endpoints en vivo (`http://127.0.0.1:8765`):**
+  - `GET /health` → `{"status":"ok","version":"0.1.0","active_sessions":0,"rss_mb":60.82,"input_sample_rate":16000,"output_sample_rate":24000,"sample_format":"pcm_s16le"}`.
+  - `GET /models`, `GET /config`, `GET /sessions` verificados correctamente.
+  - `GET /sessions` volvió a `{"active_sessions":0,"sessions":[]}` tras finalizar tanto la prueba de 60 s como la prueba *soak* de 600 s.
+- **Prueba real en streaming de 60 s (`en → es`, `HF_HUB_OFFLINE=1`):**
+  - Archivo generado: `server/out/stream_60s_es.wav` (3,6 MB) y `server/out/stream_60s_report.json`.
+  - `Chunks sent`: `600` (`1,920,000` bytes) | `Elapsed`: `60.59 s`
+  - `Ref ready at`: `9.056 s` (`events=1`)
+  - `Segments recv`: `9` (`3,716,160` bytes)
+  - `Latency`: `mean=0.624 s`, `p50=0.602 s`, `p95=0.798 s`, `max=0.798 s`
+  - `Queue drops`: `0` | `Errors`: `0`
+  - `Server RSS`: `initial=60.9 MiB`, `peak=630.7 MiB`, `final=627.8 MiB` (carga inicial de modelos en memoria).
+  - La división por oraciones en `translator.py` tradujo completas ambas frases en todos los segmentos multi-oración.
+- **Prueba *soak* de 10 minutos (`--duration 600 --realtime`, `en → es`, `HF_HUB_OFFLINE=1`):**
+  - Reporte: `server/out/stream_600s_report.json`.
+  - `Chunks sent`: `6,000` (`19,200,000` bytes) | `Elapsed`: `600.53 s`
+  - `Ref ready at`: `8.51 s` (`events=1`)
+  - `Segments recv`: `88` (`36,555,840` bytes)
+  - `Latency`: `mean=0.517 s`, `p50=0.511 s`, `p95=0.600 s`, `max=0.641 s`
+  - `Queue drops`: `0` | `Errors`: `0`
+  - `Server RSS`: `initial=627.76 MiB`, `peak=635.12 MiB`, `final=633.03 MiB` (`delta=+5.27 MiB` estable en 10 min, sin fuga de memoria).

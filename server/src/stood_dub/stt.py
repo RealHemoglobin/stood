@@ -25,7 +25,7 @@ class LocalTranscriber:
     def __init__(
         self,
         *,
-        model_size: str = "base",
+        model_size: str = "small",
         cpu_threads: int = 0,
         models_dir: str | Path | None = None,
         compute_type: str = "int8",

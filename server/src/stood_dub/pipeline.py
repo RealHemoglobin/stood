@@ -155,7 +155,7 @@ class DubbingPipeline:
         translator: LocalTranslator | None = None,
         voice_cloner: LocalVoiceCloner | None = None,
         decoder: Callable[[str | Path], DecodedAudio] | None = None,
-        whisper_model: str = "base",
+        whisper_model: str = "small",
         cpu_threads: int = 0,
         models_dir: str | Path | None = None,
         ref_min_s: float = 5.0,

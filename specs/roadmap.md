@@ -133,14 +133,14 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - [x] Al procesar un clip en inglés (`jo.wav`, 13,06 s) en CPU estándar en modo 100 % offline (`HF_HUB_OFFLINE=1`), genera audio doblado en español manteniendo el timbre del locutor original y con latencia total por segmento medida de **2,301 s de media** (`seg 0 = 1,118 s`, `seg 1 = 3,484 s`). *(21/21 tests `pytest` en verde; pruebas manuales validadas por el usuario.)*
 
-### Fase 14: Servidor local FastAPI + WebSocket en streaming
+### ✅ Fase 14: Servidor local FastAPI + WebSocket en streaming *(Completada)*
 **Objetivo:** Exponer el pipeline local como un servicio de baja latencia listo para recibir audio en vivo desde el navegador.
 - **Entregables:**
-  - Servidor FastAPI + Uvicorn escuchando en `127.0.0.1` con endpoints REST (estado, modelos disponibles, configuración) y WebSocket bidireccional de audio.
-  - Procesamiento en streaming por chunks con cola asíncrona, control de sesiones múltiples/cancelación y limpieza de memoria al desconectar.
-  - Cliente de prueba automatizado que simula un stream de audio continuo y mide latencia y estabilidad.
+  - [x] Servidor FastAPI + Uvicorn escuchando en `127.0.0.1` con endpoints REST (estado, modelos disponibles, configuración) y WebSocket bidireccional de audio.
+  - [x] Procesamiento en streaming por chunks con cola asíncrona, control de sesiones múltiples/cancelación y limpieza de memoria al desconectar.
+  - [x] Cliente de prueba automatizado que simula un stream de audio continuo y mide latencia y estabilidad.
 - **Criterios de verificación:**
-  - El servidor mantiene una sesión de streaming continuo durante al menos 10 minutos sin fugas de memoria ni cortes en la cola de audio.
+  - [x] El servidor mantiene una sesión de streaming continuo durante al menos 10 minutos sin fugas de memoria ni cortes en la cola de audio. *(Soak de 600,53 s completado: 88 segmentos, latencia media `0,517 s`, `p95 = 0,600 s`, `0` errores, `0` descartes de cola, RSS `627,8 → 633,0 MiB` (`+5,3 MiB`); `36/36` tests `pytest` en verde.)*
 
 ### Fase 15: Extensión Chromium MVP (captura y sustitución de audio)
 **Objetivo:** Conectar navegadores Chromium (Chrome, Brave, Edge) con el servidor local para doblar cualquier pestaña con vídeo.

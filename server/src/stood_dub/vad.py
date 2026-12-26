@@ -91,7 +91,7 @@ class VoiceActivityDetector:
         threshold: float = 0.5,
         min_speech_ms: int = 250,
         min_silence_ms: int = 350,
-        max_segment_s: float = 8.0,
+        max_segment_s: float = 10.0,
         speech_pad_ms: int = 120,
         model_path: str | Path | None = None,
         cpu_threads: int = 1,

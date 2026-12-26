@@ -9,6 +9,7 @@ from stood_dub.translator import (
     UnsupportedLanguagePairError,
     normalize_lang,
     resolve_route,
+    split_sentences,
 )
 
 
@@ -66,3 +67,38 @@ def test_unsupported_language_raises() -> None:
 def test_normalize_lang() -> None:
     assert normalize_lang("en-US") == "en"
     assert normalize_lang(" pt_BR ") == "pt"
+
+
+def test_split_sentences_preserves_abbreviations_and_decimals() -> None:
+    text = "Dr. Smith paid 3.14 dollars. Did you see it? Yes! Amazing."
+    assert split_sentences(text) == [
+        "Dr. Smith paid 3.14 dollars.",
+        "Did you see it?",
+        "Yes!",
+        "Amazing.",
+    ]
+
+
+def test_split_sentences_cjk() -> None:
+    text = "你好世界。今天天气真好！你呢？"
+    assert split_sentences(text) == ["你好世界。", "今天天气真好！", "你呢？"]
+
+
+def test_translate_splits_multi_sentence_segments() -> None:
+    calls: list[str] = []
+
+    class _RecordingPairModel:
+        def translate(self, text: str) -> str:
+            calls.append(text)
+            return f"<{text}>"
+
+    translator = LocalTranslator(model_loader=lambda pair, repo: _RecordingPairModel())
+    out = translator.translate("Hello world. How are you? Fine!", "en", "es")
+    assert calls == ["Hello world.", "How are you?", "Fine!"]
+    assert out == "<Hello world.> <How are you?> <Fine!>"
+
+
+def test_translate_cjk_joiner_no_spaces() -> None:
+    translator = LocalTranslator(model_loader=lambda pair, repo: _FakePairModel("en->zh"))
+    out = translator.translate("Hello. Bye.", "en", "zh")
+    assert out == "[en->zh:Hello.][en->zh:Bye.]"

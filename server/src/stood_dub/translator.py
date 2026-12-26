@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -61,6 +62,47 @@ class TranslationPlan:
     @property
     def is_passthrough(self) -> bool:
         return len(self.hops) == 0
+
+
+_COMMON_ABBREVIATIONS = frozenset({
+    "mr", "mrs", "ms", "dr", "prof", "sr", "sra", "srta", "st", "vs",
+    "etc", "jr", "inc", "ltd", "co", "no", "fig", "vol", "al",
+    "e.g", "i.e", "u.s", "u.k",
+})
+
+_SENTENCE_BOUNDARY_RE = re.compile(
+    r"(?:(?<=[.!?])(?:\s+)|(?<=[。？！])\s*)"
+)
+
+
+def split_sentences(text: str) -> list[str]:
+    """Split text into sentences while avoiding breaks on decimals or common abbreviations."""
+    cleaned = re.sub(r"\s+", " ", text).strip()
+    if not cleaned:
+        return []
+
+    raw_parts = _SENTENCE_BOUNDARY_RE.split(cleaned)
+    sentences: list[str] = []
+
+    for part in raw_parts:
+        chunk = part.strip()
+        if not chunk:
+            continue
+        if sentences:
+            prev = sentences[-1]
+            # Avoid splitting on decimals like "3. 14" (already wouldn't match without space)
+            # or abbreviations like "Dr. Smith", "e.g. this", "J. R. R."
+            if prev.endswith("."):
+                last_token = prev.rsplit(" ", 1)[-1].rstrip(".").lower()
+                if (
+                    last_token in _COMMON_ABBREVIATIONS
+                    or (len(last_token) == 1 and last_token.isalpha())
+                ):
+                    sentences[-1] = f"{prev} {chunk}"
+                    continue
+        sentences.append(chunk)
+
+    return sentences
 
 
 def normalize_lang(code: str) -> str:
@@ -202,11 +244,21 @@ class LocalTranslator:
         if route.is_passthrough:
             return cleaned
 
-        current = cleaned
-        for hop in route.hops:
-            model = self._get_pair_model(hop)
-            current = model.translate(current)
-        return current.strip()
+        sentences = split_sentences(cleaned) or [cleaned]
+        tgt_norm = normalize_lang(target_lang)
+        joiner = "" if tgt_norm in ("zh", "ja") else " "
+
+        translated_parts: list[str] = []
+        for sentence in sentences:
+            current = sentence
+            for hop in route.hops:
+                model = self._get_pair_model(hop)
+                current = model.translate(current)
+            piece = current.strip()
+            if piece:
+                translated_parts.append(piece)
+
+        return joiner.join(translated_parts).strip()
 
     def translate_with_timing(
         self, text: str, source_lang: str, target_lang: str

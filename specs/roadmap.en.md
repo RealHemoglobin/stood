@@ -133,14 +133,14 @@ Development is divided into **two sequential products**, organized into small, c
 - **Verification criteria:**
   - [x] Processing an English clip (`jo.wav`, 13.06 s) on a standard CPU in 100% offline mode (`HF_HUB_OFFLINE=1`) outputs Spanish dubbed audio preserving the original speaker's timbre with **2.301 s mean** per-segment latency (`seg 0 = 1.118 s`, `seg 1 = 3.484 s`). *(21/21 `pytest` tests green; manual checks confirmed by user.)*
 
-### Phase 14: Local FastAPI Server + Streaming WebSocket
+### ✅ Phase 14: Local FastAPI Server + Streaming WebSocket *(Completed)*
 **Goal:** Expose the local pipeline as a low-latency service ready to receive live browser audio.
 - **Deliverables:**
-  - FastAPI + Uvicorn server listening on `127.0.0.1` with REST endpoints (status, available models, config) and bidirectional audio WebSocket.
-  - Chunked streaming processing with async queue, multi-session/cancellation handling, and memory cleanup on disconnect.
-  - Automated test client simulating a continuous audio stream and measuring latency and stability.
+  - [x] FastAPI + Uvicorn server listening on `127.0.0.1` with REST endpoints (status, available models, config) and bidirectional audio WebSocket.
+  - [x] Chunked streaming processing with async queue, multi-session/cancellation handling, and memory cleanup on disconnect.
+  - [x] Automated test client simulating a continuous audio stream and measuring latency and stability.
 - **Verification criteria:**
-  - The server sustains at least 10 minutes of continuous streaming without memory leaks or audio queue stalls.
+  - [x] The server sustains at least 10 minutes of continuous streaming without memory leaks or audio queue stalls. *(600.53 s soak completed: 88 segments, `0.517 s` mean latency, `p95 = 0.600 s`, `0` errors, `0` queue drops, RSS `627.8 → 633.0 MiB` (`+5.3 MiB`); `36/36` `pytest` tests green.)*
 
 ### Phase 15: Chromium Extension MVP (Audio Capture & Replacement)
 **Goal:** Connect Chromium browsers (Chrome, Brave, Edge) to the local server to dub any tab playing video.
