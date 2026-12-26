@@ -4,14 +4,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -25,7 +22,9 @@ import com.quantizity.stoodKeyboard.domain.model.SupportedLanguage
 import com.quantizity.stoodKeyboard.domain.model.VoiceProfile
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngineState
 import com.quantizity.stoodKeyboard.ui.common.asString
-import com.quantizity.stoodKeyboard.ui.common.displayNameRes
+import com.quantizity.stoodKeyboard.ui.components.LanguageSelectorButton
+import com.quantizity.stoodKeyboard.ui.components.StoodCard
+import com.quantizity.stoodKeyboard.ui.components.VoiceProfileSelectorCard
 
 @Composable
 fun VoiceQuickTestSection(
@@ -42,9 +41,9 @@ fun VoiceQuickTestSection(
     onStopPlayback: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    ElevatedCard(modifier = modifier.fillMaxWidth()) {
+    StoodCard(modifier = modifier.fillMaxWidth()) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
@@ -53,26 +52,22 @@ fun VoiceQuickTestSection(
             )
 
             if (profiles.isNotEmpty()) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(profiles, key = { it.id }) { profile ->
-                        FilterChip(
-                            selected = selectedProfile?.id == profile.id,
-                            onClick = { onProfileSelected(profile.id) },
-                            label = { Text(profile.name) },
-                        )
-                    }
-                }
+                VoiceProfileSelectorCard(
+                    profiles = profiles,
+                    activeProfile = selectedProfile,
+                    onVoiceProfileSelected = { onProfileSelected(it.id) },
+                )
             }
 
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(SupportedLanguage.entries) { language ->
-                    FilterChip(
-                        selected = quickTest.language == language,
-                        onClick = { onLanguageSelected(language) },
-                        label = { Text("${stringResource(language.displayNameRes())} (${language.code})") },
-                    )
-                }
-            }
+            LanguageSelectorButton(
+                label = stringResource(R.string.home_tts_language_label),
+                selectedLanguage = quickTest.language,
+                includeAutoDetect = false,
+                onLanguageSelected = { selected ->
+                    if (selected != null) onLanguageSelected(selected)
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
 
             OutlinedTextField(
                 value = quickTest.text,
@@ -90,7 +85,10 @@ fun VoiceQuickTestSection(
                 Button(
                     onClick = onRunTest,
                     enabled = canTest,
-                    modifier = Modifier.weight(1f),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 46.dp),
                 ) {
                     if (engineState is TtsEngineState.Synthesizing) {
                         CircularProgressIndicator(
@@ -107,7 +105,11 @@ fun VoiceQuickTestSection(
                 }
 
                 if (isPlaying) {
-                    OutlinedButton(onClick = onStopPlayback) {
+                    OutlinedButton(
+                        onClick = onStopPlayback,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.heightIn(min = 46.dp),
+                    ) {
                         Text(text = stringResource(R.string.home_tts_stop))
                     }
                 }

@@ -66,4 +66,9 @@ Ejecutar desde `android/` con `ANDROID_HOME` y JDK 21 activos:
 - [ ] `android/README.md` revisado/actualizado si procede.
 
 ## Evidencia de implementación
-*(Pendiente de completar tras la implementación de la Fase 11.)*
+- **Propuesta aprobada:** Propuesta A — Teal Estratificado (`design-proposals.html`).
+- **Validaciones automatizadas:** `testDebugUnitTest`, `assembleDebug` y `lintDebug` en verde (`BUILD SUCCESSFUL`), 0 apariciones de `LazyRow` / `FilterChip` / `DropdownMenu` en `ui/`, y 0 incidencias de `MissingTranslation`, `ExtraTranslation` o `StringFormatInvalid`.
+- **Verificación en dispositivo real (`SM-S938B`, `arm64-v8a`):**
+  - APK instalado con `./gradlew installDebug` (`BUILD SUCCESSFUL`).
+  - Capturas revisadas de `Inicio`, `ModalBottomSheet` de selección de idioma, `Perfiles`, `Idiomas` y `Ajustes` tanto en **modo oscuro** como en **modo claro** (ajustando la elevación de `StoodCard` en oscuro, quitando el borde doble en `QuickTranslationCard`, limpiando el `drawStopIndicator` de la barra de progreso en `Idiomas` y centrando los botones de `KeyboardStatusCard` en `Ajustes`).
+  - El ajuste de tema del dispositivo se restauró a **Sistema** tras la comprobación en modo claro.

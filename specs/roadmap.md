@@ -101,15 +101,15 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - [x] Deslizar el dedo sobre el teclado para formar palabras frecuentes en español e inglés propone e inserta la palabra correcta en menos de 100 ms, en modo avión y sin degradar la latencia del toque normal. *(Verificado en JVM: `avg=3,38 ms`, `max=6,90 ms` sobre 20 000 palabras, y en dispositivo real `SM_S938B`.)*
 
-### Fase 11: Rediseño visual de la app y selectores de idioma
+### ✅ Fase 11: Rediseño visual de la app y selectores de idioma *(Completada)*
 **Objetivo:** Renovar por completo el diseño visual de la app (ahora demasiado simple) para darle un aspecto moderno, cuidado e intuitivo, sustituyendo las listas horizontales con scroll de idiomas por selectores cómodos, manteniendo intacta toda la funcionalidad existente.
 - **Entregables:**
-  - Exploración y presentación de varias propuestas de diseño (p. ej. 2–3 direcciones visuales / maquetas interactivas) para que el usuario elija su favorita antes de implementar.
-  - Sustitución de las filas de chips de idiomas con scroll horizontal por un selector más claro e intuitivo (p. ej. dropdown/bottom sheet/cuadrícula con nombre, código y estado de descarga).
-  - Rediseño del sistema visual (tipografía, paleta, espaciado, jerarquía, tarjetas y estados) en las pantallas principales (`Inicio`, `Perfiles`, `Idiomas`, `Ajustes` y `Onboarding`) manteniendo el soporte claro/oscuro y los 8 idiomas.
-  - Preservación total del comportamiento, la lógica de negocio y todos los tests unitarios existentes.
+  - [x] Exploración y presentación de varias propuestas de diseño (p. ej. 2–3 direcciones visuales / maquetas interactivas) para que el usuario elija su favorita antes de implementar. *(Aprobada Propuesta A — Teal Estratificado.)*
+  - [x] Sustitución de las filas de chips de idiomas con scroll horizontal por un selector más claro e intuitivo (p. ej. dropdown/bottom sheet/cuadrícula con nombre, código y estado de descarga). *(`LanguagePairBar` + `LanguagePickerSheet` `ModalBottomSheet`.)*
+  - [x] Rediseño del sistema visual (tipografía, paleta, espaciado, jerarquía, tarjetas y estados) en las pantallas principales (`Inicio`, `Perfiles`, `Idiomas`, `Ajustes` y `Onboarding`) manteniendo el soporte claro/oscuro y los 8 idiomas.
+  - [x] Preservación total del comportamiento, la lógica de negocio y todos los tests unitarios existentes.
 - **Criterios de verificación:**
-  - El diseño elegido está implementado en toda la app sin listas horizontales de idiomas con scroll incómodo, con estética cuidada en modo claro y oscuro, textos bien ajustados en los 8 idiomas y toda la funcionalidad operativa y verificada en dispositivo físico.
+  - [x] El diseño elegido está implementado en toda la app sin listas horizontales de idiomas con scroll incómodo, con estética cuidada en modo claro y oscuro, textos bien ajustados en los 8 idiomas y toda la funcionalidad operativa y verificada en dispositivo físico. *(Verificado en dispositivo real `SM_S938B` en modo claro y oscuro, `testDebugUnitTest`, `assembleDebug` y `lintDebug` en verde.)*
 
 ### Fase 12: Pulido visual, QA y build Release firmado
 **Objetivo:** Dejar Stood Keyboard terminado, probado y firmado para instalación en teléfonos reales o publicación en Google Play.

@@ -1,9 +1,9 @@
 package com.quantizity.stoodKeyboard.ui.navigation
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -12,7 +12,8 @@ import com.quantizity.stoodKeyboard.R
 sealed class StoodDestination(
     val route: String,
     @StringRes val labelRes: Int,
-    val icon: ImageVector,
+    val icon: ImageVector? = null,
+    @DrawableRes val iconRes: Int? = null,
 ) {
     data object Home : StoodDestination(
         route = "home",
@@ -29,7 +30,7 @@ sealed class StoodDestination(
     data object Languages : StoodDestination(
         route = "languages",
         labelRes = R.string.nav_languages,
-        icon = Icons.Filled.Info,
+        iconRes = R.drawable.ic_translate,
     )
 
     data object Settings : StoodDestination(

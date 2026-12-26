@@ -13,18 +13,16 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.quantizity.stoodKeyboard.R
@@ -49,6 +48,10 @@ import com.quantizity.stoodKeyboard.domain.model.VoiceProfile
 import com.quantizity.stoodKeyboard.domain.model.VoiceProfileSource
 import com.quantizity.stoodKeyboard.domain.tts.VoiceQualityWarning
 import com.quantizity.stoodKeyboard.ui.common.asString
+import com.quantizity.stoodKeyboard.ui.components.StoodCard
+import com.quantizity.stoodKeyboard.ui.components.StoodSectionHeader
+import com.quantizity.stoodKeyboard.ui.components.StoodStatusBadge
+import com.quantizity.stoodKeyboard.ui.components.VoiceInitialsAvatar
 import java.util.Locale
 
 @Composable
@@ -111,11 +114,11 @@ fun VoiceProfilesScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = stringResource(R.string.profiles_title),
                     style = MaterialTheme.typography.headlineMedium,
@@ -130,12 +133,11 @@ fun VoiceProfilesScreen(
 
         if (!uiState.isEncoderAvailable) {
             item {
-                Card(
+                StoodCard(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                    ),
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.25f),
                 ) {
                     Text(
                         text = stringResource(R.string.profiles_encoder_missing_warning),
@@ -163,27 +165,40 @@ fun VoiceProfilesScreen(
                             micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                         }
                     },
-                    modifier = Modifier.weight(1f),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 46.dp),
                 ) {
-                    Text(text = stringResource(R.string.profiles_action_record))
+                    Text(
+                        text = stringResource(R.string.profiles_action_record),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
                 OutlinedButton(
                     onClick = { importDocumentLauncher.launch(arrayOf("audio/*")) },
-                    modifier = Modifier.weight(1f),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 46.dp),
                 ) {
-                    Text(text = stringResource(R.string.profiles_action_import))
+                    Text(
+                        text = stringResource(R.string.profiles_action_import),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
 
         if (uiState.lastCreatedProfileName != null) {
             item {
-                Card(
+                StoodCard(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    borderColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f),
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
@@ -218,12 +233,11 @@ fun VoiceProfilesScreen(
 
         if (uiState.errorMessage != null) {
             item {
-                Card(
+                StoodCard(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                    ),
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.25f),
                 ) {
                     Text(
                         text = uiState.errorMessage.asString(),
@@ -235,24 +249,19 @@ fun VoiceProfilesScreen(
         }
 
         item {
-            Text(
-                text = stringResource(R.string.profiles_section_user),
-                style = MaterialTheme.typography.titleMedium,
-            )
+            StoodSectionHeader(title = stringResource(R.string.profiles_section_user))
         }
 
         if (uiState.userProfiles.isEmpty()) {
             item {
-                Card(
+                StoodCard(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
                             text = stringResource(R.string.profiles_empty_title),
@@ -280,10 +289,7 @@ fun VoiceProfilesScreen(
 
         if (uiState.builtInProfiles.isNotEmpty()) {
             item {
-                Text(
-                    text = stringResource(R.string.profiles_section_built_in),
-                    style = MaterialTheme.typography.titleMedium,
-                )
+                StoodSectionHeader(title = stringResource(R.string.profiles_section_built_in))
             }
             items(uiState.builtInProfiles, key = { it.id }) { profile ->
                 VoiceProfileCard(
@@ -436,34 +442,32 @@ private fun VoiceProfileCard(
     onRename: (() -> Unit)?,
     onDelete: (() -> Unit)?,
 ) {
-    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+    StoodCard(
+        modifier = Modifier.fillMaxWidth(),
+        highlighted = isActive,
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            VoiceInitialsAvatar(
+                name = profile.name,
+                highlighted = isActive,
+            )
+
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = profile.name,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    if (isActive) {
-                        Icon(
-                            imageVector = Icons.Filled.Check,
-                            contentDescription = stringResource(R.string.profiles_active_badge),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
+                Text(
+                    text = profile.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 val sourceLabel = when (profile.source) {
                     VoiceProfileSource.RECORDED -> stringResource(R.string.profiles_source_recorded)
                     VoiceProfileSource.IMPORTED -> stringResource(R.string.profiles_source_imported)
@@ -478,27 +482,46 @@ private fun VoiceProfileCard(
                     text = details,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
-            if (!isActive) {
+            if (isActive) {
+                StoodStatusBadge(
+                    text = stringResource(R.string.profiles_active_badge),
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                )
+            } else {
                 TextButton(onClick = onSelect) {
                     Text(text = stringResource(R.string.profiles_use_default))
                 }
             }
+
             if (onRename != null) {
-                IconButton(onClick = onRename) {
+                IconButton(
+                    onClick = onRename,
+                    modifier = Modifier.size(36.dp),
+                ) {
                     Icon(
                         imageVector = Icons.Filled.Edit,
                         contentDescription = stringResource(R.string.profiles_rename_title),
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
             if (onDelete != null) {
-                IconButton(onClick = onDelete) {
+                IconButton(
+                    onClick = onDelete,
+                    modifier = Modifier.size(36.dp),
+                ) {
                     Icon(
                         imageVector = Icons.Filled.Delete,
                         contentDescription = stringResource(R.string.profiles_delete_title),
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }

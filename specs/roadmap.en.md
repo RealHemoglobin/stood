@@ -101,15 +101,15 @@ Development is divided into **two sequential products**, organized into small, c
 - **Verification criteria:**
   - [x] Swiping common Spanish and English words predicts and inserts the right word in under 100 ms in airplane mode without degrading normal tap latency. *(Verified on JVM: `avg=3.38 ms`, `max=6.90 ms` over 20,000 words, and on physical device `SM_S938B`.)*
 
-### Phase 11: App Visual Redesign & Language Selectors
+### ✅ Phase 11: App Visual Redesign & Language Selectors *(Completed)*
 **Goal:** Refresh the app's visual design (currently too plain) to give it a modern, polished, intuitive look—replacing horizontally scrolling language strips with ergonomic selectors—while keeping all existing functionality intact.
 - **Deliverables:**
-  - Design exploration with multiple proposals (e.g., 2–3 visual directions / interactive mockups) so the user can choose their favorite before implementation.
-  - Replace horizontally scrolling language chip rows with a clearer, more intuitive selector (e.g., dropdown, bottom sheet, or grid showing language name, code, and download status).
-  - Updated visual system (typography, palette, spacing, hierarchy, cards, and states) across the main screens (`Home`, `Profiles`, `Languages`, `Settings`, and `Onboarding`) preserving light/dark themes and all 8 languages.
-  - Full preservation of behavior, business logic, and all existing unit tests.
+  - [x] Design exploration with multiple proposals (e.g., 2–3 visual directions / interactive mockups) so the user can choose their favorite before implementation. *(Approved Proposal A — Layered Teal.)*
+  - [x] Replace horizontally scrolling language chip rows with a clearer, more intuitive selector (e.g., dropdown, bottom sheet, or grid showing language name, code, and download status). *(`LanguagePairBar` + `LanguagePickerSheet` `ModalBottomSheet`.)*
+  - [x] Updated visual system (typography, palette, spacing, hierarchy, cards, and states) across the main screens (`Home`, `Profiles`, `Languages`, `Settings`, and `Onboarding`) preserving light/dark themes and all 8 languages.
+  - [x] Full preservation of behavior, business logic, and all existing unit tests.
 - **Verification criteria:**
-  - The chosen design is implemented across the entire app with no awkward horizontal language scrolling, polished aesthetics in both light and dark modes, proper layout across all 8 locales, and all functionality verified on a physical device.
+  - [x] The chosen design is implemented across the entire app with no awkward horizontal language scrolling, polished aesthetics in both light and dark modes, proper layout across all 8 locales, and all functionality verified on a physical device. *(Verified on physical device `SM_S938B` in both light and dark modes; `testDebugUnitTest`, `assembleDebug`, and `lintDebug` green.)*
 
 ### Phase 12: Visual Polish, QA & Signed Release Build
 **Goal:** Leave Stood Keyboard finished, tested, and signed for real-device installation or Google Play release.

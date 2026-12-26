@@ -14,10 +14,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
@@ -28,10 +30,8 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +46,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -64,6 +65,10 @@ import com.quantizity.stoodKeyboard.domain.translation.LanguagePackStatus
 import com.quantizity.stoodKeyboard.ime.ImeStatusChecker
 import com.quantizity.stoodKeyboard.ui.common.asString
 import com.quantizity.stoodKeyboard.ui.common.displayNameRes
+import com.quantizity.stoodKeyboard.ui.components.IsoCodeBadge
+import com.quantizity.stoodKeyboard.ui.components.StoodCard
+import com.quantizity.stoodKeyboard.ui.components.StoodSectionHeader
+import com.quantizity.stoodKeyboard.ui.components.StoodStatusBadge
 import com.quantizity.stoodKeyboard.ui.screens.profiles.VoiceImportDialog
 import com.quantizity.stoodKeyboard.ui.screens.profiles.VoiceProfilesUiState
 import com.quantizity.stoodKeyboard.ui.screens.profiles.VoiceRecorderDialog
@@ -188,7 +193,11 @@ fun OnboardingScreen(
                 )
                 LinearProgressIndicator(
                     progress = { uiState.currentStep.stepNumber.toFloat() / OnboardingStep.totalSteps.toFloat() },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(CircleShape),
+                    trackColor = MaterialTheme.colorScheme.surfaceContainer,
                 )
             }
 
@@ -278,41 +287,47 @@ private fun OnboardingBottomBar(
     onFinish: () -> Unit,
 ) {
     Surface(
-        tonalElevation = 3.dp,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        tonalElevation = 0.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (!uiState.isFirstStep) {
-                TextButton(onClick = onBack) {
-                    Text(text = stringResource(R.string.onboarding_back))
-                }
-            }
-            Spacer(modifier = Modifier.weight(1f))
-            if (uiState.currentStep.isOptional) {
-                TextButton(onClick = onSkip) {
-                    Text(text = stringResource(R.string.onboarding_skip))
-                }
-            }
-            Button(
-                onClick = if (uiState.isLastStep) onFinish else onNext,
-                enabled = uiState.canAdvanceFromCurrentStep && !uiState.isCompleting,
+        Column {
+            HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = if (uiState.isLastStep) {
-                        stringResource(R.string.onboarding_finish)
-                    } else {
-                        stringResource(R.string.onboarding_next)
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (!uiState.isFirstStep) {
+                    TextButton(onClick = onBack) {
+                        Text(text = stringResource(R.string.onboarding_back))
+                    }
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                if (uiState.currentStep.isOptional) {
+                    TextButton(onClick = onSkip) {
+                        Text(text = stringResource(R.string.onboarding_skip))
+                    }
+                }
+                Button(
+                    onClick = if (uiState.isLastStep) onFinish else onNext,
+                    enabled = uiState.canAdvanceFromCurrentStep && !uiState.isCompleting,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.heightIn(min = 44.dp),
+                ) {
+                    Text(
+                        text = if (uiState.isLastStep) {
+                            stringResource(R.string.onboarding_finish)
+                        } else {
+                            stringResource(R.string.onboarding_next)
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }
@@ -352,17 +367,24 @@ private fun FeatureBulletCard(
     icon: ImageVector,
     text: String,
 ) {
-    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+    StoodCard(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-            )
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.padding(9.dp),
+                )
+            }
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodyMedium,
@@ -390,16 +412,16 @@ private fun ModelCheckStepContent(
         )
 
         if (availableStorageBytes != Long.MAX_VALUE) {
-            Card(
+            StoodCard(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
             ) {
                 Row(
                     modifier = Modifier.padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(Icons.Default.Build, contentDescription = null)
+                    Icon(Icons.Default.Build, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Text(
                         text = stringResource(
                             R.string.onboarding_model_storage_available,
@@ -411,7 +433,7 @@ private fun ModelCheckStepContent(
             }
         }
 
-        ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+        StoodCard(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -528,7 +550,7 @@ private fun VoiceProfileStepContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+        StoodCard(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -545,7 +567,7 @@ private fun VoiceProfileStepContent(
                         },
                         contentDescription = null,
                         tint = if (uiState.hasMicrophonePermission) {
-                            MaterialTheme.colorScheme.primary
+                            MaterialTheme.colorScheme.tertiary
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
@@ -562,11 +584,11 @@ private fun VoiceProfileStepContent(
 
                 if (!uiState.hasMicrophonePermission) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = onRequestMicPermission) {
+                        Button(onClick = onRequestMicPermission, shape = MaterialTheme.shapes.medium) {
                             Text(text = stringResource(R.string.onboarding_voice_request_mic))
                         }
                         if (uiState.microphonePermissionPermanentlyDenied) {
-                            OutlinedButton(onClick = onOpenAppSettings) {
+                            OutlinedButton(onClick = onOpenAppSettings, shape = MaterialTheme.shapes.medium) {
                                 Text(text = stringResource(R.string.onboarding_voice_open_app_settings))
                             }
                         }
@@ -576,9 +598,11 @@ private fun VoiceProfileStepContent(
         }
 
         if (uiState.userProfiles.isNotEmpty()) {
-            Card(
+            StoodCard(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                borderColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f),
             ) {
                 Row(
                     modifier = Modifier.padding(14.dp),
@@ -588,7 +612,7 @@ private fun VoiceProfileStepContent(
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
                     )
                     Text(
                         text = stringResource(
@@ -596,7 +620,7 @@ private fun VoiceProfileStepContent(
                             uiState.userProfiles.size,
                         ),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
                     )
                 }
             }
@@ -608,13 +632,19 @@ private fun VoiceProfileStepContent(
         ) {
             Button(
                 onClick = onRecordClick,
-                modifier = Modifier.weight(1f),
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 46.dp),
             ) {
                 Text(text = stringResource(R.string.onboarding_voice_record_action))
             }
             OutlinedButton(
                 onClick = onImportClick,
-                modifier = Modifier.weight(1f),
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 46.dp),
             ) {
                 Text(text = stringResource(R.string.onboarding_voice_import_action))
             }
@@ -648,7 +678,7 @@ private fun LanguagesStepContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+        StoodCard(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -675,9 +705,11 @@ private fun LanguagesStepContent(
         }
 
         uiState.languageErrorMessage?.let { errorMsg ->
-            Card(
+            StoodCard(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.25f),
             ) {
                 Row(
                     modifier = Modifier
@@ -699,20 +731,12 @@ private fun LanguagesStepContent(
             }
         }
 
-        Text(
-            text = stringResource(R.string.onboarding_languages_recommended),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-        )
+        StoodSectionHeader(title = stringResource(R.string.onboarding_languages_recommended))
         recommended.forEach { pack ->
             OnboardingLanguageRow(pack = pack, onDownload = { onDownloadLanguage(pack.language) })
         }
 
-        Text(
-            text = stringResource(R.string.onboarding_languages_others),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        StoodSectionHeader(title = stringResource(R.string.onboarding_languages_others))
         others.forEach { pack ->
             OnboardingLanguageRow(pack = pack, onDownload = { onDownloadLanguage(pack.language) })
         }
@@ -724,18 +748,22 @@ private fun OnboardingLanguageRow(
     pack: LanguagePackInfo,
     onDownload: () -> Unit,
 ) {
-    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+    StoodCard(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            IsoCodeBadge(
+                code = pack.language.code,
+                selected = pack.status == LanguagePackStatus.DOWNLOADED,
+            )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(pack.language.displayNameRes()),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
                     text = "~${pack.estimatedSizeMb} MB",
@@ -745,17 +773,11 @@ private fun OnboardingLanguageRow(
             }
             when (pack.status) {
                 LanguagePackStatus.DOWNLOADED -> {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        shape = MaterialTheme.shapes.small,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.onboarding_languages_downloaded),
-                            style = MaterialTheme.typography.labelMedium,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                    }
+                    StoodStatusBadge(
+                        text = stringResource(R.string.onboarding_languages_downloaded),
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    )
                 }
                 LanguagePackStatus.DOWNLOADING -> {
                     Row(
@@ -770,7 +792,7 @@ private fun OnboardingLanguageRow(
                     }
                 }
                 LanguagePackStatus.NOT_DOWNLOADED -> {
-                    OutlinedButton(onClick = onDownload) {
+                    OutlinedButton(onClick = onDownload, shape = MaterialTheme.shapes.medium) {
                         Text(text = stringResource(R.string.onboarding_languages_download))
                     }
                 }
@@ -798,7 +820,7 @@ private fun KeyboardSetupStepContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+        StoodCard(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -811,7 +833,7 @@ private fun KeyboardSetupStepContent(
                         imageVector = if (status.isEnabled) Icons.Default.CheckCircle else Icons.Default.Settings,
                         contentDescription = null,
                         tint = if (status.isEnabled) {
-                            MaterialTheme.colorScheme.primary
+                            MaterialTheme.colorScheme.tertiary
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
@@ -823,6 +845,7 @@ private fun KeyboardSetupStepContent(
                 }
                 OutlinedButton(
                     onClick = onOpenImeSettings,
+                    shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(text = stringResource(R.string.settings_keyboard_enable_button))
@@ -830,7 +853,7 @@ private fun KeyboardSetupStepContent(
             }
         }
 
-        ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+        StoodCard(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -843,7 +866,7 @@ private fun KeyboardSetupStepContent(
                         imageVector = if (status.isSelected) Icons.Default.CheckCircle else Icons.Default.Settings,
                         contentDescription = null,
                         tint = if (status.isSelected) {
-                            MaterialTheme.colorScheme.primary
+                            MaterialTheme.colorScheme.tertiary
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
@@ -855,6 +878,7 @@ private fun KeyboardSetupStepContent(
                 }
                 Button(
                     onClick = onShowImePicker,
+                    shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(text = stringResource(R.string.settings_keyboard_select_button))
@@ -863,9 +887,11 @@ private fun KeyboardSetupStepContent(
         }
 
         if (status.isEnabled && status.isSelected) {
-            Card(
+            StoodCard(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                borderColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f),
             ) {
                 Row(
                     modifier = Modifier.padding(14.dp),
@@ -875,12 +901,12 @@ private fun KeyboardSetupStepContent(
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
                     )
                     Text(
                         text = stringResource(R.string.onboarding_keyboard_all_set),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
                     )
                 }
             }

@@ -6,14 +6,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -27,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.quantizity.stoodKeyboard.R
 import com.quantizity.stoodKeyboard.domain.model.SupportedLanguage
 import com.quantizity.stoodKeyboard.ui.common.asString
-import java.util.Locale
+import com.quantizity.stoodKeyboard.ui.components.LanguageSelectorButton
 
 @Composable
 fun VoiceImportDialog(
@@ -43,6 +40,8 @@ fun VoiceImportDialog(
 ) {
     AlertDialog(
         onDismissRequest = { if (!state.isSaving) onDismiss() },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        shape = MaterialTheme.shapes.extraLarge,
         title = { Text(text = stringResource(R.string.profiles_import_title)) },
         text = {
             Column(
@@ -77,6 +76,7 @@ fun VoiceImportDialog(
                         OutlinedButton(
                             onClick = if (isPlaying) onStopPlayback else onPreview,
                             enabled = !state.isSaving,
+                            shape = MaterialTheme.shapes.medium,
                         ) {
                             Text(
                                 text = stringResource(
@@ -86,20 +86,16 @@ fun VoiceImportDialog(
                         }
                     }
 
-                    Text(
-                        text = stringResource(R.string.profiles_import_language_label),
-                        style = MaterialTheme.typography.labelLarge,
+                    LanguageSelectorButton(
+                        label = stringResource(R.string.profiles_import_language_label),
+                        selectedLanguage = state.language,
+                        includeAutoDetect = false,
+                        enabled = !state.isSaving,
+                        onLanguageSelected = { selected ->
+                            if (selected != null) onLanguageSelected(selected)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
                     )
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(SupportedLanguage.entries) { language ->
-                            FilterChip(
-                                selected = state.language == language,
-                                onClick = { onLanguageSelected(language) },
-                                enabled = !state.isSaving,
-                                label = { Text(language.code.uppercase(Locale.ROOT)) },
-                            )
-                        }
-                    }
 
                     OutlinedTextField(
                         value = state.transcript,
@@ -136,6 +132,7 @@ fun VoiceImportDialog(
             Button(
                 onClick = onSave,
                 enabled = state.canSave,
+                shape = MaterialTheme.shapes.medium,
             ) {
                 if (state.isSaving) {
                     CircularProgressIndicator(

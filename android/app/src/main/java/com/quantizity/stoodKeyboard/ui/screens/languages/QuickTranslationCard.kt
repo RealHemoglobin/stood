@@ -1,44 +1,33 @@
 package com.quantizity.stoodKeyboard.ui.screens.languages
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.quantizity.stoodKeyboard.R
 import com.quantizity.stoodKeyboard.domain.model.SupportedLanguage
+import com.quantizity.stoodKeyboard.domain.translation.LanguagePackStatus
 import com.quantizity.stoodKeyboard.ui.common.asString
 import com.quantizity.stoodKeyboard.ui.common.displayNameRes
+import com.quantizity.stoodKeyboard.ui.components.LanguagePairBar
+import com.quantizity.stoodKeyboard.ui.components.StoodCard
 
 @Composable
 fun QuickTranslationCard(
@@ -50,12 +39,13 @@ fun QuickTranslationCard(
     onTranslateClick: () -> Unit,
     onClearTranslation: () -> Unit,
     modifier: Modifier = Modifier,
+    packStatuses: Map<SupportedLanguage, LanguagePackStatus> = emptyMap(),
 ) {
-    ElevatedCard(modifier = modifier.fillMaxWidth()) {
+    StoodCard(modifier = modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -70,40 +60,16 @@ fun QuickTranslationCard(
                 )
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                LanguageDropdownSelector(
-                    label = stringResource(R.string.languages_source_label),
-                    selectedText = uiState.sourceLanguage?.let { stringResource(it.displayNameRes()) }
-                        ?: stringResource(R.string.languages_auto_detect),
-                    includeAutoDetect = true,
-                    onSelect = onSourceLanguageSelect,
-                    modifier = Modifier.weight(1f),
-                )
-
-                IconButton(
-                    onClick = onSwapLanguages,
-                    enabled = uiState.sourceLanguage != null || uiState.detectedSourceLanguage != null,
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = stringResource(R.string.languages_swap_cd),
-                    )
-                }
-
-                LanguageDropdownSelector(
-                    label = stringResource(R.string.languages_target_label),
-                    selectedText = stringResource(uiState.targetLanguage.displayNameRes()),
-                    includeAutoDetect = false,
-                    onSelect = { selected ->
-                        if (selected != null) onTargetLanguageSelect(selected)
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-            }
+            LanguagePairBar(
+                sourceLanguage = uiState.sourceLanguage,
+                targetLanguage = uiState.targetLanguage,
+                canSwap = uiState.sourceLanguage != null || uiState.detectedSourceLanguage != null,
+                wrapInCard = false,
+                packStatuses = packStatuses,
+                onSourceLanguageSelected = onSourceLanguageSelect,
+                onTargetLanguageSelected = onTargetLanguageSelect,
+                onSwapLanguages = onSwapLanguages,
+            )
 
             OutlinedTextField(
                 value = uiState.inputText,
@@ -123,7 +89,10 @@ fun QuickTranslationCard(
                 Button(
                     onClick = onTranslateClick,
                     enabled = !uiState.isTranslating && uiState.inputText.isNotBlank(),
-                    modifier = Modifier.weight(1f),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 46.dp),
                 ) {
                     if (uiState.isTranslating) {
                         CircularProgressIndicator(
@@ -176,7 +145,7 @@ fun QuickTranslationCard(
             }
 
             uiState.translatedText?.let { translated ->
-                HorizontalDivider()
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = stringResource(R.string.languages_result_label),
@@ -184,9 +153,9 @@ fun QuickTranslationCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        shape = MaterialTheme.shapes.medium,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
@@ -220,71 +189,6 @@ fun QuickTranslationCard(
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LanguageDropdownSelector(
-    label: String,
-    selectedText: String,
-    includeAutoDetect: Boolean,
-    onSelect: (SupportedLanguage?) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var expanded by remember { mutableStateOf(false) }
-
-    Box(modifier = modifier) {
-        OutlinedButton(
-            onClick = { expanded = true },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.Start,
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = selectedText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Icon(
-                imageVector = Icons.Default.ArrowDropDown,
-                contentDescription = null,
-            )
-        }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-        ) {
-            if (includeAutoDetect) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.languages_auto_detect)) },
-                    onClick = {
-                        expanded = false
-                        onSelect(null)
-                    },
-                )
-                HorizontalDivider()
-            }
-            SupportedLanguage.entries.forEach { language ->
-                DropdownMenuItem(
-                    text = {
-                        Text("${stringResource(language.displayNameRes())} (${language.code.uppercase()})")
-                    },
-                    onClick = {
-                        expanded = false
-                        onSelect(language)
-                    },
-                )
             }
         }
     }

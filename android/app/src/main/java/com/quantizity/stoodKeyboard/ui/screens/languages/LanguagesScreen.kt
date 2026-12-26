@@ -6,25 +6,28 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.quantizity.stoodKeyboard.R
 import com.quantizity.stoodKeyboard.domain.model.SupportedLanguage
@@ -32,6 +35,9 @@ import com.quantizity.stoodKeyboard.domain.translation.LanguagePackInfo
 import com.quantizity.stoodKeyboard.domain.translation.LanguagePackStatus
 import com.quantizity.stoodKeyboard.ui.common.asString
 import com.quantizity.stoodKeyboard.ui.common.displayNameRes
+import com.quantizity.stoodKeyboard.ui.components.IsoCodeBadge
+import com.quantizity.stoodKeyboard.ui.components.StoodCard
+import com.quantizity.stoodKeyboard.ui.components.StoodSectionHeader
 import java.util.Locale
 
 @Composable
@@ -52,16 +58,17 @@ fun LanguagesScreen(
     onClearTranslation: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val packStatuses = remember(uiState.languagePacks) {
+        uiState.languagePacks.associate { it.language to it.status }
+    }
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Column(
-                modifier = Modifier.padding(bottom = 2.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = stringResource(R.string.languages_title),
                     style = MaterialTheme.typography.headlineMedium,
@@ -105,6 +112,7 @@ fun LanguagesScreen(
         item {
             QuickTranslationCard(
                 uiState = uiState,
+                packStatuses = packStatuses,
                 onInputTextChange = onInputTextChange,
                 onSourceLanguageSelect = onSourceLanguageSelect,
                 onTargetLanguageSelect = onTargetLanguageSelect,
@@ -115,11 +123,7 @@ fun LanguagesScreen(
         }
 
         item {
-            Text(
-                text = stringResource(R.string.languages_packs_section_title),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(top = 4.dp),
-            )
+            StoodSectionHeader(title = stringResource(R.string.languages_packs_section_title))
         }
 
         items(uiState.languagePacks, key = { it.language.code }) { pack ->
@@ -134,6 +138,8 @@ fun LanguagesScreen(
     uiState.pendingDeleteLanguage?.let { language ->
         AlertDialog(
             onDismissRequest = onDismissDeleteDialog,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+            shape = MaterialTheme.shapes.extraLarge,
             title = { Text(stringResource(R.string.languages_delete_title)) },
             text = {
                 Text(
@@ -144,7 +150,10 @@ fun LanguagesScreen(
                 )
             },
             confirmButton = {
-                Button(onClick = onConfirmDeleteLanguage) {
+                Button(
+                    onClick = onConfirmDeleteLanguage,
+                    shape = MaterialTheme.shapes.medium,
+                ) {
                     Text(stringResource(R.string.languages_delete_confirm))
                 }
             },
@@ -163,7 +172,18 @@ private fun StorageSummaryCard(
     onSetAllowMobileData: (Boolean) -> Unit,
     onRefreshModels: () -> Unit,
 ) {
-    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+    val progress = if (uiState.totalCount > 0) {
+        uiState.downloadedCount.toFloat() / uiState.totalCount.toFloat()
+    } else {
+        0f
+    }
+
+    StoodCard(
+        modifier = Modifier.fillMaxWidth(),
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -175,14 +195,17 @@ private fun StorageSummaryCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
                     Text(
                         text = stringResource(
                             R.string.languages_summary_downloaded,
                             uiState.downloadedCount,
                             uiState.totalCount,
                         ),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleLarge,
                     )
                     val storageLabel = if (uiState.totalStorageBytes > 0L) {
                         val mb = uiState.totalStorageBytes / (1024.0 * 1024.0)
@@ -199,7 +222,7 @@ private fun StorageSummaryCard(
                     Text(
                         text = storageLabel,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
                     )
                 }
 
@@ -211,12 +234,28 @@ private fun StorageSummaryCard(
                         CircularProgressIndicator(
                             modifier = Modifier.size(16.dp),
                             strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                     } else {
-                        Text(stringResource(R.string.languages_refresh_button))
+                        Text(
+                            text = stringResource(R.string.languages_refresh_button),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
                     }
                 }
             }
+
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(CircleShape),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.16f),
+                gapSize = 0.dp,
+                drawStopIndicator = {},
+            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -231,12 +270,12 @@ private fun StorageSummaryCard(
                 ) {
                     Text(
                         text = stringResource(R.string.languages_mobile_data_title),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.labelLarge,
                     )
                     Text(
                         text = stringResource(R.string.languages_mobile_data_subtitle),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
                     )
                 }
                 Switch(
@@ -254,65 +293,67 @@ private fun LanguagePackRow(
     onDownloadClick: () -> Unit,
     onDeleteClick: () -> Unit,
 ) {
-    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+    StoodCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Row(
+                IsoCodeBadge(
+                    code = pack.language.code,
+                    selected = pack.status == LanguagePackStatus.DOWNLOADED,
+                )
+
+                Column(
                     modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(1.dp),
                 ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        shape = MaterialTheme.shapes.small,
-                    ) {
-                        Text(
-                            text = pack.language.code.uppercase(),
-                            style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
+                    Text(
+                        text = stringResource(pack.language.displayNameRes()),
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val statusText = when (pack.status) {
+                        LanguagePackStatus.DOWNLOADED -> stringResource(R.string.languages_status_downloaded)
+                        LanguagePackStatus.DOWNLOADING -> stringResource(R.string.languages_status_downloading)
+                        LanguagePackStatus.NOT_DOWNLOADED -> stringResource(R.string.languages_status_not_downloaded)
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = stringResource(pack.language.displayNameRes()),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        val statusText = when (pack.status) {
-                            LanguagePackStatus.DOWNLOADED -> stringResource(R.string.languages_status_downloaded)
-                            LanguagePackStatus.DOWNLOADING -> stringResource(R.string.languages_status_downloading)
-                            LanguagePackStatus.NOT_DOWNLOADED -> stringResource(R.string.languages_status_not_downloaded)
-                        }
-                        Text(
-                            text = stringResource(
-                                R.string.languages_pack_meta,
-                                pack.language.nativeName,
-                                statusText,
-                                pack.estimatedSizeMb,
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (pack.status == LanguagePackStatus.DOWNLOADED) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        )
-                    }
+                    Text(
+                        text = stringResource(
+                            R.string.languages_pack_meta,
+                            pack.language.nativeName,
+                            statusText,
+                            pack.estimatedSizeMb,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (pack.status == LanguagePackStatus.DOWNLOADED) {
+                            MaterialTheme.colorScheme.tertiary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
 
                 when (pack.status) {
                     LanguagePackStatus.NOT_DOWNLOADED -> {
-                        Button(onClick = onDownloadClick) {
-                            Text(stringResource(R.string.languages_action_download))
+                        Button(
+                            onClick = onDownloadClick,
+                            shape = MaterialTheme.shapes.medium,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.languages_action_download),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
                         }
                     }
                     LanguagePackStatus.DOWNLOADING -> {
@@ -324,15 +365,27 @@ private fun LanguagePackRow(
                         )
                     }
                     LanguagePackStatus.DOWNLOADED -> {
-                        OutlinedButton(onClick = onDeleteClick) {
-                            Text(stringResource(R.string.languages_action_delete))
+                        OutlinedButton(
+                            onClick = onDeleteClick,
+                            shape = MaterialTheme.shapes.medium,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.languages_action_delete),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
                         }
                     }
                 }
             }
 
             if (pack.status == LanguagePackStatus.DOWNLOADING) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(CircleShape),
+                )
             }
         }
     }
@@ -344,19 +397,23 @@ private fun FeedbackBanner(
     isError: Boolean,
     onDismiss: () -> Unit,
 ) {
-    Surface(
-        color = if (isError) {
+    StoodCard(
+        modifier = Modifier.fillMaxWidth(),
+        containerColor = if (isError) {
             MaterialTheme.colorScheme.errorContainer
         } else {
-            MaterialTheme.colorScheme.primaryContainer
+            MaterialTheme.colorScheme.tertiaryContainer
         },
         contentColor = if (isError) {
             MaterialTheme.colorScheme.onErrorContainer
         } else {
-            MaterialTheme.colorScheme.onPrimaryContainer
+            MaterialTheme.colorScheme.onTertiaryContainer
         },
-        shape = MaterialTheme.shapes.small,
-        modifier = Modifier.fillMaxWidth(),
+        borderColor = if (isError) {
+            MaterialTheme.colorScheme.error.copy(alpha = 0.25f)
+        } else {
+            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f)
+        },
     ) {
         Row(
             modifier = Modifier

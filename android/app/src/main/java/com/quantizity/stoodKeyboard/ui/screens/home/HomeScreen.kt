@@ -6,39 +6,41 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.quantizity.stoodKeyboard.R
 import com.quantizity.stoodKeyboard.audio.AudioShareHelper
 import com.quantizity.stoodKeyboard.domain.model.SupportedLanguage
 import com.quantizity.stoodKeyboard.domain.model.VoiceProfile
 import com.quantizity.stoodKeyboard.domain.pipeline.PipelineStage
+import com.quantizity.stoodKeyboard.domain.translation.LanguagePackStatus
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngineState
 import com.quantizity.stoodKeyboard.ui.common.UiText
 import com.quantizity.stoodKeyboard.ui.common.asString
-import com.quantizity.stoodKeyboard.ui.common.displayNameRes
+import com.quantizity.stoodKeyboard.ui.components.LanguagePairBar
+import com.quantizity.stoodKeyboard.ui.components.StoodCard
+import com.quantizity.stoodKeyboard.ui.components.StoodOfflinePill
+import com.quantizity.stoodKeyboard.ui.components.VoiceProfileSelectorCard
 
 @Composable
 fun HomeScreen(
@@ -56,26 +58,43 @@ fun HomeScreen(
     onNavigateToLanguages: () -> Unit,
     onRetryInit: () -> Unit,
     modifier: Modifier = Modifier,
+    languagePackStatuses: Map<SupportedLanguage, LanguagePackStatus> = emptyMap(),
 ) {
     val context = LocalContext.current
     val chooserTitle = stringResource(R.string.home_preview_share_chooser)
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = stringResource(R.string.home_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                )
-                Text(
-                    text = stringResource(R.string.home_subtitle),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 2.dp),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.home_title),
+                        style = MaterialTheme.typography.headlineMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = stringResource(R.string.home_subtitle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                StoodOfflinePill(modifier = Modifier.padding(top = 4.dp))
             }
         }
 
@@ -89,10 +108,12 @@ fun HomeScreen(
         }
 
         item {
-            LanguageSelectorSection(
+            LanguagePairBar(
                 sourceLanguage = uiState.sourceLanguage,
                 targetLanguage = uiState.targetLanguage,
                 canSwap = uiState.canSwapLanguages,
+                enabled = !uiState.isGenerating,
+                packStatuses = languagePackStatuses,
                 onSourceLanguageSelected = onSourceLanguageSelected,
                 onTargetLanguageSelected = onTargetLanguageSelected,
                 onSwapLanguages = onSwapLanguages,
@@ -101,25 +122,56 @@ fun HomeScreen(
 
         if (uiState.availableProfiles.isNotEmpty()) {
             item {
-                VoiceProfileSelectorRow(
+                VoiceProfileSelectorCard(
                     profiles = uiState.availableProfiles,
                     activeProfile = uiState.activeVoiceProfile,
+                    enabled = !uiState.isGenerating,
                     onVoiceProfileSelected = onVoiceProfileSelected,
                 )
             }
         }
 
         item {
-            OutlinedTextField(
-                value = uiState.inputText,
-                onValueChange = onInputTextChanged,
-                label = { Text(stringResource(R.string.home_pipeline_input_label)) },
-                placeholder = { Text(stringResource(R.string.home_pipeline_input_placeholder)) },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !uiState.isGenerating,
-                minLines = 3,
-                maxLines = 6,
-            )
+            StoodCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.home_pipeline_input_label),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = stringResource(R.string.home_input_char_count, uiState.inputText.length),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    OutlinedTextField(
+                        value = uiState.inputText,
+                        onValueChange = onInputTextChanged,
+                        placeholder = { Text(stringResource(R.string.home_pipeline_input_placeholder)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !uiState.isGenerating,
+                        minLines = 3,
+                        maxLines = 6,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent,
+                            disabledBorderColor = Color.Transparent,
+                            errorBorderColor = Color.Transparent,
+                        ),
+                    )
+                }
+            }
         }
 
         item {
@@ -131,7 +183,10 @@ fun HomeScreen(
                 Button(
                     onClick = onGenerateAudio,
                     enabled = uiState.canGenerate,
-                    modifier = Modifier.weight(1f),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 50.dp),
                 ) {
                     if (uiState.isGenerating) {
                         CircularProgressIndicator(
@@ -141,19 +196,38 @@ fun HomeScreen(
                             strokeWidth = 2.dp,
                             color = MaterialTheme.colorScheme.onPrimary,
                         )
-                        Text(text = stageLabel(uiState.currentStage))
+                        Text(
+                            text = stageLabel(uiState.currentStage),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     } else {
                         val buttonText = if (uiState.requiresTranslation) {
                             R.string.home_pipeline_generate_translated
                         } else {
                             R.string.home_pipeline_generate_direct
                         }
-                        Text(text = stringResource(buttonText))
+                        Icon(
+                            imageVector = Icons.Filled.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .padding(end = 6.dp)
+                                .size(18.dp),
+                        )
+                        Text(
+                            text = stringResource(buttonText),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
 
                 if (uiState.isGenerating) {
-                    OutlinedButton(onClick = onCancelGeneration) {
+                    OutlinedButton(
+                        onClick = onCancelGeneration,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.heightIn(min = 50.dp),
+                    ) {
                         Text(text = stringResource(R.string.home_pipeline_cancel))
                     }
                 }
@@ -162,15 +236,14 @@ fun HomeScreen(
 
         if (uiState.errorMessage != null) {
             item {
-                Card(
+                StoodCard(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                    ),
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.25f),
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
@@ -178,7 +251,10 @@ fun HomeScreen(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         if (uiState.missingLanguagePacks.isNotEmpty()) {
-                            OutlinedButton(onClick = onNavigateToLanguages) {
+                            OutlinedButton(
+                                onClick = onNavigateToLanguages,
+                                shape = MaterialTheme.shapes.medium,
+                            ) {
                                 Text(text = stringResource(R.string.home_go_to_languages))
                             }
                         }
@@ -225,97 +301,6 @@ private fun stageLabel(stage: PipelineStage?): String = when (stage) {
 }
 
 @Composable
-private fun LanguageSelectorSection(
-    sourceLanguage: SupportedLanguage?,
-    targetLanguage: SupportedLanguage,
-    canSwap: Boolean,
-    onSourceLanguageSelected: (SupportedLanguage?) -> Unit,
-    onTargetLanguageSelected: (SupportedLanguage) -> Unit,
-    onSwapLanguages: () -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = stringResource(R.string.home_source_language_label),
-                style = MaterialTheme.typography.titleSmall,
-            )
-            IconButton(
-                onClick = onSwapLanguages,
-                enabled = canSwap,
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Refresh,
-                    contentDescription = stringResource(R.string.home_swap_languages_cd),
-                )
-            }
-        }
-
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item {
-                FilterChip(
-                    selected = sourceLanguage == null,
-                    onClick = { onSourceLanguageSelected(null) },
-                    label = { Text(stringResource(R.string.home_auto_detect)) },
-                )
-            }
-            items(SupportedLanguage.entries) { language ->
-                FilterChip(
-                    selected = sourceLanguage == language,
-                    onClick = { onSourceLanguageSelected(language) },
-                    label = { Text("${stringResource(language.displayNameRes())} (${language.code})") },
-                )
-            }
-        }
-
-        Text(
-            text = stringResource(R.string.home_target_language_label),
-            style = MaterialTheme.typography.titleSmall,
-        )
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(SupportedLanguage.entries) { language ->
-                FilterChip(
-                    selected = targetLanguage == language,
-                    onClick = { onTargetLanguageSelected(language) },
-                    label = { Text("${stringResource(language.displayNameRes())} (${language.code})") },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun VoiceProfileSelectorRow(
-    profiles: List<VoiceProfile>,
-    activeProfile: VoiceProfile?,
-    onVoiceProfileSelected: (VoiceProfile) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = stringResource(R.string.home_voice_selector_label),
-            style = MaterialTheme.typography.titleSmall,
-        )
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(profiles, key = { it.id }) { profile ->
-                val label = if (profile.isBuiltIn) {
-                    stringResource(R.string.home_voice_built_in_suffix, profile.name)
-                } else {
-                    profile.name
-                }
-                FilterChip(
-                    selected = activeProfile?.id == profile.id,
-                    onClick = { onVoiceProfileSelected(profile) },
-                    label = { Text(label) },
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun EngineStatusCard(
     engineState: TtsEngineState,
     onRetryInit: () -> Unit,
@@ -332,15 +317,18 @@ private fun EngineStatusCard(
         MaterialTheme.colorScheme.onPrimaryContainer
     }
 
-    Card(
+    StoodCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = containerColor,
-            contentColor = contentColor,
-        ),
+        containerColor = containerColor,
+        contentColor = contentColor,
+        borderColor = if (isWarningOrError) {
+            MaterialTheme.colorScheme.error.copy(alpha = 0.25f)
+        } else {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+        },
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
@@ -358,7 +346,7 @@ private fun EngineStatusCard(
                 }
                 Text(
                     text = stringResource(R.string.home_engine_card_title),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                 )
             }
 
@@ -385,7 +373,10 @@ private fun EngineStatusCard(
             )
 
             if (isWarningOrError || engineState is TtsEngineState.Uninitialized) {
-                OutlinedButton(onClick = onRetryInit) {
+                OutlinedButton(
+                    onClick = onRetryInit,
+                    shape = MaterialTheme.shapes.medium,
+                ) {
                     Text(text = stringResource(R.string.home_engine_retry))
                 }
             }

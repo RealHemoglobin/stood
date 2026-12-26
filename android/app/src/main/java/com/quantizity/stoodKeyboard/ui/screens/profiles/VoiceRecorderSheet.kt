@@ -4,16 +4,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -23,12 +22,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.quantizity.stoodKeyboard.R
 import com.quantizity.stoodKeyboard.audio.AudioConfig
 import com.quantizity.stoodKeyboard.domain.model.SupportedLanguage
 import com.quantizity.stoodKeyboard.ui.common.asString
+import com.quantizity.stoodKeyboard.ui.components.LanguageSelectorButton
 import java.util.Locale
 
 @Composable
@@ -47,6 +48,8 @@ fun VoiceRecorderDialog(
 ) {
     AlertDialog(
         onDismissRequest = { if (!state.isSaving) onDismiss() },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        shape = MaterialTheme.shapes.extraLarge,
         title = { Text(text = stringResource(R.string.profiles_record_title)) },
         text = {
             Column(
@@ -61,16 +64,16 @@ fun VoiceRecorderDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(SupportedLanguage.entries) { language ->
-                        FilterChip(
-                            selected = state.language == language,
-                            onClick = { onLanguageSelected(language) },
-                            enabled = !state.isRecording && !state.isSaving,
-                            label = { Text(language.code.uppercase(Locale.ROOT)) },
-                        )
-                    }
-                }
+                LanguageSelectorButton(
+                    label = stringResource(R.string.profiles_import_language_label),
+                    selectedLanguage = state.language,
+                    includeAutoDetect = false,
+                    enabled = !state.isRecording && !state.isSaving,
+                    onLanguageSelected = { selected ->
+                        if (selected != null) onLanguageSelected(selected)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
 
                 OutlinedTextField(
                     value = state.guideTranscript,
@@ -100,6 +103,11 @@ fun VoiceRecorderDialog(
                                 stringResource(R.string.profiles_record_status_idle)
                             },
                             style = MaterialTheme.typography.labelLarge,
+                            color = if (state.isRecording) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
                         )
                         Text(
                             text = stringResource(
@@ -116,7 +124,11 @@ fun VoiceRecorderDialog(
 
                     LinearProgressIndicator(
                         progress = { if (state.isRecording) state.amplitudeLevel else 0f },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .clip(CircleShape),
+                        trackColor = MaterialTheme.colorScheme.surfaceContainer,
                     )
                 }
 
@@ -127,6 +139,7 @@ fun VoiceRecorderDialog(
                     if (state.isRecording) {
                         Button(
                             onClick = onStopRecording,
+                            shape = MaterialTheme.shapes.medium,
                             modifier = Modifier.weight(1f),
                         ) {
                             Text(text = stringResource(R.string.profiles_record_stop))
@@ -135,6 +148,7 @@ fun VoiceRecorderDialog(
                         OutlinedButton(
                             onClick = onStartRecording,
                             enabled = !state.isSaving,
+                            shape = MaterialTheme.shapes.medium,
                             modifier = Modifier.weight(1f),
                         ) {
                             Text(
@@ -153,6 +167,7 @@ fun VoiceRecorderDialog(
                         OutlinedButton(
                             onClick = if (isPlaying) onStopPlayback else onPreview,
                             enabled = !state.isSaving,
+                            shape = MaterialTheme.shapes.medium,
                         ) {
                             Text(
                                 text = stringResource(
@@ -186,6 +201,7 @@ fun VoiceRecorderDialog(
             Button(
                 onClick = onSave,
                 enabled = state.canSave,
+                shape = MaterialTheme.shapes.medium,
             ) {
                 if (state.isSaving) {
                     CircularProgressIndicator(
