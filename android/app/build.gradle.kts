@@ -28,14 +28,14 @@ val hasReleaseSigningConfig = !releaseStoreFilePath.isNullOrBlank() &&
 
 android {
     namespace = "com.quantizity.stoodKeyboard"
-    compileSdk = 35
+    compileSdk = 36
     ndkVersion = "28.2.13676358"
 
     defaultConfig {
         applicationId = "com.quantizity.stoodKeyboard"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 1
+        targetSdk = 36
+        versionCode = 2
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
