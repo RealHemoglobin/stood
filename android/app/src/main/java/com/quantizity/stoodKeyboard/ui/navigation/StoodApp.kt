@@ -281,6 +281,7 @@ fun StoodApp(
                 SettingsScreen(
                     settings = settings,
                     onThemeModeSelected = settingsViewModel::setThemeMode,
+                    onSwipeTypingToggled = settingsViewModel::setSwipeTypingEnabled,
                     modelCheckState = modelCheckState,
                     onRerunOnboarding = { showOnboardingManually = true },
                     onVerifyModel = settingsViewModel::verifyModelIntegrity,

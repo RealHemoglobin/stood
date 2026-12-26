@@ -1,5 +1,7 @@
 package com.quantizity.stoodKeyboard.ime
 
+import com.quantizity.stoodKeyboard.ime.swipe.WordSuggestion
+
 enum class KeyboardLayoutMode {
     ALPHABET,
     SYMBOLS_PRIMARY,
@@ -70,4 +72,6 @@ data class KeyboardUiState(
     val enterAction: ImeEnterAction = ImeEnterAction.NEWLINE,
     val compositionState: CompositionState = CompositionState(),
     val activePopupKey: String? = null,
+    val suggestions: List<WordSuggestion> = emptyList(),
+    val swipeTypingEnabled: Boolean = true,
 )

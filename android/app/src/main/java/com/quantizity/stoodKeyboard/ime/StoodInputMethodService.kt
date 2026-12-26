@@ -25,6 +25,11 @@ import com.quantizity.stoodKeyboard.MainActivity
 import com.quantizity.stoodKeyboard.R
 import com.quantizity.stoodKeyboard.StoodApplication
 import com.quantizity.stoodKeyboard.domain.model.AppSettings
+import com.quantizity.stoodKeyboard.ime.swipe.DictionaryLanguageResolver
+import com.quantizity.stoodKeyboard.ime.swipe.DictionaryRepository
+import com.quantizity.stoodKeyboard.ime.swipe.KeyboardGeometry
+import com.quantizity.stoodKeyboard.ime.swipe.SwipeGestureDecoder
+import com.quantizity.stoodKeyboard.ime.swipe.SwipePoint
 import com.quantizity.stoodKeyboard.ime.ui.KeyboardView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,7 +37,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Locale
 
 class StoodInputMethodService :
     InputMethodService(),
@@ -48,6 +59,10 @@ class StoodInputMethodService :
     private lateinit var controller: KeyboardInputController
     private lateinit var voiceController: KeyboardVoiceController
     private lateinit var settingsFlow: StateFlow<AppSettings>
+    private lateinit var dictionaryRepository: DictionaryRepository
+    private lateinit var swipeGestureDecoder: SwipeGestureDecoder
+    @Volatile
+    private var activeDictionaryLanguage: String = DictionaryLanguageResolver.FALLBACK_LANGUAGE
     private var activeEditorInfo: EditorInfo? = null
 
     override val lifecycle: Lifecycle
@@ -66,6 +81,8 @@ class StoodInputMethodService :
 
         val container = (application as StoodApplication).container
         val settingsRepository = container.settingsRepository
+        dictionaryRepository = container.dictionaryRepository
+        swipeGestureDecoder = container.swipeGestureDecoder
         settingsFlow = settingsRepository.settings.stateIn(
             scope = serviceScope,
             started = SharingStarted.Eagerly,
@@ -73,7 +90,12 @@ class StoodInputMethodService :
         )
 
         val imeConnection = AndroidImeConnection { currentInputConnection }
-        controller = KeyboardInputController(connection = imeConnection)
+        controller = KeyboardInputController(
+            connection = imeConnection,
+            dictionaryProvider = {
+                dictionaryRepository.getCached(activeDictionaryLanguage)
+            },
+        )
 
         val audioSender = KeyboardAudioSender(
             imeConnection = imeConnection,
@@ -93,6 +115,30 @@ class StoodInputMethodService :
             storageSpaceChecker = container.storageSpaceChecker,
             onEngineActivity = container.ttsEngineMemoryManager::notifyEngineActivity,
         )
+
+        serviceScope.launch {
+            settingsFlow
+                .map { it.swipeTypingEnabled }
+                .distinctUntilChanged()
+                .collectLatest { enabled ->
+                    controller.setSwipeTypingEnabled(enabled)
+                }
+        }
+
+        serviceScope.launch {
+            voiceController.uiState
+                .map { it.sourceLanguage }
+                .distinctUntilChanged()
+                .collectLatest { sourceLanguage ->
+                    val resolved = DictionaryLanguageResolver.resolve(
+                        sourceLanguage = sourceLanguage,
+                        deviceLocale = Locale.getDefault(),
+                        supportedLanguages = dictionaryRepository.supportedLanguageCodes,
+                    )
+                    activeDictionaryLanguage = resolved
+                    dictionaryRepository.load(resolved)
+                }
+        }
     }
 
     override fun onCreateInputView(): View {
@@ -143,6 +189,8 @@ class StoodInputMethodService :
                     onSelectVoiceProfile = voiceController::selectVoiceProfile,
                     onCloseInlinePanel = voiceController::closeInlinePanel,
                     onOpenApp = ::openMainApp,
+                    onSwipeGestureCompleted = ::handleSwipeGesture,
+                    onSuggestionSelected = controller::onSuggestionSelected,
                 )
             }
         }
@@ -266,6 +314,31 @@ class StoodInputMethodService :
 
     private fun showInputMethodPicker() {
         ImeStatusChecker.showInputMethodPicker(this)
+    }
+
+    private fun handleSwipeGesture(
+        points: List<SwipePoint>,
+        geometry: KeyboardGeometry,
+    ) {
+        if (!settingsFlow.value.swipeTypingEnabled) return
+        if (controller.uiState.value.compositionState.isSensitiveField) return
+        val langCode = activeDictionaryLanguage
+        serviceScope.launch {
+            val dictionary = dictionaryRepository.getCached(langCode)
+                ?: dictionaryRepository.load(langCode)
+                ?: return@launch
+            val candidates = withContext(Dispatchers.Default) {
+                swipeGestureDecoder.decode(
+                    points = points,
+                    geometry = geometry,
+                    dictionary = dictionary,
+                    maxResults = KeyboardInputController.MAX_SUGGESTIONS,
+                )
+            }
+            if (candidates.isNotEmpty()) {
+                controller.onSwipeCompleted(candidates)
+            }
+        }
     }
 
     private fun openMainApp() {

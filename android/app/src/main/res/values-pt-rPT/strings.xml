@@ -346,4 +346,9 @@
     <string name="error_wifi_unavailable">Sem ligação Wi-Fi disponível. Ligue-se a uma rede Wi-Fi ou permita dados móveis.</string>
     <string name="error_network_unavailable">Não foi possível ligar para transferir o pacote. Verifique a ligação à internet.</string>
     <string name="error_generic_unexpected">Ocorreu um erro inesperado.</string>
+
+    <!-- Swipe typing and suggestions -->
+    <string name="ime_suggestions_strip_cd">Sugestões de palavras</string>
+    <string name="settings_swipe_typing_title">Escrita por deslizamento</string>
+    <string name="settings_swipe_typing_description">Escreva deslizando o dedo pelas letras com dicionários locais offline (espanhol e inglês).</string>
 </resources>

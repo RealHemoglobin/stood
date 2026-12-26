@@ -51,6 +51,12 @@ class SettingsViewModel(
         }
     }
 
+    fun setSwipeTypingEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setSwipeTypingEnabled(enabled)
+        }
+    }
+
     fun verifyModelIntegrity() {
         val storage = modelStorage ?: return
         if (_modelCheckState.value is ModelCheckUiState.Checking) return

@@ -346,4 +346,9 @@
     <string name="error_wifi_unavailable">Aucune connexion Wi-Fi disponible. Connectez-vous au Wi-Fi ou autorisez les données mobiles.</string>
     <string name="error_network_unavailable">Connexion impossible pour télécharger le pack. Vérifiez votre connexion internet.</string>
     <string name="error_generic_unexpected">Une erreur inattendue s\'est produite.</string>
+
+    <!-- Swipe typing and suggestions -->
+    <string name="ime_suggestions_strip_cd">Suggestions de mots</string>
+    <string name="settings_swipe_typing_title">Saisie par glissement</string>
+    <string name="settings_swipe_typing_description">Écrivez en faisant glisser votre doigt sur les lettres grâce aux dictionnaires locaux hors ligne (espagnol et anglais).</string>
 </resources>

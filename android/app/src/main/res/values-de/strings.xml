@@ -346,4 +346,9 @@
     <string name="error_wifi_unavailable">Keine WLAN-Verbindung verfügbar. Verbinde dich mit WLAN oder erlaube mobile Daten.</string>
     <string name="error_network_unavailable">Verbindung zum Laden des Pakets fehlgeschlagen. Prüfe deine Internetverbindung.</string>
     <string name="error_generic_unexpected">Ein unerwarteter Fehler ist aufgetreten.</string>
+
+    <!-- Swipe typing and suggestions -->
+    <string name="ime_suggestions_strip_cd">Wortvorschläge</string>
+    <string name="settings_swipe_typing_title">Wischschreiben (Swipe)</string>
+    <string name="settings_swipe_typing_description">Schreibe durch Wischen über die Buchstaben mit lokalen Offline-Wörterbüchern (Spanisch und Englisch).</string>
 </resources>

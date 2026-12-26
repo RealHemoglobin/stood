@@ -346,4 +346,9 @@
     <string name="error_wifi_unavailable">Wi-Fi에 연결되어 있지 않습니다. Wi-Fi에 연결하거나 모바일 데이터를 허용하세요.</string>
     <string name="error_network_unavailable">언어 팩을 다운로드할 수 없습니다. 인터넷 연결을 확인하세요.</string>
     <string name="error_generic_unexpected">예기치 않은 오류가 발생했습니다.</string>
+
+    <!-- Swipe typing and suggestions -->
+    <string name="ime_suggestions_strip_cd">단어 추천</string>
+    <string name="settings_swipe_typing_title">스와이프 입력</string>
+    <string name="settings_swipe_typing_description">로컬 오프라인 사전(스페인어 및 영어)을 사용하여 글자 위를 밀어 입력합니다.</string>
 </resources>

@@ -2,7 +2,7 @@
 
 > 🌐 **Idioma:** Español | [English](README.en.md)
 
-Proyecto Android de **Stood Keyboard** (Fase 9: internacionalización i18n, localización en 8 idiomas con inglés como idioma base y soporte de selector por app en Android 13+).
+Proyecto Android de **Stood Keyboard** (Fase 10: escritura por deslizamiento *swipe typing*, diccionarios locales offline y tira de sugerencias).
 
 ## Requisitos
 - JDK 21 (`JAVA_HOME` apuntando a Java 21)
@@ -129,9 +129,26 @@ En **Android 13+ (API 33+)**, `res/xml/locales_config.xml` (referenciado en `And
 
 Todos los textos visibles en `ViewModel`s, `StoodErrorMapper` e IME utilizan el modelo desacoplado `UiText` y nombres localizados de `SupportedLanguage` (`displayNameRes()`), manteniendo los tests unitarios en JVM pura. El test `LocalizationResourcesTest` verifica automáticamente la paridad exacta de claves, la ausencia de cadenas vacías, la coincidencia de placeholders (`%1$s`, `%2$d`, etc.) y la consistencia con `locales_config.xml`.
 
+## 9. Escritura por deslizamiento (*swipe typing*) y sugerencias locales (Fase 10)
+- **Diccionarios compactos offline (`assets/dictionaries/`):**
+  - `es.txt` (20 000 palabras frecuentes en español, conservando tildes y `ñ`) y `en.txt` (20 000 palabras frecuentes en inglés), sin red ni APIs externas (~315 KB sin comprimir).
+  - Atribución y procesado documentados en `android/app/src/main/assets/dictionaries/LICENSE.md`.
+  - Arquitectura extensible: `LocalDictionaryRepository` detecta y carga de forma perezosa cualquier fichero `<code>.txt` añadido en `assets/dictionaries/`.
+  - `DictionaryLanguageResolver` selecciona automáticamente el diccionario según el idioma origen activo del teclado (`sourceLanguage`), o el idioma del sistema si está en `Auto` (`es`/`en`), con fallback a `en`.
+- **Motor geométrico puro (`ime/swipe/SwipeGestureDecoder.kt`):**
+  - Remuestreo del trazo táctil a 28 puntos equidistantes, filtrado por teclas inicial/final y vecinas inmediatas, puntuación combinada (posición absoluta + forma normalizada + extremos + frecuencia) en Kotlin puro sin dependencias externas y en `< 100 ms` por gesto.
+- **Tira de sugerencias y ergonomía (`KeyboardSuggestionStrip`, `KeyboardInputController`, `KeyboardView`):**
+  - Estela visual ligera (`Canvas`) solo en el layout alfabético cuando `swipeTypingEnabled` está activo y el campo no es sensible, sin interferir con el toque rápido ni la pulsación larga de acentos.
+  - Auto-inserción inmediata del mejor candidato con auto-espacio inteligente previo.
+  - Reemplazo en 1 toque pulsando cualquier otro candidato de la tira (tanto tras *swipe* como al escribir letra a letra mediante sugerencias por prefijo).
+  - Borrado atómico de la palabra deslizada (y su auto-espacio previo) con un solo toque de `Backspace`.
+  - Desactivación completa del *swipe* y la tira de sugerencias en campos de contraseña.
+- **Configuración en Ajustes:**
+  - Interruptor **Escritura por deslizamiento** (`swipeTypingEnabled`, activado por defecto) persistido con Jetpack DataStore y localizado en los 8 idiomas.
+
 ## Estructura de paquetes
 Bajo `app/src/main/java/com/quantizity/stoodKeyboard/`:
-- `ime/` — servicio `StoodInputMethodService`, controlador de entrada (`KeyboardInputController`, `ImeConnection`/`AndroidImeConnection`), controlador de voz traducida (`KeyboardVoiceController`, `KeyboardVoiceModels`, `KeyboardAudioSender`/`AndroidAudioShareLauncher`), modelos y distribuciones (`KeyboardModels`, `KeyboardLayouts`), checker de estado (`ImeStatusChecker`) y componentes Compose en `ime/ui/` (`KeyboardView`, `KeyboardTopBar`, `KeyboardInlinePanels`, `KeyButton`).
+- `ime/` — servicio `StoodInputMethodService`, controlador de entrada (`KeyboardInputController`, `ImeConnection`/`AndroidImeConnection`), motor de *swipe* y diccionarios en `ime/swipe/` (`LocalDictionary`, `LocalDictionaryRepository`, `DictionaryLanguageResolver`, `SwipeGestureDecoder`, `TextNormalizer`, `SwipeModels`), controlador de voz traducida (`KeyboardVoiceController`, `KeyboardVoiceModels`, `KeyboardAudioSender`/`AndroidAudioShareLauncher`), modelos y distribuciones (`KeyboardModels`, `KeyboardLayouts`), checker de estado (`ImeStatusChecker`) y componentes Compose en `ime/ui/` (`KeyboardView`, `KeyboardTopBar`, `KeyboardSuggestionStrip`, `KeyboardInlinePanels`, `KeyButton`).
 - `ui/` — tema Material 3 claro/oscuro, navegación inferior (`NavigationBar`) y las 4 pantallas (`Inicio` con pipeline completo, vista previa `.m4a` y botón **Compartir audio**, `Perfiles de voz` con grabación, importación, gestión y prueba rápida, `Idiomas` con gestión de paquetes ML Kit y prueba rápida de traducción, `Ajustes`).
 - `domain/` — modelos de dominio (`ThemeMode`, `AppSettings`, `SupportedLanguage`, `VoiceProfile`), orquestador del pipeline (`VoiceTranslationPipeline`, `PipelineStage`, `GeneratedVoiceAudio`), repositorios (`SettingsRepository`, `VoiceProfileRepository`), contratos de traducción (`LanguageModelManager`, `TranslationService`, `LanguagePackInfo`, `TranslationResult`, `TranslationException`) y contratos TTS (`TtsEngine`, `TtsEngineState`, `SynthesisResult`, `VoiceReference`, `VoiceQualityWarning`, `VoiceCreationResult`).
 - `data/` — persistencia DataStore, repositorio local de perfiles (`filesDir/profiles/` + `profiles.json` vía `org.json`), adaptadores ML Kit (`MlKitLanguageMapper`, `MlKitLanguageModelManager`, `MlKitTranslationService`) y motor TTS (`NeuTtsNativeBridge`, `NeuTtsModelStorage`, `NeuTtsEngine`).

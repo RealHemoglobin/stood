@@ -346,4 +346,9 @@
     <string name="error_wifi_unavailable">Wi-Fi に接続されていません。Wi-Fi に接続するかモバイルデータを許可してください。</string>
     <string name="error_network_unavailable">パックをダウンロードできませんでした。インターネット接続を確認してください。</string>
     <string name="error_generic_unexpected">予期しないエラーが発生しました。</string>
+
+    <!-- Swipe typing and suggestions -->
+    <string name="ime_suggestions_strip_cd">単語候補</string>
+    <string name="settings_swipe_typing_title">スワイプ入力</string>
+    <string name="settings_swipe_typing_description">ローカルのオフライン辞書（スペイン語・英語）を使って文字をなぞって入力します。</string>
 </resources>

@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -52,6 +53,7 @@ import com.quantizity.stoodKeyboard.ui.common.asString
 fun SettingsScreen(
     settings: AppSettings,
     onThemeModeSelected: (ThemeMode) -> Unit,
+    onSwipeTypingToggled: (Boolean) -> Unit = {},
     modelCheckState: ModelCheckUiState = ModelCheckUiState.Idle,
     onRerunOnboarding: () -> Unit = {},
     onVerifyModel: () -> Unit = {},
@@ -89,6 +91,11 @@ fun SettingsScreen(
             status = imeStatus,
             onOpenSettings = { ImeStatusChecker.openInputMethodSettings(context) },
             onSelectKeyboard = { ImeStatusChecker.showInputMethodPicker(context) },
+        )
+
+        SwipeTypingCard(
+            enabled = settings.swipeTypingEnabled,
+            onToggle = onSwipeTypingToggled,
         )
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -234,6 +241,41 @@ private fun KeyboardStatusCard(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SwipeTypingCard(
+    enabled: Boolean,
+    onToggle: (Boolean) -> Unit,
+) {
+    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_swipe_typing_title),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    text = stringResource(R.string.settings_swipe_typing_description),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(
+                checked = enabled,
+                onCheckedChange = onToggle,
+            )
         }
     }
 }

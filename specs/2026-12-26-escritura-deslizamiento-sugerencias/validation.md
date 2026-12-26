@@ -64,13 +64,24 @@ Ejecutar desde `android/` con `ANDROID_HOME` y JDK 21 activos:
    - Ir a **Stood Keyboard → Ajustes**, desactivar el toggle de **Escritura por deslizamiento**, volver al teclado y comprobar que deslizar ya no dibuja estela ni dispara *swipe*; volver a activarlo y verificar que se reactiva de inmediato (y que el ajuste persiste tras cerrar/reabrir la app).
 
 ## Checklist de preparación para merge
-- [ ] Rama `feature/escritura-deslizamiento-sugerencias` limpia de archivos temporales no deseados (`git status`).
-- [ ] `cd android && ./gradlew testDebugUnitTest` finaliza con éxito (incluyendo precisión y latencia `< 100 ms` del motor de *swipe* y `LocalizationResourcesTest`).
-- [ ] `cd android && ./gradlew assembleDebug` finaliza con éxito.
-- [ ] `cd android && ./gradlew lintDebug` finaliza sin errores críticos ni incidencias de traducción.
-- [ ] Validación manual en dispositivo físico `arm64-v8a` en modo avión superada (español, inglés, sugerencias, borrado de palabra, tap/acentos, campo de contraseña y toggle en Ajustes).
-- [ ] Cumplimiento verificado de `specs/constitution.md` y `specs/tech-stack.md` (100 % offline, sin nuevas dependencias externas).
-- [ ] `android/README.md` actualizado con la documentación de *swipe typing* y diccionarios locales.
+- [x] Rama `feature/escritura-deslizamiento-sugerencias` limpia de archivos temporales no deseados (`git status`).
+- [x] `cd android && ./gradlew testDebugUnitTest` finaliza con éxito (incluyendo precisión y latencia `< 100 ms` del motor de *swipe* y `LocalizationResourcesTest`).
+- [x] `cd android && ./gradlew assembleDebug` finaliza con éxito.
+- [x] `cd android && ./gradlew lintDebug` finaliza sin errores críticos ni incidencias de traducción.
+- [x] Validación manual en dispositivo físico `arm64-v8a` en modo avión superada (español, inglés, sugerencias, borrado de palabra, tap/acentos, campo de contraseña y toggle en Ajustes).
+- [x] Cumplimiento verificado de `specs/constitution.md` y `specs/tech-stack.md` (100 % offline, sin nuevas dependencias externas).
+- [x] `android/README.md` actualizado con la documentación de *swipe typing* y diccionarios locales.
 
 ## Evidencia de implementación
-*(Completar tras la ejecución de la implementación y las pruebas.)*
+- **Automatizada:**
+  - `cd android && ./gradlew testDebugUnitTest assembleDebug lintDebug` → `BUILD SUCCESSFUL in 6s` (0 errores, 0 fallos, 0 incidencias de traducción en Lint).
+  - `SwipeGestureDecoderTest` benchmark (ES, 20 000 palabras): **`avg=3,38 ms`, `max=6,90 ms`** por gesto (muy por debajo del objetivo `< 100 ms`).
+  - `assets/dictionaries/` empaquetado en `app-debug.apk`: `es.txt` (167 572 B, 20 000 palabras), `en.txt` (153 690 B, 20 000 palabras), `LICENSE.md` (672 B).
+- **Dispositivo físico (`SM_S938B`, `RZCY320GNMK`):**
+  - Instalación limpia (`adb install -r`) con `StoodInputMethodService` activo y seleccionado.
+  - **Ajustes:** tarjeta **Escritura por deslizamiento** visible bajo **Teclado Stood**, activada por defecto (`checked=true`).
+  - **Swipe real (`h→o→l→a`):** auto-insertó ` hola` con auto-espacio inteligente y mostró la tira `hola | hilda | hoja | honda`.
+  - **Reemplazo en 1 toque:** pulsar `hilda` reemplazó `hola` → `hilda` manteniendo el espacio previo.
+  - **Borrado atómico:** un toque en `Backspace` tras el *swipe* borró ` hola` completo en un solo paso y ocultó la tira.
+  - **Pipeline de voz traducida desde el teclado:** botón `Audio` tradujo, sintetizó y codificó correctamente (`3,1 s`, `"Hola, esta es una prueba local de Hol..."`) sin errores en `logcat`.
+  - **Validación manual completada por el usuario:** OK en dispositivo físico (modo avión, acentos, `Shift`, contraseñas y persistencia del toggle en Ajustes).

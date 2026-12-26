@@ -346,4 +346,9 @@
     <string name="error_wifi_unavailable">Sin conexión Wi-Fi disponible. Conéctate a Wi-Fi o activa la descarga con datos móviles.</string>
     <string name="error_network_unavailable">No se pudo conectar para descargar el paquete. Comprueba tu conexión a internet.</string>
     <string name="error_generic_unexpected">Ha ocurrido un error inesperado.</string>
+
+    <!-- Swipe typing and suggestions -->
+    <string name="ime_suggestions_strip_cd">Sugerencias de palabras</string>
+    <string name="settings_swipe_typing_title">Escritura por deslizamiento</string>
+    <string name="settings_swipe_typing_description">Escribe deslizando el dedo entre las letras usando diccionarios locales sin conexión (español e inglés).</string>
 </resources>

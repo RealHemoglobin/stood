@@ -91,17 +91,27 @@ Development is divided into **two sequential products**, organized into small, c
 - **Verification criteria:**
   - [x] Switching the device language to any of the 8 supported locales displays the entire app and keyboard in that language; switching to an unsupported locale (e.g., Italian) falls back cleanly to English.
 
-### Phase 10: Swipe / Gesture Typing & Local Word Suggestions
+### ✅ Phase 10: Swipe / Gesture Typing & Local Word Suggestions *(Completed)*
 **Goal:** Let users type by gliding their finger across letters with 100% local recognition and a word suggestion strip for the main languages.
 - **Deliverables:**
-  - Compact local dictionary (frequency-ordered wordlist bundled in assets/storage, starting with Spanish and English and extensible to the remaining supported languages) with no network or external APIs.
-  - Touch-trail capture (`pointerInput`) over the QWERTY grid with a lightweight visual trail that does not interfere with normal tapping or long-press accents.
-  - Lightweight geometric gesture-typing matcher (comparing the normalized swipe path against ideal key-center paths in the dictionary) ranking candidates by score and frequency.
-  - Quick suggestion strip in the top bar to insert or swap the chosen candidate in one tap.
+  - [x] Compact local dictionary (frequency-ordered wordlist bundled in assets/storage, starting with Spanish and English and extensible to the remaining supported languages) with no network or external APIs.
+  - [x] Touch-trail capture (`pointerInput`) over the QWERTY grid with a lightweight visual trail that does not interfere with normal tapping or long-press accents.
+  - [x] Lightweight geometric gesture-typing matcher (comparing the normalized swipe path against ideal key-center paths in the dictionary) ranking candidates by score and frequency.
+  - [x] Quick suggestion strip in the top bar to insert or swap the chosen candidate in one tap.
 - **Verification criteria:**
-  - Swiping common Spanish and English words predicts and inserts the right word in under 100 ms in airplane mode without degrading normal tap latency.
+  - [x] Swiping common Spanish and English words predicts and inserts the right word in under 100 ms in airplane mode without degrading normal tap latency. *(Verified on JVM: `avg=3.38 ms`, `max=6.90 ms` over 20,000 words, and on physical device `SM_S938B`.)*
 
-### Phase 11: Visual Polish, QA & Signed Release Build
+### Phase 11: App Visual Redesign & Language Selectors
+**Goal:** Refresh the app's visual design (currently too plain) to give it a modern, polished, intuitive look—replacing horizontally scrolling language strips with ergonomic selectors—while keeping all existing functionality intact.
+- **Deliverables:**
+  - Design exploration with multiple proposals (e.g., 2–3 visual directions / interactive mockups) so the user can choose their favorite before implementation.
+  - Replace horizontally scrolling language chip rows with a clearer, more intuitive selector (e.g., dropdown, bottom sheet, or grid showing language name, code, and download status).
+  - Updated visual system (typography, palette, spacing, hierarchy, cards, and states) across the main screens (`Home`, `Profiles`, `Languages`, `Settings`, and `Onboarding`) preserving light/dark themes and all 8 languages.
+  - Full preservation of behavior, business logic, and all existing unit tests.
+- **Verification criteria:**
+  - The chosen design is implemented across the entire app with no awkward horizontal language scrolling, polished aesthetics in both light and dark modes, proper layout across all 8 locales, and all functionality verified on a physical device.
+
+### Phase 12: Visual Polish, QA & Signed Release Build
 **Goal:** Leave Stood Keyboard finished, tested, and signed for real-device installation or Google Play release.
 - **Deliverables:**
   - Final app icon, Material 3 polish (light/dark themes), and accessibility review.
@@ -114,7 +124,7 @@ Development is divided into **two sequential products**, organized into small, c
 
 ## Block B — Product 2: Stood Dub (Chromium Extension + Local PC Server)
 
-### Phase 12: Local CPU Dubbing Pipeline (CLI/Offline)
+### Phase 13: Local CPU Dubbing Pipeline (CLI/Offline)
 **Goal:** Validate quality and latency of the full CPU dubbing pipeline before building the networked server.
 - **Deliverables:**
   - Python project managed with `uv`.
@@ -123,7 +133,7 @@ Development is divided into **two sequential products**, organized into small, c
 - **Verification criteria:**
   - Processing an English clip on a standard CPU outputs Spanish dubbed audio preserving the original speaker's timbre with measured per-segment latency (~2–4 s).
 
-### Phase 13: Local FastAPI Server + Streaming WebSocket
+### Phase 14: Local FastAPI Server + Streaming WebSocket
 **Goal:** Expose the local pipeline as a low-latency service ready to receive live browser audio.
 - **Deliverables:**
   - FastAPI + Uvicorn server listening on `127.0.0.1` with REST endpoints (status, available models, config) and bidirectional audio WebSocket.
@@ -132,7 +142,7 @@ Development is divided into **two sequential products**, organized into small, c
 - **Verification criteria:**
   - The server sustains at least 10 minutes of continuous streaming without memory leaks or audio queue stalls.
 
-### Phase 14: Chromium Extension MVP (Audio Capture & Replacement)
+### Phase 15: Chromium Extension MVP (Audio Capture & Replacement)
 **Goal:** Connect Chromium browsers (Chrome, Brave, Edge) to the local server to dub any tab playing video.
 - **Deliverables:**
   - Manifest V3 extension (TypeScript + Vite).
@@ -141,7 +151,7 @@ Development is divided into **two sequential products**, organized into small, c
 - **Verification criteria:**
   - Open a YouTube video (or another `<video>` page) in Chrome/Brave/Edge, enable the extension, and hear continuous dubbing in the original speaker's cloned voice.
 
-### Phase 15: Video Delay Buffer Sync & Livestream Mode
+### Phase 16: Video Delay Buffer Sync & Livestream Mode
 **Goal:** Reduce audio/video drift via video buffering where supported, with reliable fallback for livestreams.
 - **Deliverables:**
   - Content Script detecting `<video>` elements and applying controlled playback buffering/delay to align video and dubbed audio on compatible VOD videos.
@@ -150,7 +160,7 @@ Development is divided into **two sequential products**, organized into small, c
 - **Verification criteria:**
   - On compatible VOD videos, image and dubbed voice align acceptably; on livestreams or non-bufferable players, playback never stalls and audio flows with natural latency.
 
-### Phase 16: Windows/Linux Installers & GitHub Documentation (Local Server)
+### Phase 17: Windows/Linux Installers & GitHub Documentation (Local Server)
 **Goal:** Make it easy for anyone on Windows or Linux to set up and run the local server from GitHub.
 - **Deliverables:**
   - One-step install and start scripts for **Windows** (`.bat`/PowerShell) and **Linux** (`bash`), including requirement checks and automatic model download.
@@ -158,7 +168,7 @@ Development is divided into **two sequential products**, organized into small, c
 - **Verification criteria:**
   - Clean setup from scratch on both Linux and Windows following only the `README.md` instructions leaves the server ready and responding to the extension.
 
-### Phase 17: Chrome Web Store Packaging & Validation (Extension)
+### Phase 18: Chrome Web Store Packaging & Validation (Extension)
 **Goal:** Prepare the extension for publication in the official Chromium extension store.
 - **Deliverables:**
   - Icons, promotional screenshots, clear store description, and privacy policy (100% local processing).

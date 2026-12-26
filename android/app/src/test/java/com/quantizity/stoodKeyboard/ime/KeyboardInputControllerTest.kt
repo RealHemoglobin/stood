@@ -1,5 +1,8 @@
 package com.quantizity.stoodKeyboard.ime
 
+import com.quantizity.stoodKeyboard.ime.swipe.LocalDictionary
+import com.quantizity.stoodKeyboard.ime.swipe.SuggestionSource
+import com.quantizity.stoodKeyboard.ime.swipe.WordSuggestion
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -14,12 +17,16 @@ class KeyboardInputControllerTest {
 
     private fun createController(
         initialSnapshot: String = "",
+        textBeforeCursor: String = initialSnapshot,
+        dictionary: LocalDictionary? = null,
     ): Pair<KeyboardInputController, ImeConnection> {
         val connection = mockk<ImeConnection>(relaxed = true)
         every { connection.readCurrentTextSnapshot(any()) } returns initialSnapshot
+        every { connection.readTextBeforeCursor(any()) } returns textBeforeCursor
         return KeyboardInputController(
             connection = connection,
             localeProvider = { Locale.forLanguageTag("es") },
+            dictionaryProvider = { dictionary },
         ) to connection
     }
 
@@ -174,5 +181,91 @@ class KeyboardInputControllerTest {
         assertEquals(KeyboardLayoutMode.SYMBOLS_SECONDARY, controller.uiState.value.layoutMode)
         controller.onLayoutSwitchPressed(KeyboardLayoutMode.ALPHABET)
         assertEquals(KeyboardLayoutMode.ALPHABET, controller.uiState.value.layoutMode)
+    }
+
+    @Test
+    fun `swipe auto-inserts best candidate with smart leading space and exposes alternatives`() {
+        val (controller, connection) = createController(initialSnapshot = "hola", textBeforeCursor = "hola")
+        controller.onStartInput(
+            imeOptions = KeyboardInputController.IME_ACTION_SEND,
+            inputType = KeyboardInputController.TYPE_CLASS_TEXT,
+        )
+
+        val candidates = listOf(
+            WordSuggestion("mañana", -0.1f, SuggestionSource.SWIPE),
+            WordSuggestion("manzana", -0.4f, SuggestionSource.SWIPE),
+        )
+        controller.onSwipeCompleted(candidates)
+
+        verify(exactly = 1) { connection.commitText(" mañana") }
+        assertEquals(listOf("mañana", "manzana"), controller.uiState.value.suggestions.map { it.word })
+    }
+
+    @Test
+    fun `swipe does not prepend space at start of field or after whitespace`() {
+        val (emptyCtrl, emptyConn) = createController(initialSnapshot = "", textBeforeCursor = "")
+        emptyCtrl.onSwipeCompleted(listOf(WordSuggestion("hola", -0.1f, SuggestionSource.SWIPE)))
+        verify(exactly = 1) { emptyConn.commitText("hola") }
+
+        val (spaceCtrl, spaceConn) = createController(initialSnapshot = "hola ", textBeforeCursor = "hola ")
+        spaceCtrl.onSwipeCompleted(listOf(WordSuggestion("mundo", -0.1f, SuggestionSource.SWIPE)))
+        verify(exactly = 1) { spaceConn.commitText("mundo") }
+    }
+
+    @Test
+    fun `selecting alternate swipe suggestion replaces word atomically and backspace deletes full word`() {
+        val (controller, connection) = createController(initialSnapshot = "hola", textBeforeCursor = "hola")
+        controller.onSwipeCompleted(
+            listOf(
+                WordSuggestion("mañana", -0.1f, SuggestionSource.SWIPE),
+                WordSuggestion("manzana", -0.4f, SuggestionSource.SWIPE),
+            ),
+        )
+
+        controller.onSuggestionSelected(WordSuggestion("manzana", -0.4f, SuggestionSource.SWIPE))
+        verify(exactly = 1) { connection.replaceCharsBeforeCursor(deleteCount = 6, replacement = "manzana") }
+
+        controller.onBackspacePressed()
+        // Deletes " manzana" (leading auto-space + replaced word = 8 chars).
+        verify(exactly = 1) { connection.replaceCharsBeforeCursor(deleteCount = 8, replacement = "") }
+        assertTrue(controller.uiState.value.suggestions.isEmpty())
+    }
+
+    @Test
+    fun `swipe respects shift state and is disabled in sensitive fields`() {
+        val (shiftedCtrl, shiftedConn) = createController(initialSnapshot = "", textBeforeCursor = "")
+        shiftedCtrl.onShiftPressed(nowMs = 1_000L)
+        shiftedCtrl.onSwipeCompleted(listOf(WordSuggestion("hola", -0.1f, SuggestionSource.SWIPE)))
+        verify(exactly = 1) { shiftedConn.commitText("Hola") }
+        assertEquals(ShiftState.LOWERCASE, shiftedCtrl.uiState.value.shiftState)
+
+        val (sensitiveCtrl, sensitiveConn) = createController(initialSnapshot = "", textBeforeCursor = "")
+        sensitiveCtrl.onStartInput(
+            imeOptions = KeyboardInputController.IME_ACTION_DONE,
+            inputType = KeyboardInputController.TYPE_CLASS_TEXT or
+                KeyboardInputController.TYPE_TEXT_VARIATION_PASSWORD,
+        )
+        sensitiveCtrl.onSwipeCompleted(listOf(WordSuggestion("hola", -0.1f, SuggestionSource.SWIPE)))
+        verify(exactly = 0) { sensitiveConn.commitText(any()) }
+        assertTrue(sensitiveCtrl.uiState.value.suggestions.isEmpty())
+    }
+
+    @Test
+    fun `typing prefix populates dictionary suggestions and tap replaces trailing word`() {
+        val dict = LocalDictionary.fromInputStream(
+            languageCode = "es",
+            inputStream = "hola\nholanda\ngracias\n".byteInputStream(),
+        )
+        val (controller, connection) = createController(
+            initialSnapshot = "ho",
+            textBeforeCursor = "ho",
+            dictionary = dict,
+        )
+        controller.onCharacterPressed("o")
+        assertTrue(controller.uiState.value.suggestions.any { it.word == "hola" })
+
+        controller.onSuggestionSelected(WordSuggestion("hola", 1f, SuggestionSource.TYPING_PREFIX))
+        verify(exactly = 1) { connection.replaceCharsBeforeCursor(deleteCount = 2, replacement = "hola ") }
+        assertTrue(controller.uiState.value.suggestions.isEmpty())
     }
 }

@@ -91,17 +91,27 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - [x] Al cambiar el idioma del dispositivo a cualquiera de los 8 idiomas soportados, toda la app y el teclado se muestran correctamente en ese idioma; con un idioma no soportado (p. ej. italiano), la app recurre automáticamente al inglés.
 
-### Fase 10: Escritura por deslizamiento (*swipe typing*) y sugerencias locales
+### ✅ Fase 10: Escritura por deslizamiento (*swipe typing*) y sugerencias locales *(Completada)*
 **Objetivo:** Permitir escribir deslizando el dedo entre letras con reconocimiento 100 % local y barra de sugerencias de palabras en los idiomas principales.
 - **Entregables:**
-  - Diccionario compacto local (lista de palabras ordenadas por frecuencia en almacenamiento/assets, empezando por español e inglés y extensible al resto de idiomas soportados) sin red ni APIs externas.
-  - Captura de trazo táctil (`pointerInput`) sobre la rejilla QWERTY con estela visual ligera (*gesture trail*) que no interfiera con el toque normal ni con la pulsación larga de acentos.
-  - Motor geométrico ligero de *gesture typing* (comparación del trazo normalizado frente a las rutas ideales de palabras en el diccionario) con candidatos ordenados por puntuación y frecuencia.
-  - Tira de sugerencias rápidas en la barra superior para insertar o cambiar el candidato seleccionado en un toque.
+  - [x] Diccionario compacto local (lista de palabras ordenadas por frecuencia en almacenamiento/assets, empezando por español e inglés y extensible al resto de idiomas soportados) sin red ni APIs externas.
+  - [x] Captura de trazo táctil (`pointerInput`) sobre la rejilla QWERTY con estela visual ligera (*gesture trail*) que no interfiera con el toque normal ni con la pulsación larga de acentos.
+  - [x] Motor geométrico ligero de *gesture typing* (comparación del trazo normalizado frente a las rutas ideales de palabras en el diccionario) con candidatos ordenados por puntuación y frecuencia.
+  - [x] Tira de sugerencias rápidas en la barra superior para insertar o cambiar el candidato seleccionado en un toque.
 - **Criterios de verificación:**
-  - Deslizar el dedo sobre el teclado para formar palabras frecuentes en español e inglés propone e inserta la palabra correcta en menos de 100 ms, en modo avión y sin degradar la latencia del toque normal.
+  - [x] Deslizar el dedo sobre el teclado para formar palabras frecuentes en español e inglés propone e inserta la palabra correcta en menos de 100 ms, en modo avión y sin degradar la latencia del toque normal. *(Verificado en JVM: `avg=3,38 ms`, `max=6,90 ms` sobre 20 000 palabras, y en dispositivo real `SM_S938B`.)*
 
-### Fase 11: Pulido visual, QA y build Release firmado
+### Fase 11: Rediseño visual de la app y selectores de idioma
+**Objetivo:** Renovar por completo el diseño visual de la app (ahora demasiado simple) para darle un aspecto moderno, cuidado e intuitivo, sustituyendo las listas horizontales con scroll de idiomas por selectores cómodos, manteniendo intacta toda la funcionalidad existente.
+- **Entregables:**
+  - Exploración y presentación de varias propuestas de diseño (p. ej. 2–3 direcciones visuales / maquetas interactivas) para que el usuario elija su favorita antes de implementar.
+  - Sustitución de las filas de chips de idiomas con scroll horizontal por un selector más claro e intuitivo (p. ej. dropdown/bottom sheet/cuadrícula con nombre, código y estado de descarga).
+  - Rediseño del sistema visual (tipografía, paleta, espaciado, jerarquía, tarjetas y estados) en las pantallas principales (`Inicio`, `Perfiles`, `Idiomas`, `Ajustes` y `Onboarding`) manteniendo el soporte claro/oscuro y los 8 idiomas.
+  - Preservación total del comportamiento, la lógica de negocio y todos los tests unitarios existentes.
+- **Criterios de verificación:**
+  - El diseño elegido está implementado en toda la app sin listas horizontales de idiomas con scroll incómodo, con estética cuidada en modo claro y oscuro, textos bien ajustados en los 8 idiomas y toda la funcionalidad operativa y verificada en dispositivo físico.
+
+### Fase 12: Pulido visual, QA y build Release firmado
 **Objetivo:** Dejar Stood Keyboard terminado, probado y firmado para instalación en teléfonos reales o publicación en Google Play.
 - **Entregables:**
   - Icono final de la app, pulido de tema Material 3 (modo claro/oscuro) y revisión de accesibilidad.
@@ -114,7 +124,7 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 
 ## Bloque B — Producto 2: Stood Dub (Extensión Chromium + Servidor Local PC)
 
-### Fase 12: Pipeline local de doblaje en CPU (CLI/Offline)
+### Fase 13: Pipeline local de doblaje en CPU (CLI/Offline)
 **Objetivo:** Validar la calidad y latencia del pipeline completo de doblaje en CPU antes de construir el servidor en red.
 - **Entregables:**
   - Proyecto Python gestionado con `uv`.
@@ -123,7 +133,7 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - Al procesar un clip en inglés en CPU estándar, genera un audio doblado en español manteniendo el timbre del locutor original y con latencia total por segmento medida (~2–4 s).
 
-### Fase 13: Servidor local FastAPI + WebSocket en streaming
+### Fase 14: Servidor local FastAPI + WebSocket en streaming
 **Objetivo:** Exponer el pipeline local como un servicio de baja latencia listo para recibir audio en vivo desde el navegador.
 - **Entregables:**
   - Servidor FastAPI + Uvicorn escuchando en `127.0.0.1` con endpoints REST (estado, modelos disponibles, configuración) y WebSocket bidireccional de audio.
@@ -132,7 +142,7 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - El servidor mantiene una sesión de streaming continuo durante al menos 10 minutos sin fugas de memoria ni cortes en la cola de audio.
 
-### Fase 14: Extensión Chromium MVP (captura y sustitución de audio)
+### Fase 15: Extensión Chromium MVP (captura y sustitución de audio)
 **Objetivo:** Conectar navegadores Chromium (Chrome, Brave, Edge) con el servidor local para doblar cualquier pestaña con vídeo.
 - **Entregables:**
   - Extensión Manifest V3 (TypeScript + Vite).
@@ -141,7 +151,7 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - Abrir un vídeo en YouTube (u otra web con `<video>`) en Chrome/Brave/Edge, activar la extensión y escuchar el doblaje continuo con la voz clonada del locutor.
 
-### Fase 15: Sincronización de vídeo mediante buffer de retardo y modo directos
+### Fase 16: Sincronización de vídeo mediante buffer de retardo y modo directos
 **Objetivo:** Reducir el desfase visual-sonoro mediante buffer de vídeo cuando el reproductor lo permita, manteniendo fallback fiable para directos.
 - **Entregables:**
   - Content Script que detecta elementos `<video>` e implementa buffer/retardo controlado de reproducción para alinear imagen y audio doblado en vídeos VOD compatibles.
@@ -150,7 +160,7 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - En vídeos VOD compatibles la imagen se sincroniza aceptablemente con la voz doblada; en directos o reproductores no bufferizables el vídeo no se bloquea y el audio sigue fluyendo con el retardo natural.
 
-### Fase 16: Instaladores Windows/Linux y documentación GitHub (Servidor Local)
+### Fase 17: Instaladores Windows/Linux y documentación GitHub (Servidor Local)
 **Objetivo:** Facilitar que cualquier usuario en Windows o Linux pueda montar y ejecutar el servidor local desde GitHub sin conocimientos avanzados.
 - **Entregables:**
   - Scripts de instalación y arranque en 1 paso para **Windows** (`.bat`/PowerShell) y **Linux** (`bash`), incluyendo comprobación de requisitos y descarga automática de modelos.
@@ -158,7 +168,7 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - Instalación limpia desde cero en Linux y en Windows siguiendo únicamente las instrucciones del `README.md`, dejando el servidor listo y respondiendo a la extensión.
 
-### Fase 17: Empaquetado y validación para Chrome Web Store (Extensión)
+### Fase 18: Empaquetado y validación para Chrome Web Store (Extensión)
 **Objetivo:** Dejar la extensión lista para publicarse en el catálogo oficial de extensiones de navegadores Chromium.
 - **Entregables:**
   - Iconos, capturas promocionales, descripción clara y política de privacidad (procesamiento 100 % local).

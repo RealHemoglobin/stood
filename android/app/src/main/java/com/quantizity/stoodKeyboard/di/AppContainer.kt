@@ -36,6 +36,9 @@ import com.quantizity.stoodKeyboard.domain.storage.StorageSpaceChecker
 import com.quantizity.stoodKeyboard.domain.translation.LanguageModelManager
 import com.quantizity.stoodKeyboard.domain.translation.TranslationService
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngine
+import com.quantizity.stoodKeyboard.ime.swipe.DictionaryRepository
+import com.quantizity.stoodKeyboard.ime.swipe.LocalDictionaryRepository
+import com.quantizity.stoodKeyboard.ime.swipe.SwipeGestureDecoder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -59,6 +62,8 @@ interface AppContainer {
     val languageModelManager: LanguageModelManager
     val translationService: TranslationService
     val voiceTranslationPipeline: VoiceTranslationPipeline
+    val dictionaryRepository: DictionaryRepository
+    val swipeGestureDecoder: SwipeGestureDecoder
     fun loadBuiltInVoiceProfiles(): List<VoiceProfile>
 }
 
@@ -156,6 +161,17 @@ class DefaultAppContainer(context: Context) : AppContainer {
             audioEncoder = audioEncoder,
             audioFileStorage = audioFileStorage,
         )
+    }
+
+    override val dictionaryRepository: DictionaryRepository by lazy {
+        LocalDictionaryRepository.fromAssets(
+            assetManager = appContext.assets,
+            ioDispatcher = Dispatchers.IO,
+        )
+    }
+
+    override val swipeGestureDecoder: SwipeGestureDecoder by lazy {
+        SwipeGestureDecoder()
     }
 
     override fun loadBuiltInVoiceProfiles(): List<VoiceProfile> =

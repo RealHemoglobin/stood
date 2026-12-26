@@ -34,4 +34,8 @@ class DataStoreSettingsRepository(
     override suspend fun setOnboardingCompleted(completed: Boolean) {
         preferencesDataSource.setOnboardingCompleted(completed)
     }
+
+    override suspend fun setSwipeTypingEnabled(enabled: Boolean) {
+        preferencesDataSource.setSwipeTypingEnabled(enabled)
+    }
 }

@@ -66,4 +66,18 @@ class SettingsViewModelTest {
 
         coVerify(exactly = 1) { repository.setThemeMode(ThemeMode.LIGHT) }
     }
+
+    @Test
+    fun `setSwipeTypingEnabled delegates update to repository`() = runTest {
+        val repository = mockk<SettingsRepository>()
+        val settingsFlow = MutableStateFlow(AppSettings(swipeTypingEnabled = true))
+        every { repository.settings } returns settingsFlow
+        coEvery { repository.setSwipeTypingEnabled(false) } just runs
+
+        val viewModel = SettingsViewModel(repository)
+        viewModel.setSwipeTypingEnabled(false)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { repository.setSwipeTypingEnabled(false) }
+    }
 }

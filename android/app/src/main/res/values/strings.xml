@@ -346,4 +346,9 @@
     <string name="error_wifi_unavailable">No Wi-Fi connection available. Connect to Wi-Fi or allow downloads over mobile data.</string>
     <string name="error_network_unavailable">Could not connect to download the pack. Check your internet connection.</string>
     <string name="error_generic_unexpected">An unexpected error occurred.</string>
+
+    <!-- Swipe typing and suggestions -->
+    <string name="ime_suggestions_strip_cd">Word suggestions</string>
+    <string name="settings_swipe_typing_title">Swipe typing</string>
+    <string name="settings_swipe_typing_description">Type by sliding your finger across letters using local offline dictionaries (Spanish and English).</string>
 </resources>

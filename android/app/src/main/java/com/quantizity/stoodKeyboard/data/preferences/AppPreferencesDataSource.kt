@@ -29,6 +29,7 @@ class AppPreferencesDataSource(
             targetLanguageCode = preferences[TARGET_LANGUAGE_CODE_KEY]
                 ?: SupportedLanguage.EN.code,
             onboardingCompleted = preferences[ONBOARDING_COMPLETED_KEY] ?: false,
+            swipeTypingEnabled = preferences[SWIPE_TYPING_ENABLED_KEY] ?: true,
         )
     }
 
@@ -76,6 +77,12 @@ class AppPreferencesDataSource(
         }
     }
 
+    suspend fun setSwipeTypingEnabled(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[SWIPE_TYPING_ENABLED_KEY] = enabled
+        }
+    }
+
     private companion object {
         val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
         val ACTIVE_VOICE_PROFILE_ID_KEY = stringPreferencesKey("active_voice_profile_id")
@@ -83,5 +90,6 @@ class AppPreferencesDataSource(
         val SOURCE_LANGUAGE_CODE_KEY = stringPreferencesKey("source_language_code")
         val TARGET_LANGUAGE_CODE_KEY = stringPreferencesKey("target_language_code")
         val ONBOARDING_COMPLETED_KEY = booleanPreferencesKey("onboarding_completed")
+        val SWIPE_TYPING_ENABLED_KEY = booleanPreferencesKey("swipe_typing_enabled")
     }
 }

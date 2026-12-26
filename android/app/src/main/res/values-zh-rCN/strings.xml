@@ -346,4 +346,9 @@
     <string name="error_wifi_unavailable">当前无 Wi-Fi 连接。请连接 Wi-Fi 或允许使用移动数据下载。</string>
     <string name="error_network_unavailable">无法连接以下载语言包，请检查网络连接。</string>
     <string name="error_generic_unexpected">发生意外错误。</string>
+
+    <!-- Swipe typing and suggestions -->
+    <string name="ime_suggestions_strip_cd">词语建议</string>
+    <string name="settings_swipe_typing_title">滑动输入</string>
+    <string name="settings_swipe_typing_description">使用本地离线词典（西班牙语和英语）通过在字母上滑动来输入文字。</string>
 </resources>

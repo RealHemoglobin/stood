@@ -12,4 +12,5 @@ interface SettingsRepository {
     suspend fun setSourceLanguageCode(code: String?)
     suspend fun setTargetLanguageCode(code: String)
     suspend fun setOnboardingCompleted(completed: Boolean)
+    suspend fun setSwipeTypingEnabled(enabled: Boolean)
 }

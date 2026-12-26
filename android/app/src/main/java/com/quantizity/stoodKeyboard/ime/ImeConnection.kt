@@ -15,6 +15,10 @@ interface ImeConnection {
     fun performEnter(action: ImeEnterAction)
     fun readCurrentTextSnapshot(maxChars: Int = DEFAULT_MAX_SNAPSHOT_CHARS): String
     fun readFullText(maxChars: Int = DEFAULT_MAX_FULL_TEXT_CHARS): String
+    fun readTextBeforeCursor(maxChars: Int): String = ""
+    fun replaceCharsBeforeCursor(deleteCount: Int, replacement: String) {
+        if (replacement.isNotEmpty()) commitText(replacement)
+    }
     fun clearCurrentText()
     fun commitAudioContent(
         contentUri: Uri,
@@ -84,6 +88,36 @@ class AndroidImeConnection(
 
     override fun readFullText(maxChars: Int): String {
         return readCombinedText(maxChars)
+    }
+
+    override fun readTextBeforeCursor(maxChars: Int): String {
+        if (maxChars <= 0) return ""
+        val ic = inputConnectionProvider() ?: return ""
+        return runCatching {
+            ic.getTextBeforeCursor(maxChars, 0)?.toString().orEmpty()
+        }.getOrDefault("")
+    }
+
+    override fun replaceCharsBeforeCursor(deleteCount: Int, replacement: String) {
+        val ic = inputConnectionProvider() ?: return
+        runCatching {
+            ic.beginBatchEdit()
+            try {
+                if (deleteCount > 0) {
+                    val deletedCodePoints = runCatching {
+                        ic.deleteSurroundingTextInCodePoints(deleteCount, 0)
+                    }.getOrDefault(false)
+                    if (!deletedCodePoints) {
+                        ic.deleteSurroundingText(deleteCount, 0)
+                    }
+                }
+                if (replacement.isNotEmpty()) {
+                    ic.commitText(replacement, 1)
+                }
+            } finally {
+                ic.endBatchEdit()
+            }
+        }
     }
 
     override fun clearCurrentText() {

@@ -100,4 +100,16 @@ class DataStoreSettingsRepositoryTest {
         repository.setOnboardingCompleted(false)
         assertEquals(false, repository.settings.first().onboardingCompleted)
     }
+
+    @Test
+    fun `persists swipeTypingEnabled preference defaulting to true`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = createRepository(backgroundScope)
+
+        assertEquals(true, repository.settings.first().swipeTypingEnabled)
+        repository.setSwipeTypingEnabled(false)
+        assertEquals(false, repository.settings.first().swipeTypingEnabled)
+
+        repository.setSwipeTypingEnabled(true)
+        assertEquals(true, repository.settings.first().swipeTypingEnabled)
+    }
 }
