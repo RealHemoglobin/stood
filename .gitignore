@@ -1,6 +1,7 @@
 # Gradle & Android build outputs
 .gradle/
 **/build/
+android/app/release/
 local.properties
 *.apk
 *.aab
@@ -11,6 +12,8 @@ local.properties
 *.jks
 *.keystore
 signing.properties
+keystore.properties
+android/keystore.properties
 
 # Android Studio / IntelliJ IDEA
 .idea/

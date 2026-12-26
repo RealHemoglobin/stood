@@ -140,7 +140,7 @@ fun AudioPreviewCard(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
-                        modifier = Modifier.size(38.dp),
+                        modifier = Modifier.size(48.dp),
                     ) {
                         if (isPlaying) {
                             Icon(
@@ -199,7 +199,7 @@ fun AudioPreviewCard(
                 shape = MaterialTheme.shapes.medium,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 44.dp),
+                    .heightIn(min = 48.dp),
             ) {
                 Icon(
                     imageVector = Icons.Filled.Share,

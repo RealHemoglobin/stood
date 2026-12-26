@@ -201,11 +201,11 @@ fun StoodApp(
                             },
                             icon = {
                                 if (destination.icon != null) {
-                                    Icon(imageVector = destination.icon, contentDescription = label)
+                                    Icon(imageVector = destination.icon, contentDescription = null)
                                 } else if (destination.iconRes != null) {
                                     Icon(
                                         painter = painterResource(destination.iconRes),
-                                        contentDescription = label,
+                                        contentDescription = null,
                                     )
                                 }
                             },

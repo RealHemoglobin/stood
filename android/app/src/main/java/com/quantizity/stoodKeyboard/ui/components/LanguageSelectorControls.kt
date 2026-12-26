@@ -3,9 +3,11 @@ package com.quantizity.stoodKeyboard.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -22,9 +24,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.quantizity.stoodKeyboard.R
@@ -50,7 +55,9 @@ fun LanguageSelectorButton(
         ?: stringResource(R.string.home_auto_detect)
 
     Surface(
-        modifier = modifier.clickable(enabled = enabled) { showSheet = true },
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clickable(enabled = enabled, role = Role.Button) { showSheet = true },
         shape = MaterialTheme.shapes.medium,
         color = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
             MaterialTheme.colorScheme.surfaceContainer
@@ -149,24 +156,34 @@ fun LanguagePairBar(
                 modifier = Modifier.weight(1f),
             )
 
-            Surface(
+            Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clickable(enabled = canSwap && enabled, onClick = onSwapLanguages),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = if (canSwap && enabled) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
-                },
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .clickable(
+                        enabled = canSwap && enabled,
+                        role = Role.Button,
+                        onClick = onSwapLanguages,
+                    ),
+                contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_swap_horiz),
-                    contentDescription = stringResource(R.string.home_swap_languages_cd),
-                    modifier = Modifier.padding(9.dp),
-                )
+                Surface(
+                    modifier = Modifier.size(40.dp),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = if (canSwap && enabled) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                    },
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_swap_horiz),
+                        contentDescription = stringResource(R.string.home_swap_languages_cd),
+                        modifier = Modifier.padding(9.dp),
+                    )
+                }
             }
 
             LanguageSelectorButton(

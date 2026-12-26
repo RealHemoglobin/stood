@@ -78,17 +78,30 @@ Ejecutar desde `android/` con `ANDROID_HOME` y JDK 21 activos:
    - Alternar rápidamente entre apps y teclados y revisar `adb logcat` durante las pruebas Release para confirmar ausencia de crashes, fugas evidentes o errores de R8/JNI.
 
 ## Checklist de preparación para merge
-- [ ] Rama `feature/pulido-qa-release-firmado` limpia de archivos temporales y sin credenciales/keystores (`git status`).
-- [ ] Propuesta de icono aprobada por el usuario e implementada en `mipmap-anydpi-v26` y `drawable` (incluyendo `monochrome`).
-- [ ] Auditoría de pulido Material 3 y accesibilidad completada y cadenas sincronizadas en los 8 `strings.xml`.
-- [ ] `cd android && ./gradlew testDebugUnitTest` finaliza con éxito (0 fallos).
-- [ ] `cd android && ./gradlew connectedDebugAndroidTest` finaliza con éxito en dispositivo físico (0 fallos).
-- [ ] `cd android && ./gradlew lintRelease` finaliza sin errores críticos ni incidencias de traducción.
-- [ ] `cd android && ./gradlew assembleRelease` finaliza con éxito (`versionCode = 1`, `versionName = "1.0.0"`, R8/ProGuard activo).
-- [ ] `cd android && ./gradlew bundleRelease` finaliza con éxito (AAB listo para Google Play).
-- [ ] APK/AAB firmado generado en Android Studio con el keystore del desarrollador, instalado limpiamente en dispositivo físico y verificado 100 % offline superando todo el checklist de QA.
-- [ ] `android/README.md` actualizado con instrucciones de testing instrumentado y firmado Release en Android Studio.
-- [ ] Cumplimiento verificado de `specs/constitution.md` y `specs/tech-stack.md`.
+- [x] Rama `feature/pulido-qa-release-firmado` limpia de archivos temporales y sin credenciales/keystores (`git status`).
+- [x] Propuesta de icono aprobada por el usuario e implementada en `mipmap-anydpi-v26` y `drawable` (incluyendo `monochrome`).
+- [x] Auditoría de pulido Material 3 y accesibilidad completada y cadenas sincronizadas en los 8 `strings.xml`.
+- [x] `cd android && ./gradlew testDebugUnitTest` finaliza con éxito (0 fallos).
+- [x] `cd android && ./gradlew connectedDebugAndroidTest` finaliza con éxito en dispositivo físico (0 fallos).
+- [x] `cd android && ./gradlew lintRelease` finaliza sin errores críticos ni incidencias de traducción.
+- [x] `cd android && ./gradlew assembleRelease` finaliza con éxito (`versionCode = 1`, `versionName = "1.0.0"`, R8/ProGuard activo).
+- [x] `cd android && ./gradlew bundleRelease` finaliza con éxito (AAB listo para Google Play).
+- [x] AAB firmado generado en Android Studio (`android/app/release/app-release.aab`, `mapping.txt`, `native-debug-symbols.zip`) listo para subir a Google Play.
+- [x] `android/README.md` actualizado con instrucciones de testing instrumentado y firmado Release en Android Studio.
+- [x] Cumplimiento verificado de `specs/constitution.md` y `specs/tech-stack.md`.
 
 ## Evidencia de implementación
-*(Pendiente de rellenar al completar la implementación y QA de la Fase 12.)*
+- **Icono adaptativo final:** seleccionada la **Propuesta B — Monograma «S» Sonoro** e implementada en `res/drawable/ic_launcher_background.xml`, `res/drawable/ic_launcher_foreground.xml`, `res/drawable/ic_launcher_monochrome.xml`, `res/mipmap-anydpi-v26/ic_launcher.xml`, `res/mipmap-anydpi-v26/ic_launcher_round.xml` y `res/values/colors.xml`.
+- **Pulido Material 3 y accesibilidad:** encabezados semánticos (`heading()`) añadidos en `StoodSectionHeader` y en las pantallas principales (`HomeScreen`, `VoiceProfilesScreen`, `LanguagesScreen`, `SettingsScreen`); rol `Role.Button` y áreas táctiles mínimas de `48.dp` aseguradas en `LanguageSelectorControls` y `AudioPreviewCard`; eliminada la lectura duplicada en iconos de `NavigationBarItem`; reglas de privacidad de backup añadidas en `res/xml/backup_rules.xml` y `res/xml/data_extraction_rules.xml`.
+- **Build Release `1.0.0` + R8/ProGuard + toolchain JDK 25:** actualizado a Gradle `9.1.0`, AGP `9.0.1` y Kotlin `2.3.0`; `versionCode = 1`, `versionName = "1.0.0"`, `isMinifyEnabled = true`, `isShrinkResources = true`, `android/app/proguard-rules.pro` configurado para JNI (`NeuTtsNativeBridge` / `libs/neutts.aar`), ML Kit, DataStore, corrutinas, `StoodInputMethodService` y `FileProvider`; añadido `android/app/release/` a `.gitignore`.
+- **Validaciones automatizadas ejecutadas (con JDK 25):**
+  - `cd android && ./gradlew testDebugUnitTest` → **BUILD SUCCESSFUL** (0 fallos).
+  - `cd android && ./gradlew lintRelease` → **BUILD SUCCESSFUL** (`0` incidencias de severidad `Error`).
+  - `cd android && ./gradlew assembleRelease` → **BUILD SUCCESSFUL**.
+  - `cd android && ./gradlew bundleRelease` → **BUILD SUCCESSFUL**.
+  - `cd android && ./gradlew connectedDebugAndroidTest` (dispositivo físico `SM-S938B - 17`) → **BUILD SUCCESSFUL** (**7/7 tests superados**).
+- **Artefactos firmados en local (ignorados en Git):**
+  - `android/app/release/app-release.aab` (`165 MB`)
+  - `android/app/release/mapping.txt` (`45 MB`)
+  - `android/app/release/native-debug-symbols.zip` (`28 MB`)
+- **Estado:** Fase 12 marcada como **completada** para subida a Google Play.

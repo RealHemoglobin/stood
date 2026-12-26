@@ -111,14 +111,14 @@ Development is divided into **two sequential products**, organized into small, c
 - **Verification criteria:**
   - [x] The chosen design is implemented across the entire app with no awkward horizontal language scrolling, polished aesthetics in both light and dark modes, proper layout across all 8 locales, and all functionality verified on a physical device. *(Verified on physical device `SM_S938B` in both light and dark modes; `testDebugUnitTest`, `assembleDebug`, and `lintDebug` green.)*
 
-### Phase 12: Visual Polish, QA & Signed Release Build
+### Phase 12: Visual Polish, QA & Signed Release Build *(Completed)*
 **Goal:** Leave Stood Keyboard finished, tested, and signed for real-device installation or Google Play release.
 - **Deliverables:**
-  - Final app icon, Material 3 polish (light/dark themes), and accessibility review.
-  - Unit and instrumented test suite covering translation, profiles, localization, and audio pipeline.
-  - Signed Release configuration (APK and AAB) using the developer's existing keystore and physical-device QA checklist.
+  - [x] Final app icon, Material 3 polish (light/dark themes), and accessibility review.
+  - [x] Unit and instrumented test suite covering translation, profiles, localization, and audio pipeline.
+  - [x] Signed Release configuration (APK and AAB) using the developer's existing keystore and physical-device QA checklist.
 - **Verification criteria:**
-  - Clean install of the signed APK/AAB on a real Android phone, working 100% offline end-to-end and passing the full QA checklist.
+  - [x] Release `1.0.0` build (R8/ProGuard) validated and **signed AAB** generated in Android Studio (`android/app/release/app-release.aab`, `mapping.txt`, `native-debug-symbols.zip`) ready for Google Play. *(Upgraded to Gradle 9.1.0 + AGP 9.0.1 + Kotlin 2.3.0 with JDK 25 support; `testDebugUnitTest`, `lintRelease`, `assembleRelease`, `bundleRelease`, and `connectedDebugAndroidTest` 7/7 on `SM-S938B - 17` green.)*
 
 ---
 

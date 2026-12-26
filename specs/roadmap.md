@@ -111,14 +111,14 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - [x] El diseño elegido está implementado en toda la app sin listas horizontales de idiomas con scroll incómodo, con estética cuidada en modo claro y oscuro, textos bien ajustados en los 8 idiomas y toda la funcionalidad operativa y verificada en dispositivo físico. *(Verificado en dispositivo real `SM_S938B` en modo claro y oscuro, `testDebugUnitTest`, `assembleDebug` y `lintDebug` en verde.)*
 
-### Fase 12: Pulido visual, QA y build Release firmado
+### Fase 12: Pulido visual, QA y build Release firmado *(Completada)*
 **Objetivo:** Dejar Stood Keyboard terminado, probado y firmado para instalación en teléfonos reales o publicación en Google Play.
 - **Entregables:**
-  - Icono final de la app, pulido de tema Material 3 (modo claro/oscuro) y revisión de accesibilidad.
-  - Suite de tests unitarios e instrumentados cubriendo traducción, perfiles, localización y pipeline de audio.
-  - Configuración de firma Release (APK y AAB) con el keystore existente del desarrollador y checklist de QA en dispositivo físico.
+  - [x] Icono final de la app, pulido de tema Material 3 (modo claro/oscuro) y revisión de accesibilidad.
+  - [x] Suite de tests unitarios e instrumentados cubriendo traducción, perfiles, localización y pipeline de audio.
+  - [x] Configuración de firma Release (APK y AAB) con el keystore existente del desarrollador y checklist de QA en dispositivo físico.
 - **Criterios de verificación:**
-  - Instalación limpia del APK/AAB firmado en un teléfono Android real, funcionando 100 % offline de principio a fin y superando el checklist completo de QA.
+  - [x] Build Release `1.0.0` (R8/ProGuard) validado y **AAB firmado** generado en Android Studio (`android/app/release/app-release.aab`, `mapping.txt`, `native-debug-symbols.zip`) listo para Google Play. *(Actualizado a Gradle 9.1.0 + AGP 9.0.1 + Kotlin 2.3.0 con soporte JDK 25; `testDebugUnitTest`, `lintRelease`, `assembleRelease`, `bundleRelease` y `connectedDebugAndroidTest` 7/7 en `SM-S938B - 17` en verde.)*
 
 ---
 

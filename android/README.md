@@ -2,7 +2,7 @@
 
 > 🌐 **Idioma:** Español | [English](README.en.md)
 
-Proyecto Android de **Stood Keyboard** (Fase 10: escritura por deslizamiento *swipe typing*, diccionarios locales offline y tira de sugerencias).
+Proyecto Android de **Stood Keyboard** (`v1.0.0`, Fase 12: pulido visual, accesibilidad, QA y build Release firmado con R8/ProGuard).
 
 ## Requisitos
 - JDK 21 (`JAVA_HOME` apuntando a Java 21)
@@ -156,6 +156,32 @@ Bajo `app/src/main/java/com/quantizity/stoodKeyboard/`:
 - `di/` — inyección manual mediante `AppContainer`.
 - `app/src/main/cpp/` — puente JNI nativo (`libstood_tts_jni.so`) enlazado contra `neutts::neutts`.
 
+## 10. Pulido visual, accesibilidad, tests instrumentados y Release `1.0.0` (Fase 12)
+- **Icono adaptativo final:** diseño *Monograma «S» Sonoro* alineado con la paleta *Teal Estratificado* en `res/mipmap-anydpi-v26/` y `res/drawable/` (capas `background`, `foreground` y `monochrome` para Android 13+).
+- **Accesibilidad y privacidad de backup:** encabezados semánticos (`heading()`), roles de botón, objetivos táctiles mínimos de `48.dp` en controles clave y reglas `res/xml/backup_rules.xml` / `res/xml/data_extraction_rules.xml` para excluir perfiles de voz, pesos del modelo y preferencias del backup en la nube.
+- **Suite de tests instrumentados (`androidTest`):**
+  - `AppNavigationAndAccessibilityTest`: navegación/apertura de `LanguagePickerSheet` y verificación semántica de accesibilidad.
+  - `DataStoreAndVoiceProfileInstrumentedTest`: persistencia real con Jetpack DataStore y CRUD completo de perfiles de voz.
+  - `LocalizationInstrumentedTest`: resolución real en los 8 idiomas soportados y *fallback* automático al inglés.
+  - `AudioPipelineInstrumentedTest`: codificación real PCM → `.m4a` (`MediaCodec`/`MediaMuxer`) y URI compartible vía `FileProvider`.
+- **Optimización Release (`versionCode = 1`, `versionName = "1.0.0"`):**
+  - R8/ProGuard activado (`isMinifyEnabled = true`, `isShrinkResources = true`) con reglas explícitas en `android/app/proguard-rules.pro` para el puente JNI (`libneutts.so` / `NeuTtsNativeBridge` / `libs/neutts.aar`), Google ML Kit, DataStore, corrutinas, `StoodInputMethodService` y `FileProvider`.
+  - El archivo de mapeo R8 se genera en `android/app/build/outputs/mapping/release/mapping.txt`.
+
+### Firmado y empaquetado final (APK y AAB)
+**Opción recomendada — Android Studio:**
+1. Abre la carpeta `android/` en Android Studio.
+2. Ve a **Build → Generate Signed App Bundle / APK…**.
+3. Elige **Android App Bundle** (`.aab` para Google Play) o **APK** (`.apk` para instalación directa).
+4. Selecciona tu fichero de firma (`.jks` / `.keystore`), introduce tus credenciales y elige la variante **`release`**.
+5. Verifica la instalación limpia en un dispositivo físico `arm64-v8a` (desinstalando previamente la build debug) en modo avión.
+
+**Alternativa opcional — CLI con `keystore.properties`:**
+1. Copia `android/keystore.properties.example` a `android/keystore.properties` (ignorado en `.gitignore`) y rellena las rutas/credenciales, o exporta `STOOD_KEYSTORE_PATH`, `STOOD_KEYSTORE_PASSWORD`, `STOOD_KEY_ALIAS` y `STOOD_KEY_PASSWORD`.
+2. Ejecuta `./gradlew assembleRelease bundleRelease`.
+
+> **Seguridad:** Nunca subas archivos `.jks`, `.keystore` ni `keystore.properties` al repositorio Git.
+
 ## Comandos
 Ejecutar desde `android/`:
 
@@ -163,11 +189,18 @@ Ejecutar desde `android/`:
 # Compilar APK debug (arm64-v8a)
 ./gradlew assembleDebug
 
-# Ejecutar tests unitarios (JUnit 5 + MockK)
+# Ejecutar tests unitarios JVM (JUnit 5 + MockK + paridad i18n)
 ./gradlew testDebugUnitTest
 
-# Verificación de Lint
-./gradlew lintDebug
+# Ejecutar tests instrumentados en dispositivo físico conectado
+./gradlew connectedDebugAndroidTest
+
+# Verificación de Lint en variante Release
+./gradlew lintRelease
+
+# Compilar Release APK y AAB optimizados con R8/ProGuard
+./gradlew assembleRelease
+./gradlew bundleRelease
 
 # Instalar y lanzar en dispositivo físico conectado
 ./gradlew installDebug
