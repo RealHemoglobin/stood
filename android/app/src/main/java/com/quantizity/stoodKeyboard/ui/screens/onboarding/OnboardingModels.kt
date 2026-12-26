@@ -5,6 +5,7 @@ import com.quantizity.stoodKeyboard.domain.model.VoiceProfile
 import com.quantizity.stoodKeyboard.domain.translation.LanguagePackInfo
 import com.quantizity.stoodKeyboard.domain.translation.LanguagePackStatus
 import com.quantizity.stoodKeyboard.ime.ImeStatus
+import com.quantizity.stoodKeyboard.ui.common.UiText
 
 enum class OnboardingStep(val index: Int) {
     WELCOME(0),
@@ -41,7 +42,7 @@ sealed interface OnboardingModelStatus {
         val availableBytes: Long,
     ) : OnboardingModelStatus
 
-    data class Error(val message: String) : OnboardingModelStatus
+    data class Error(val message: UiText) : OnboardingModelStatus
 }
 
 data class OnboardingUiState(
@@ -57,7 +58,7 @@ data class OnboardingUiState(
         LanguagePackInfo(language = it, status = LanguagePackStatus.NOT_DOWNLOADED)
     },
     val allowMobileDataForModels: Boolean = false,
-    val languageErrorMessage: String? = null,
+    val languageErrorMessage: UiText? = null,
     val imeStatus: ImeStatus = ImeStatus(isEnabled = false, isSelected = false),
     val isCompleting: Boolean = false,
 ) {

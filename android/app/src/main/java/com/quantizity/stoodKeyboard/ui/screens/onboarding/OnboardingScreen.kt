@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -61,6 +62,8 @@ import com.quantizity.stoodKeyboard.domain.storage.InsufficientStorageException
 import com.quantizity.stoodKeyboard.domain.translation.LanguagePackInfo
 import com.quantizity.stoodKeyboard.domain.translation.LanguagePackStatus
 import com.quantizity.stoodKeyboard.ime.ImeStatusChecker
+import com.quantizity.stoodKeyboard.ui.common.asString
+import com.quantizity.stoodKeyboard.ui.common.displayNameRes
 import com.quantizity.stoodKeyboard.ui.screens.profiles.VoiceImportDialog
 import com.quantizity.stoodKeyboard.ui.screens.profiles.VoiceProfilesUiState
 import com.quantizity.stoodKeyboard.ui.screens.profiles.VoiceRecorderDialog
@@ -307,6 +310,8 @@ private fun OnboardingBottomBar(
                     } else {
                         stringResource(R.string.onboarding_next)
                     },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -487,7 +492,7 @@ private fun ModelCheckStepContent(
                                 tint = MaterialTheme.colorScheme.error,
                             )
                             Text(
-                                text = modelStatus.message,
+                                text = modelStatus.message.asString(),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.error,
                             )
@@ -682,7 +687,7 @@ private fun LanguagesStepContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = errorMsg,
+                        text = errorMsg.asString(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onErrorContainer,
                         modifier = Modifier.weight(1f),
@@ -729,7 +734,7 @@ private fun OnboardingLanguageRow(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = pack.language.displayNameEs,
+                    text = stringResource(pack.language.displayNameRes()),
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 Text(

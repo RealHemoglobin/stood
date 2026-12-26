@@ -1,5 +1,10 @@
 package com.quantizity.stoodKeyboard.ui.screens.settings
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,6 +46,7 @@ import com.quantizity.stoodKeyboard.domain.model.AppSettings
 import com.quantizity.stoodKeyboard.domain.model.ThemeMode
 import com.quantizity.stoodKeyboard.ime.ImeStatus
 import com.quantizity.stoodKeyboard.ime.ImeStatusChecker
+import com.quantizity.stoodKeyboard.ui.common.asString
 
 @Composable
 fun SettingsScreen(
@@ -84,6 +90,12 @@ fun SettingsScreen(
             onOpenSettings = { ImeStatusChecker.openInputMethodSettings(context) },
             onSelectKeyboard = { ImeStatusChecker.showInputMethodPicker(context) },
         )
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            AppLanguageCard(
+                onOpenAppLanguageSettings = { openAppLocaleSettings(context) },
+            )
+        }
 
         MaintenanceCard(
             modelCheckState = modelCheckState,
@@ -207,13 +219,19 @@ private fun KeyboardStatusCard(
                     onClick = onOpenSettings,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text(text = stringResource(R.string.settings_keyboard_enable_button))
+                    Text(
+                        text = stringResource(R.string.settings_keyboard_enable_button),
+                        maxLines = 2,
+                    )
                 }
                 Button(
                     onClick = onSelectKeyboard,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text(text = stringResource(R.string.settings_keyboard_select_button))
+                    Text(
+                        text = stringResource(R.string.settings_keyboard_select_button),
+                        maxLines = 2,
+                    )
                 }
             }
         }
@@ -267,7 +285,7 @@ private fun MaintenanceCard(
                 }
                 is ModelCheckUiState.Error -> {
                     Text(
-                        text = stringResource(R.string.settings_verify_model_error, modelCheckState.message),
+                        text = stringResource(R.string.settings_verify_model_error, modelCheckState.message.asString()),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -287,6 +305,49 @@ private fun MaintenanceCard(
                 Text(text = stringResource(R.string.settings_verify_model))
             }
         }
+    }
+}
+
+@Composable
+private fun AppLanguageCard(
+    onOpenAppLanguageSettings: () -> Unit,
+) {
+    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.settings_language_section),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                text = stringResource(R.string.settings_language_description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(
+                onClick = onOpenAppLanguageSettings,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(text = stringResource(R.string.settings_language_button))
+            }
+        }
+    }
+}
+
+private fun openAppLocaleSettings(context: Context) {
+    val packageUri = Uri.fromParts("package", context.packageName, null)
+    val localeIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        Intent(Settings.ACTION_APP_LOCALE_SETTINGS, packageUri)
+    } else {
+        null
+    }
+    if (localeIntent != null && localeIntent.resolveActivity(context.packageManager) != null) {
+        context.startActivity(localeIntent)
+    } else {
+        val fallbackIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
+        context.startActivity(fallbackIntent)
     }
 }
 

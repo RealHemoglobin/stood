@@ -3,6 +3,7 @@ package com.quantizity.stoodKeyboard.ui.screens.onboarding
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.quantizity.stoodKeyboard.R
 import com.quantizity.stoodKeyboard.data.tts.ModelAssetsResult
 import com.quantizity.stoodKeyboard.data.tts.ModelIntegrityResult
 import com.quantizity.stoodKeyboard.data.tts.NeuTtsModelStorage
@@ -17,6 +18,8 @@ import com.quantizity.stoodKeyboard.domain.storage.StorageSpaceChecker
 import com.quantizity.stoodKeyboard.domain.translation.LanguageModelManager
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngine
 import com.quantizity.stoodKeyboard.ime.ImeStatus
+import com.quantizity.stoodKeyboard.ui.common.UiText
+import com.quantizity.stoodKeyboard.ui.common.displayNameUiText
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -145,8 +148,11 @@ class OnboardingViewModel(
                     _uiState.update {
                         it.copy(
                             modelStatus = OnboardingModelStatus.Error(
-                                message = "Faltan archivos del modelo (${assetsResult.missingFiles.joinToString(", ")}). " +
-                                    "Colócalos en ${assetsResult.expectedDir.absolutePath} e inténtalo de nuevo.",
+                                message = UiText.of(
+                                    R.string.onboarding_model_missing_files,
+                                    assetsResult.missingFiles.joinToString(", "),
+                                    assetsResult.expectedDir.absolutePath,
+                                ),
                             ),
                         )
                     }
@@ -183,7 +189,9 @@ class OnboardingViewModel(
                         is ModelIntegrityResult.Failed -> {
                             _uiState.update {
                                 it.copy(
-                                    modelStatus = OnboardingModelStatus.Error(integrityResult.message),
+                                    modelStatus = OnboardingModelStatus.Error(
+                                        UiText.DynamicString(integrityResult.message),
+                                    ),
                                 )
                             }
                         }
@@ -223,7 +231,10 @@ class OnboardingViewModel(
                 val mapped = StoodErrorMapper.mapThrowable(
                     error = error,
                     requireWifi = requireWifi,
-                    defaultMessage = "No se pudo descargar ${language.displayNameEs}.",
+                    defaultMessage = UiText.of(
+                        R.string.onboarding_languages_error_download,
+                        language.displayNameUiText(),
+                    ),
                 )
                 _uiState.update { it.copy(languageErrorMessage = mapped.message) }
             }

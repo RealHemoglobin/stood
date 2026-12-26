@@ -81,15 +81,15 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - [x] Un usuario nuevo puede completar la configuración inicial paso a paso sin consultar documentación externa, y la app resiste cambios rápidos de app/teclado sin crashes.
 
-### Fase 9: Internacionalización (i18n) y localización de la interfaz
+### ✅ Fase 9: Internacionalización (i18n) y localización de la interfaz *(Completada)*
 **Objetivo:** Traducir toda la interfaz de Stood Keyboard (app, onboarding y teclado) a los 8 idiomas objetivo, usando **inglés** como idioma por defecto si el del dispositivo no está disponible.
 - **Entregables:**
-  - Recurso base en inglés (`res/values/strings.xml`) como *fallback* por defecto para cualquier idioma no soportado.
-  - Recursos localizados (`strings.xml`) para: español (`es`), francés (`fr`), portugués de Portugal (`pt-rPT`), alemán (`de`), chino mandarín (`zh-rCN`), coreano (`ko`) y japonés (`ja`).
-  - Configuración de idiomas por app (`res/xml/locales_config.xml`) compatible con el selector de idioma de Android 13+ y comprobación de que ningún texto visible queda *hardcodeado* en código.
-  - Revisión de ajuste visual en textos largos (alemán, francés, portugués) y escrituras CJK (`zh-rCN`, `ko`, `ja`), incluyendo la barra de navegación inferior y el teclado.
+  - [x] Recurso base en inglés (`res/values/strings.xml`) como *fallback* por defecto para cualquier idioma no soportado.
+  - [x] Recursos localizados (`strings.xml`) para: español (`es`), francés (`fr`), portugués de Portugal (`pt-rPT`), alemán (`de`), chino mandarín (`zh-rCN`), coreano (`ko`) y japonés (`ja`).
+  - [x] Configuración de idiomas por app (`res/xml/locales_config.xml`) compatible con el selector de idioma de Android 13+ y comprobación de que ningún texto visible queda *hardcodeado* en código.
+  - [x] Revisión de ajuste visual en textos largos (alemán, francés, portugués) y escrituras CJK (`zh-rCN`, `ko`, `ja`), incluyendo la barra de navegación inferior y el teclado.
 - **Criterios de verificación:**
-  - Al cambiar el idioma del dispositivo a cualquiera de los 8 idiomas soportados, toda la app y el teclado se muestran correctamente en ese idioma; con un idioma no soportado (p. ej. italiano), la app recurre automáticamente al inglés.
+  - [x] Al cambiar el idioma del dispositivo a cualquiera de los 8 idiomas soportados, toda la app y el teclado se muestran correctamente en ese idioma; con un idioma no soportado (p. ej. italiano), la app recurre automáticamente al inglés.
 
 ### Fase 10: Escritura por deslizamiento (*swipe typing*) y sugerencias locales
 **Objetivo:** Permitir escribir deslizando el dedo entre letras con reconocimiento 100 % local y barra de sugerencias de palabras en los idiomas principales.

@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import com.quantizity.stoodKeyboard.R
 import com.quantizity.stoodKeyboard.domain.model.SupportedLanguage
 import com.quantizity.stoodKeyboard.domain.model.VoiceProfile
+import com.quantizity.stoodKeyboard.ui.common.displayNameRes
 import java.util.Locale
 
 @Composable
@@ -74,6 +75,9 @@ fun LanguagePickerPanel(
                 text = stringResource(R.string.ime_panel_languages_title),
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
@@ -137,7 +141,7 @@ fun LanguagePickerPanel(
                 )
                 SupportedLanguage.entries.forEach { language ->
                     LanguageChip(
-                        codeLabel = "${language.code.uppercase(Locale.ROOT)} · ${language.displayNameEs}",
+                        codeLabel = "${language.code.uppercase(Locale.ROOT)} · ${stringResource(language.displayNameRes())}",
                         selected = sourceLanguage == language,
                         isDownloaded = downloadedLanguages.isEmpty() || language in downloadedLanguages,
                         onClick = { onSelectSource(language) },
@@ -160,7 +164,7 @@ fun LanguagePickerPanel(
             ) {
                 SupportedLanguage.entries.forEach { language ->
                     LanguageChip(
-                        codeLabel = "${language.code.uppercase(Locale.ROOT)} · ${language.displayNameEs}",
+                        codeLabel = "${language.code.uppercase(Locale.ROOT)} · ${stringResource(language.displayNameRes())}",
                         selected = targetLanguage == language,
                         isDownloaded = downloadedLanguages.isEmpty() || language in downloadedLanguages,
                         onClick = { onSelectTarget(language) },
@@ -197,6 +201,9 @@ fun LanguagePickerPanel(
                 Text(
                     text = stringResource(R.string.ime_panel_manage_languages),
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -283,6 +290,9 @@ fun VoiceProfilePickerPanel(
                 text = stringResource(R.string.ime_panel_profiles_title),
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(
@@ -293,6 +303,9 @@ fun VoiceProfilePickerPanel(
                     Text(
                         text = stringResource(R.string.ime_panel_manage_profiles),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 IconButton(

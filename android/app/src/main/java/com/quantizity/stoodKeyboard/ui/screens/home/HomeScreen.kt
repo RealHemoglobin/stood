@@ -36,6 +36,9 @@ import com.quantizity.stoodKeyboard.domain.model.SupportedLanguage
 import com.quantizity.stoodKeyboard.domain.model.VoiceProfile
 import com.quantizity.stoodKeyboard.domain.pipeline.PipelineStage
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngineState
+import com.quantizity.stoodKeyboard.ui.common.UiText
+import com.quantizity.stoodKeyboard.ui.common.asString
+import com.quantizity.stoodKeyboard.ui.common.displayNameRes
 
 @Composable
 fun HomeScreen(
@@ -49,7 +52,7 @@ fun HomeScreen(
     onCancelGeneration: () -> Unit,
     onTogglePlayback: () -> Unit,
     onSeekPlayback: (Long) -> Unit,
-    onShareError: (String) -> Unit,
+    onShareError: (UiText) -> Unit,
     onNavigateToLanguages: () -> Unit,
     onRetryInit: () -> Unit,
     modifier: Modifier = Modifier,
@@ -171,7 +174,7 @@ fun HomeScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            text = uiState.errorMessage,
+                            text = uiState.errorMessage.asString(),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         if (uiState.missingLanguagePacks.isNotEmpty()) {
@@ -200,7 +203,7 @@ fun HomeScreen(
                             chooserTitle = chooserTitle,
                         ).onFailure { error ->
                             onShareError(
-                                context.getString(
+                                UiText.of(
                                     R.string.home_error_share_failed,
                                     error.message ?: "",
                                 ),
@@ -263,7 +266,7 @@ private fun LanguageSelectorSection(
                 FilterChip(
                     selected = sourceLanguage == language,
                     onClick = { onSourceLanguageSelected(language) },
-                    label = { Text("${language.displayNameEs} (${language.code})") },
+                    label = { Text("${stringResource(language.displayNameRes())} (${language.code})") },
                 )
             }
         }
@@ -277,7 +280,7 @@ private fun LanguageSelectorSection(
                 FilterChip(
                     selected = targetLanguage == language,
                     onClick = { onTargetLanguageSelected(language) },
-                    label = { Text("${language.displayNameEs} (${language.code})") },
+                    label = { Text("${stringResource(language.displayNameRes())} (${language.code})") },
                 )
             }
         }

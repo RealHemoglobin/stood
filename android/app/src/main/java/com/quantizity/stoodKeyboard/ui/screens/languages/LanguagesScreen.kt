@@ -30,6 +30,8 @@ import com.quantizity.stoodKeyboard.R
 import com.quantizity.stoodKeyboard.domain.model.SupportedLanguage
 import com.quantizity.stoodKeyboard.domain.translation.LanguagePackInfo
 import com.quantizity.stoodKeyboard.domain.translation.LanguagePackStatus
+import com.quantizity.stoodKeyboard.ui.common.asString
+import com.quantizity.stoodKeyboard.ui.common.displayNameRes
 import java.util.Locale
 
 @Composable
@@ -83,7 +85,7 @@ fun LanguagesScreen(
         uiState.modelActionError?.let { error ->
             item {
                 FeedbackBanner(
-                    message = error,
+                    message = error.asString(),
                     isError = true,
                     onDismiss = onClearModelFeedback,
                 )
@@ -93,7 +95,7 @@ fun LanguagesScreen(
         uiState.modelActionSuccess?.let { message ->
             item {
                 FeedbackBanner(
-                    message = message,
+                    message = message.asString(),
                     isError = false,
                     onDismiss = onClearModelFeedback,
                 )
@@ -137,7 +139,7 @@ fun LanguagesScreen(
                 Text(
                     stringResource(
                         R.string.languages_delete_body,
-                        language.displayNameEs,
+                        stringResource(language.displayNameRes()),
                     ),
                 )
             },
@@ -282,7 +284,7 @@ private fun LanguagePackRow(
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = pack.language.displayNameEs,
+                            text = stringResource(pack.language.displayNameRes()),
                             style = MaterialTheme.typography.titleMedium,
                         )
                         val statusText = when (pack.status) {

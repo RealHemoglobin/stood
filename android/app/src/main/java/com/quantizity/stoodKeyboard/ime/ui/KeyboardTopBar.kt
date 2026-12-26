@@ -39,6 +39,7 @@ import com.quantizity.stoodKeyboard.ime.CompositionState
 import com.quantizity.stoodKeyboard.ime.KeyboardPanelMode
 import com.quantizity.stoodKeyboard.ime.KeyboardVoiceUiState
 import com.quantizity.stoodKeyboard.ime.VoicePipelineUiStatus
+import com.quantizity.stoodKeyboard.ui.common.asString
 import java.util.Locale
 
 private val TOP_BAR_HEIGHT = 46.dp
@@ -103,7 +104,7 @@ fun KeyboardTopBar(
             )
 
             is VoicePipelineUiStatus.Error -> ErrorTopBarContent(
-                message = status.message,
+                message = status.message.asString(),
                 canOpenApp = status.canOpenApp,
                 onOpenApp = onOpenApp,
                 onDismissClick = onDismissErrorClick,
@@ -171,6 +172,8 @@ private fun IdleTopBarContent(
                 text = stringResource(R.string.ime_voice_generate_short),
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                 maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 2.dp),
             )
         }
@@ -272,6 +275,9 @@ private fun ProgressTopBarContent(
                 text = stringResource(R.string.ime_voice_cancel),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.error,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -335,7 +341,7 @@ private fun ReadyTopBarContent(
         ) {
             if (status.sendErrorMessage != null) {
                 Text(
-                    text = status.sendErrorMessage,
+                    text = status.sendErrorMessage.asString(),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.error,
                     maxLines = 1,
@@ -385,6 +391,8 @@ private fun ReadyTopBarContent(
                     text = stringResource(R.string.ime_voice_send),
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                     maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = 4.dp),
                 )
             }
@@ -436,6 +444,9 @@ private fun ErrorTopBarContent(
                 Text(
                     text = stringResource(R.string.ime_voice_open_app_action),
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

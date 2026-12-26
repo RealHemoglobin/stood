@@ -3,6 +3,7 @@ package com.quantizity.stoodKeyboard.ui.screens.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.quantizity.stoodKeyboard.R
 import com.quantizity.stoodKeyboard.data.tts.ModelAssetsResult
 import com.quantizity.stoodKeyboard.data.tts.ModelIntegrityResult
 import com.quantizity.stoodKeyboard.data.tts.NeuTtsModelStorage
@@ -11,6 +12,7 @@ import com.quantizity.stoodKeyboard.domain.model.ThemeMode
 import com.quantizity.stoodKeyboard.domain.repository.SettingsRepository
 import com.quantizity.stoodKeyboard.domain.storage.InsufficientStorageException
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngine
+import com.quantizity.stoodKeyboard.ui.common.UiText
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,7 +27,7 @@ sealed interface ModelCheckUiState {
     data object Idle : ModelCheckUiState
     data object Checking : ModelCheckUiState
     data class Verified(val checkedFilesCount: Int, val repairedFilesCount: Int) : ModelCheckUiState
-    data class Error(val message: String) : ModelCheckUiState
+    data class Error(val message: UiText) : ModelCheckUiState
 }
 
 class SettingsViewModel(
@@ -56,35 +58,46 @@ class SettingsViewModel(
             _modelCheckState.value = ModelCheckUiState.Checking
             val result = withContext(ioDispatcher) {
                 when (val ensured = storage.ensureAssets(verifyChecksums = false)) {
-                    is ModelAssetsResult.InsufficientStorage -> ModelIntegrityResult.InsufficientStorage(
-                        requiredBytes = ensured.requiredBytes,
-                        availableBytes = ensured.availableBytes,
+                    is ModelAssetsResult.InsufficientStorage -> ModelCheckUiState.Error(
+                        UiText.of(
+                            R.string.settings_error_insufficient_space,
+                            InsufficientStorageException.formatMb(ensured.availableBytes),
+                            InsufficientStorageException.formatMb(ensured.requiredBytes),
+                        ),
                     )
-                    is ModelAssetsResult.Missing -> ModelIntegrityResult.Failed(
-                        message = "Faltan archivos: ${ensured.missingFiles.joinToString(", ")}.",
-                        failedFiles = ensured.missingFiles,
+                    is ModelAssetsResult.Missing -> ModelCheckUiState.Error(
+                        UiText.of(
+                            R.string.settings_error_missing_files,
+                            ensured.missingFiles.joinToString(", "),
+                        ),
                     )
-                    is ModelAssetsResult.Ready -> storage.verifyIntegrity()
-                }
-            }
-            _modelCheckState.value = when (result) {
-                is ModelIntegrityResult.Verified -> {
-                    if (result.repairedFiles.isNotEmpty()) {
-                        runCatching {
-                            ttsEngine?.release()
-                            ttsEngine?.initialize()
+                    is ModelAssetsResult.Ready -> when (val integrity = storage.verifyIntegrity()) {
+                        is ModelIntegrityResult.Verified -> {
+                            if (integrity.repairedFiles.isNotEmpty()) {
+                                runCatching {
+                                    ttsEngine?.release()
+                                    ttsEngine?.initialize()
+                                }
+                            }
+                            ModelCheckUiState.Verified(
+                                checkedFilesCount = integrity.checkedFilesCount,
+                                repairedFilesCount = integrity.repairedFiles.size,
+                            )
                         }
+                        is ModelIntegrityResult.InsufficientStorage -> ModelCheckUiState.Error(
+                            UiText.of(
+                                R.string.settings_error_insufficient_space,
+                                InsufficientStorageException.formatMb(integrity.availableBytes),
+                                InsufficientStorageException.formatMb(integrity.requiredBytes),
+                            ),
+                        )
+                        is ModelIntegrityResult.Failed -> ModelCheckUiState.Error(
+                            UiText.DynamicString(integrity.message),
+                        )
                     }
-                    ModelCheckUiState.Verified(
-                        checkedFilesCount = result.checkedFilesCount,
-                        repairedFilesCount = result.repairedFiles.size,
-                    )
                 }
-                is ModelIntegrityResult.InsufficientStorage -> ModelCheckUiState.Error(
-                    "Espacio insuficiente (${InsufficientStorageException.formatMb(result.availableBytes)} MB libres de ${InsufficientStorageException.formatMb(result.requiredBytes)} MB requeridos).",
-                )
-                is ModelIntegrityResult.Failed -> ModelCheckUiState.Error(result.message)
             }
+            _modelCheckState.value = result
         }
     }
 

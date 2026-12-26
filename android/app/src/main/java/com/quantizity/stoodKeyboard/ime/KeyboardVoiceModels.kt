@@ -4,6 +4,7 @@ import com.quantizity.stoodKeyboard.domain.model.SupportedLanguage
 import com.quantizity.stoodKeyboard.domain.model.VoiceProfile
 import com.quantizity.stoodKeyboard.domain.pipeline.GeneratedVoiceAudio
 import com.quantizity.stoodKeyboard.domain.pipeline.PipelineStage
+import com.quantizity.stoodKeyboard.ui.common.UiText
 
 enum class KeyboardPanelMode {
     KEYBOARD,
@@ -23,11 +24,11 @@ sealed interface VoicePipelineUiStatus {
     data class Ready(
         val audio: GeneratedVoiceAudio,
         val isPlayingPreview: Boolean = false,
-        val sendErrorMessage: String? = null,
+        val sendErrorMessage: UiText? = null,
     ) : VoicePipelineUiStatus
 
     data class Error(
-        val message: String,
+        val message: UiText,
         val canOpenApp: Boolean = false,
     ) : VoicePipelineUiStatus
 }
@@ -36,7 +37,7 @@ sealed interface AudioSendResult {
     data object CommittedInline : AudioSendResult
     data class SharedToActiveApp(val packageName: String) : AudioSendResult
     data object SharedViaChooser : AudioSendResult
-    data class Failed(val reason: String) : AudioSendResult
+    data class Failed(val reason: UiText) : AudioSendResult
 
     val isSuccess: Boolean
         get() = this !is Failed

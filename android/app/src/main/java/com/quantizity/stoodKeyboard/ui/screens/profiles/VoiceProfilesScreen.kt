@@ -48,6 +48,7 @@ import com.quantizity.stoodKeyboard.domain.model.SupportedLanguage
 import com.quantizity.stoodKeyboard.domain.model.VoiceProfile
 import com.quantizity.stoodKeyboard.domain.model.VoiceProfileSource
 import com.quantizity.stoodKeyboard.domain.tts.VoiceQualityWarning
+import com.quantizity.stoodKeyboard.ui.common.asString
 import java.util.Locale
 
 @Composable
@@ -225,7 +226,7 @@ fun VoiceProfilesScreen(
                     ),
                 ) {
                     Text(
-                        text = uiState.errorMessage,
+                        text = uiState.errorMessage.asString(),
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(14.dp),
                     )
@@ -358,7 +359,7 @@ fun VoiceProfilesScreen(
                     )
                     if (renameDialog.errorMessage != null) {
                         Text(
-                            text = renameDialog.errorMessage,
+                            text = renameDialog.errorMessage.asString(),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )

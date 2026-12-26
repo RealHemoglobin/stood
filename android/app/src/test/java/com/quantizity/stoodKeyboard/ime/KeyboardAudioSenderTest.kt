@@ -2,6 +2,7 @@ package com.quantizity.stoodKeyboard.ime
 
 import android.net.Uri
 import android.view.inputmethod.EditorInfo
+import com.quantizity.stoodKeyboard.ui.common.UiText
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -162,6 +163,6 @@ class KeyboardAudioSenderTest {
             editorInfo = null,
         )
 
-        assertEquals(AudioSendResult.Failed("Sin apps"), result)
+        assertEquals(AudioSendResult.Failed(UiText.DynamicString("Sin apps")), result)
     }
 }

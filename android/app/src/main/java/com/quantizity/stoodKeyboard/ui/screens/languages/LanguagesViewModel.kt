@@ -3,6 +3,7 @@ package com.quantizity.stoodKeyboard.ui.screens.languages
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.quantizity.stoodKeyboard.R
 import com.quantizity.stoodKeyboard.domain.error.StoodErrorMapper
 import com.quantizity.stoodKeyboard.domain.model.SupportedLanguage
 import com.quantizity.stoodKeyboard.domain.repository.SettingsRepository
@@ -14,6 +15,8 @@ import com.quantizity.stoodKeyboard.domain.translation.LanguagePackInfo
 import com.quantizity.stoodKeyboard.domain.translation.LanguagePackStatus
 import com.quantizity.stoodKeyboard.domain.translation.TranslationException
 import com.quantizity.stoodKeyboard.domain.translation.TranslationService
+import com.quantizity.stoodKeyboard.ui.common.UiText
+import com.quantizity.stoodKeyboard.ui.common.displayNameUiText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,8 +30,8 @@ data class LanguagesUiState(
     val totalStorageBytes: Long = 0L,
     val allowMobileDataForModels: Boolean = false,
     val isRefreshing: Boolean = false,
-    val modelActionError: String? = null,
-    val modelActionSuccess: String? = null,
+    val modelActionError: UiText? = null,
+    val modelActionSuccess: UiText? = null,
     val pendingDeleteLanguage: SupportedLanguage? = null,
     // Prueba rápida de traducción
     val sourceLanguage: SupportedLanguage? = null, // null = detección automática
@@ -58,7 +61,7 @@ sealed interface TranslationErrorUi {
     data object LanguageNotDetected : TranslationErrorUi
     data class UnsupportedDetectedLanguage(val languageTag: String) : TranslationErrorUi
     data object EmptyText : TranslationErrorUi
-    data class Generic(val message: String) : TranslationErrorUi
+    data class Generic(val message: UiText) : TranslationErrorUi
 }
 
 class LanguagesViewModel(
@@ -124,14 +127,19 @@ class LanguagesViewModel(
             result.fold(
                 onSuccess = {
                     _uiState.update {
-                        it.copy(modelActionSuccess = "Paquete de ${language.displayNameEs} descargado.")
+                        it.copy(
+                            modelActionSuccess = UiText.of(
+                                R.string.languages_feedback_downloaded,
+                                language.displayNameUiText(),
+                            ),
+                        )
                     }
                 },
                 onFailure = { error ->
                     val defaultMsg = if (requireWifi) {
-                        "No se pudo descargar ${language.displayNameEs}. Comprueba tu conexión Wi-Fi o activa la descarga con datos móviles."
+                        UiText.of(R.string.languages_error_download_wifi, language.displayNameUiText())
                     } else {
-                        "No se pudo descargar ${language.displayNameEs}. Comprueba tu conexión a internet."
+                        UiText.of(R.string.languages_error_download_network, language.displayNameUiText())
                     }
                     val mapped = StoodErrorMapper.mapThrowable(
                         error = error,
@@ -160,14 +168,19 @@ class LanguagesViewModel(
             result.fold(
                 onSuccess = {
                     _uiState.update {
-                        it.copy(modelActionSuccess = "Paquete de ${language.displayNameEs} eliminado.")
+                        it.copy(
+                            modelActionSuccess = UiText.of(
+                                R.string.languages_feedback_deleted,
+                                language.displayNameUiText(),
+                            ),
+                        )
                     }
                 },
                 onFailure = { error ->
                     _uiState.update {
                         it.copy(
-                            modelActionError = error.message
-                                ?: "No se pudo eliminar el paquete de ${language.displayNameEs}.",
+                            modelActionError = error.message?.takeIf { m -> m.isNotBlank() }?.let(UiText::DynamicString)
+                                ?: UiText.of(R.string.languages_error_delete_failed, language.displayNameUiText()),
                         )
                     }
                 },
@@ -280,7 +293,8 @@ class LanguagesViewModel(
                         is TranslationException.EmptyText ->
                             TranslationErrorUi.EmptyText
                         else -> TranslationErrorUi.Generic(
-                            error.message ?: "No se pudo completar la traducción.",
+                            error.message?.takeIf { m -> m.isNotBlank() }?.let(UiText::DynamicString)
+                                ?: UiText.of(R.string.languages_error_translation_failed),
                         )
                     }
                     _uiState.update {

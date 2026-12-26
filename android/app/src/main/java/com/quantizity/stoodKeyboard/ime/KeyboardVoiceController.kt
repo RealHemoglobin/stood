@@ -1,6 +1,7 @@
 package com.quantizity.stoodKeyboard.ime
 
 import android.view.inputmethod.EditorInfo
+import com.quantizity.stoodKeyboard.R
 import com.quantizity.stoodKeyboard.audio.AudioFilePlayer
 import com.quantizity.stoodKeyboard.domain.error.ErrorRecoveryAction
 import com.quantizity.stoodKeyboard.domain.error.StoodErrorMapper
@@ -18,6 +19,8 @@ import com.quantizity.stoodKeyboard.domain.translation.LanguagePackStatus
 import com.quantizity.stoodKeyboard.domain.translation.TranslationException
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngine
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngineState
+import com.quantizity.stoodKeyboard.ui.common.UiText
+import com.quantizity.stoodKeyboard.ui.common.displayNameUiText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -195,7 +198,7 @@ class KeyboardVoiceController(
                 it.copy(
                     panelMode = KeyboardPanelMode.KEYBOARD,
                     pipelineStatus = VoicePipelineUiStatus.Error(
-                        message = "No se puede generar audio en un campo protegido.",
+                        message = UiText.of(R.string.ime_error_sensitive_field),
                         canOpenApp = false,
                     ),
                 )
@@ -209,7 +212,7 @@ class KeyboardVoiceController(
                 it.copy(
                     panelMode = KeyboardPanelMode.KEYBOARD,
                     pipelineStatus = VoicePipelineUiStatus.Error(
-                        message = "Escribe un texto antes de generar el audio.",
+                        message = UiText.of(R.string.ime_error_empty_text),
                         canOpenApp = false,
                     ),
                 )
@@ -341,7 +344,8 @@ class KeyboardVoiceController(
                         it.copy(
                             pipelineStatus = status.copy(
                                 isPlayingPreview = false,
-                                sendErrorMessage = error.message ?: "No se pudo reproducir el audio.",
+                                sendErrorMessage = error.message?.takeIf { it.isNotBlank() }?.let(UiText::DynamicString)
+                                    ?: UiText.of(R.string.ime_error_play_audio),
                             ),
                         )
                     }
@@ -432,7 +436,7 @@ class KeyboardVoiceController(
         audioFilePlayer.stop()
     }
 
-    private fun mapEngineStateError(state: TtsEngineState): Pair<String, Boolean> {
+    private fun mapEngineStateError(state: TtsEngineState): Pair<UiText, Boolean> {
         val mapped = StoodErrorMapper.mapEngineState(state)
         val openApp = mapped.action == ErrorRecoveryAction.OPEN_APP ||
             mapped.action == ErrorRecoveryAction.REPAIR_MODEL ||
@@ -440,14 +444,14 @@ class KeyboardVoiceController(
         return mapped.message to openApp
     }
 
-    private fun mapPipelineError(error: Throwable): Pair<String, Boolean> {
+    private fun mapPipelineError(error: Throwable): Pair<UiText, Boolean> {
         if (error is TranslationException.ModelsNotDownloaded) {
-            val names = error.missingLanguages.joinToString(", ") { it.displayNameEs }
-            return "Falta descargar el idioma ($names). Ábrelo en Stood." to true
+            val names = UiText.Joined(error.missingLanguages.map { it.displayNameUiText() })
+            return UiText.of(R.string.ime_error_missing_language, names) to true
         }
         val mapped = StoodErrorMapper.mapThrowable(
             error = error,
-            defaultMessage = "No se pudo generar el audio.",
+            defaultMessage = UiText.of(R.string.home_error_generate_failed),
         )
         val openApp = mapped.action == ErrorRecoveryAction.OPEN_LANGUAGES ||
             mapped.action == ErrorRecoveryAction.OPEN_APP ||

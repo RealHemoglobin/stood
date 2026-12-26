@@ -3,6 +3,7 @@ package com.quantizity.stoodKeyboard.ui.screens.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.quantizity.stoodKeyboard.R
 import com.quantizity.stoodKeyboard.audio.AudioFilePlayer
 import com.quantizity.stoodKeyboard.audio.AudioPlaybackState
 import com.quantizity.stoodKeyboard.domain.error.StoodErrorMapper
@@ -20,6 +21,7 @@ import com.quantizity.stoodKeyboard.domain.translation.TranslationException
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngine
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngineState
 import com.quantizity.stoodKeyboard.domain.tts.TtsErrorKind
+import com.quantizity.stoodKeyboard.ui.common.UiText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,7 +41,7 @@ data class HomeUiState(
     val currentStage: PipelineStage? = null,
     val generatedAudio: GeneratedVoiceAudio? = null,
     val playbackState: AudioPlaybackState = AudioPlaybackState(),
-    val errorMessage: String? = null,
+    val errorMessage: UiText? = null,
     val missingLanguagePacks: Set<SupportedLanguage> = emptySet(),
 ) {
     val isGenerating: Boolean
@@ -65,7 +67,7 @@ data class HomeUiState(
         }
 
     companion object {
-        const val DEFAULT_SAMPLE_TEXT = "Hola, esta es una prueba local de Stood sin conexión a internet."
+        const val DEFAULT_SAMPLE_TEXT = "Hello, this is a local offline test of Stood."
     }
 }
 
@@ -225,7 +227,7 @@ class HomeViewModel(
         if (text.isEmpty()) {
             _uiState.update {
                 it.copy(
-                    errorMessage = "Escribe un texto antes de generar el audio.",
+                    errorMessage = UiText.of(R.string.home_error_empty_text),
                     missingLanguagePacks = emptySet(),
                 )
             }
@@ -315,7 +317,7 @@ class HomeViewModel(
                         }
                         val mapped = StoodErrorMapper.mapThrowable(
                             error = error,
-                            defaultMessage = "No se pudo generar el audio.",
+                            defaultMessage = UiText.of(R.string.home_error_generate_failed),
                         )
                         _uiState.update {
                             it.copy(
@@ -348,7 +350,10 @@ class HomeViewModel(
             audioFilePlayer.playOrResume(audio.audioFile)
                 .onFailure { error ->
                     _uiState.update {
-                        it.copy(errorMessage = error.message ?: "No se pudo reproducir el archivo de audio.")
+                        it.copy(
+                            errorMessage = error.message?.takeIf { m -> m.isNotBlank() }?.let(UiText::DynamicString)
+                                ?: UiText.of(R.string.home_error_play_failed),
+                        )
                     }
                 }
         }
@@ -362,7 +367,7 @@ class HomeViewModel(
         audioFilePlayer.stop()
     }
 
-    fun reportShareError(message: String) {
+    fun reportShareError(message: UiText) {
         _uiState.update { it.copy(errorMessage = message) }
     }
 

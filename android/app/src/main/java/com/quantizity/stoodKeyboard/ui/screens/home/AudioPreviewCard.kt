@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.quantizity.stoodKeyboard.R
 import com.quantizity.stoodKeyboard.audio.AudioPlaybackState
 import com.quantizity.stoodKeyboard.domain.pipeline.GeneratedVoiceAudio
+import com.quantizity.stoodKeyboard.ui.common.displayNameRes
 import java.util.Locale
 
 @Composable
@@ -65,12 +66,12 @@ fun AudioPreviewCard(
                 val sectionLabel = if (generatedAudio.wasTranslated) {
                     stringResource(
                         R.string.home_preview_translated_label,
-                        generatedAudio.targetLanguage.displayNameEs,
+                        stringResource(generatedAudio.targetLanguage.displayNameRes()),
                     )
                 } else {
                     stringResource(
                         R.string.home_preview_direct_label,
-                        generatedAudio.targetLanguage.displayNameEs,
+                        stringResource(generatedAudio.targetLanguage.displayNameRes()),
                     )
                 }
                 Text(
@@ -90,7 +91,7 @@ fun AudioPreviewCard(
                             Text(
                                 text = stringResource(
                                     R.string.home_preview_detected_badge,
-                                    generatedAudio.sourceLanguage.displayNameEs,
+                                    stringResource(generatedAudio.sourceLanguage.displayNameRes()),
                                     generatedAudio.sourceLanguage.code,
                                 ),
                             )

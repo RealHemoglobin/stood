@@ -2,7 +2,7 @@
 
 > 🌐 **Idioma:** Español | [English](README.en.md)
 
-Proyecto Android de **Stood Keyboard** (Fase 8: onboarding guiado, verificación de integridad `SHA256SUMS` del modelo, gestión de memoria del motor nativo y recuperación ante errores).
+Proyecto Android de **Stood Keyboard** (Fase 9: internacionalización i18n, localización en 8 idiomas con inglés como idioma base y soporte de selector por app en Android 13+).
 
 ## Requisitos
 - JDK 21 (`JAVA_HOME` apuntando a Java 21)
@@ -113,6 +113,21 @@ Desde la barra superior de **Stood Keyboard** puedes traducir el texto escrito e
   - `TtsEngineMemoryManager` coordina la visibilidad de `MainActivity` y `StoodInputMethodService`: libera automáticamente el motor tras **2 minutos** de inactividad con ambas superficies en segundo plano y ante eventos `onTrimMemory` / `onLowMemory` (limpiando también `.m4a` temporales antiguos).
   - La siguiente síntesis en la app o en el teclado recarga `NeuTtsEngine` de forma transparente bajo demanda.
 - **Validaciones de espacio y errores unificados:** `StorageSpaceChecker` y `StoodErrorMapper` ofrecen mensajes claros y acciones directas de recuperación ante falta de espacio, memoria insuficiente, idioma no descargado o archivos del modelo faltantes.
+
+## 8. Internacionalización y localización de la interfaz (Fase 9)
+La aplicación, el onboarding y el teclado IME están localizados en **8 idiomas**, con **inglés (`res/values/strings.xml`)** como idioma base (*fallback* automático para cualquier idioma de dispositivo no soportado):
+- `en` — Inglés (`values/strings.xml`, por defecto)
+- `es` — Español (`values-es/strings.xml`)
+- `fr` — Francés (`values-fr/strings.xml`)
+- `pt-PT` — Portugués de Portugal (`values-pt-rPT/strings.xml`)
+- `de` — Alemán (`values-de/strings.xml`)
+- `zh-CN` — Chino mandarín simplificado (`values-zh-rCN/strings.xml`)
+- `ko` — Coreano (`values-ko/strings.xml`)
+- `ja` — Japonés (`values-ja/strings.xml`)
+
+En **Android 13+ (API 33+)**, `res/xml/locales_config.xml` (referenciado en `AndroidManifest.xml` vía `android:localeConfig`) habilita el selector de idioma por app del sistema, accesible directamente desde **Ajustes → Idioma de la aplicación → Cambiar idioma** (`Settings.ACTION_APP_LOCALE_SETTINGS`, con fallback a ajustes de la aplicación). En Android 8–12 la app sigue automáticamente el idioma global del sistema.
+
+Todos los textos visibles en `ViewModel`s, `StoodErrorMapper` e IME utilizan el modelo desacoplado `UiText` y nombres localizados de `SupportedLanguage` (`displayNameRes()`), manteniendo los tests unitarios en JVM pura. El test `LocalizationResourcesTest` verifica automáticamente la paridad exacta de claves, la ausencia de cadenas vacías, la coincidencia de placeholders (`%1$s`, `%2$d`, etc.) y la consistencia con `locales_config.xml`.
 
 ## Estructura de paquetes
 Bajo `app/src/main/java/com/quantizity/stoodKeyboard/`:

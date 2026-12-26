@@ -7,7 +7,9 @@ import android.net.Uri
 import android.os.Build
 import android.view.inputmethod.EditorInfo
 import androidx.core.content.FileProvider
+import com.quantizity.stoodKeyboard.R
 import com.quantizity.stoodKeyboard.audio.AudioShareHelper
+import com.quantizity.stoodKeyboard.ui.common.UiText
 import java.io.File
 
 /**
@@ -113,7 +115,7 @@ class KeyboardAudioSender(
         mimeType: String = AudioShareHelper.MIME_TYPE_AUDIO_MP4,
     ): AudioSendResult {
         if (!audioFile.exists()) {
-            return AudioSendResult.Failed("El archivo de audio ya no está disponible.")
+            return AudioSendResult.Failed(UiText.of(R.string.ime_error_audio_unavailable))
         }
 
         // Paso 1: Intentar commitContent si la app declara soporte para audio/mp4 o audio/*
@@ -160,7 +162,8 @@ class KeyboardAudioSender(
             onSuccess = { AudioSendResult.SharedViaChooser },
             onFailure = { error ->
                 AudioSendResult.Failed(
-                    error.message ?: "No se pudo compartir el audio.",
+                    error.message?.takeIf { it.isNotBlank() }?.let(UiText::DynamicString)
+                        ?: UiText.of(R.string.ime_error_share_audio),
                 )
             },
         )

@@ -31,10 +31,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.quantizity.stoodKeyboard.R
 import com.quantizity.stoodKeyboard.domain.model.SupportedLanguage
+import com.quantizity.stoodKeyboard.ui.common.asString
+import com.quantizity.stoodKeyboard.ui.common.displayNameRes
 
 @Composable
 fun QuickTranslationCard(
@@ -73,7 +77,7 @@ fun QuickTranslationCard(
             ) {
                 LanguageDropdownSelector(
                     label = stringResource(R.string.languages_source_label),
-                    selectedText = uiState.sourceLanguage?.displayNameEs
+                    selectedText = uiState.sourceLanguage?.let { stringResource(it.displayNameRes()) }
                         ?: stringResource(R.string.languages_auto_detect),
                     includeAutoDetect = true,
                     onSelect = onSourceLanguageSelect,
@@ -92,7 +96,7 @@ fun QuickTranslationCard(
 
                 LanguageDropdownSelector(
                     label = stringResource(R.string.languages_target_label),
-                    selectedText = uiState.targetLanguage.displayNameEs,
+                    selectedText = stringResource(uiState.targetLanguage.displayNameRes()),
                     includeAutoDetect = false,
                     onSelect = { selected ->
                         if (selected != null) onTargetLanguageSelect(selected)
@@ -139,10 +143,13 @@ fun QuickTranslationCard(
             }
 
             uiState.translationError?.let { error ->
+                val context = LocalContext.current
                 val errorText = when (error) {
                     is TranslationErrorUi.ModelsNotDownloaded -> stringResource(
                         R.string.languages_error_models_missing,
-                        error.missingLanguages.joinToString { "${it.displayNameEs} (${it.code.uppercase()})" },
+                        error.missingLanguages.joinToString {
+                            "${context.getString(it.displayNameRes())} (${it.code.uppercase()})"
+                        },
                     )
                     TranslationErrorUi.LanguageNotDetected ->
                         stringResource(R.string.languages_error_not_detected)
@@ -152,7 +159,7 @@ fun QuickTranslationCard(
                     )
                     TranslationErrorUi.EmptyText ->
                         stringResource(R.string.languages_error_empty_text)
-                    is TranslationErrorUi.Generic -> error.message
+                    is TranslationErrorUi.Generic -> error.message.asString()
                 }
                 Surface(
                     color = MaterialTheme.colorScheme.errorContainer,
@@ -197,7 +204,7 @@ fun QuickTranslationCard(
                             Text(
                                 text = stringResource(
                                     R.string.languages_detected_badge,
-                                    detected.displayNameEs,
+                                    stringResource(detected.displayNameRes()),
                                     detected.code.uppercase(),
                                 ),
                                 style = MaterialTheme.typography.labelSmall,
@@ -246,6 +253,7 @@ private fun LanguageDropdownSelector(
                     text = selectedText,
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Icon(
@@ -270,7 +278,7 @@ private fun LanguageDropdownSelector(
             SupportedLanguage.entries.forEach { language ->
                 DropdownMenuItem(
                     text = {
-                        Text("${language.displayNameEs} (${language.code.uppercase()})")
+                        Text("${stringResource(language.displayNameRes())} (${language.code.uppercase()})")
                     },
                     onClick = {
                         expanded = false

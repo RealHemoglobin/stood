@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.quantizity.stoodKeyboard.R
 import com.quantizity.stoodKeyboard.audio.AudioConfig
 import com.quantizity.stoodKeyboard.audio.AudioFileDecoder
 import com.quantizity.stoodKeyboard.audio.AudioPlayer
@@ -23,6 +24,7 @@ import com.quantizity.stoodKeyboard.domain.tts.TtsEngine
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngineState
 import com.quantizity.stoodKeyboard.domain.tts.TtsErrorKind
 import com.quantizity.stoodKeyboard.domain.tts.VoiceQualityWarning
+import com.quantizity.stoodKeyboard.ui.common.UiText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,7 +41,7 @@ data class RecordingDraftState(
     val elapsedMs: Long = 0L,
     val recordedAudio: RecordedAudio? = null,
     val isSaving: Boolean = false,
-    val errorMessage: String? = null,
+    val errorMessage: UiText? = null,
 ) {
     val canSave: Boolean
         get() = !isRecording &&
@@ -57,7 +59,7 @@ data class ImportDraftState(
     val decodedAudio: DecodedAudio? = null,
     val isDecoding: Boolean = false,
     val isSaving: Boolean = false,
-    val errorMessage: String? = null,
+    val errorMessage: UiText? = null,
 ) {
     val canSave: Boolean
         get() = !isDecoding &&
@@ -70,7 +72,7 @@ data class ImportDraftState(
 data class RenameDialogState(
     val profile: VoiceProfile,
     val draftName: String,
-    val errorMessage: String? = null,
+    val errorMessage: UiText? = null,
 )
 
 data class QuickTestState(
@@ -79,7 +81,7 @@ data class QuickTestState(
     val text: String = VoiceProfileSamples.quickTestPhraseFor(SupportedLanguage.ES),
     val lastSynthesisTimeMs: Long? = null,
     val lastAudioDurationMs: Long? = null,
-    val errorMessage: String? = null,
+    val errorMessage: UiText? = null,
 )
 
 data class VoiceProfilesUiState(
@@ -96,7 +98,7 @@ data class VoiceProfilesUiState(
     val quickTest: QuickTestState = QuickTestState(),
     val lastCreatedProfileName: String? = null,
     val lastCreatedWarnings: Set<VoiceQualityWarning> = emptySet(),
-    val errorMessage: String? = null,
+    val errorMessage: UiText? = null,
 ) {
     val allProfiles: List<VoiceProfile>
         get() = userProfiles + builtInProfiles
@@ -285,7 +287,7 @@ class VoiceProfilesViewModel(
                     it.copy(
                         recording = it.recording.copy(
                             recordedAudio = recorded,
-                            errorMessage = if (recorded == null) "No se capturó audio." else null,
+                            errorMessage = if (recorded == null) UiText.of(R.string.profiles_error_no_audio_captured) else null,
                         ),
                     )
                 }
@@ -294,7 +296,8 @@ class VoiceProfilesViewModel(
             _uiState.update {
                 it.copy(
                     recording = it.recording.copy(
-                        errorMessage = error.message ?: "No se pudo iniciar la grabación.",
+                        errorMessage = error.message?.takeIf { it.isNotBlank() }?.let(UiText::DynamicString)
+                            ?: UiText.of(R.string.profiles_error_start_recording),
                     ),
                 )
             }
@@ -308,7 +311,7 @@ class VoiceProfilesViewModel(
                 it.copy(
                     recording = it.recording.copy(
                         recordedAudio = recorded,
-                        errorMessage = if (recorded == null) "No se capturó audio válido." else null,
+                        errorMessage = if (recorded == null) UiText.of(R.string.profiles_error_invalid_audio_captured) else null,
                     ),
                 )
             }
@@ -377,7 +380,8 @@ class VoiceProfilesViewModel(
                     it.copy(
                         recording = it.recording.copy(
                             isSaving = false,
-                            errorMessage = error.message ?: "No se pudo guardar el perfil de voz.",
+                            errorMessage = error.message?.takeIf { it.isNotBlank() }?.let(UiText::DynamicString)
+                                ?: UiText.of(R.string.profiles_error_save_profile),
                         ),
                     )
                 }
@@ -421,7 +425,8 @@ class VoiceProfilesViewModel(
                             importDraft = it.importDraft.copy(
                                 isDecoding = false,
                                 decodedAudio = null,
-                                errorMessage = error.message ?: "No se pudo decodificar el archivo de audio.",
+                                errorMessage = error.message?.takeIf { it.isNotBlank() }?.let(UiText::DynamicString)
+                                    ?: UiText.of(R.string.profiles_error_decode_audio),
                             ),
                         )
                     }
@@ -508,7 +513,8 @@ class VoiceProfilesViewModel(
                     it.copy(
                         importDraft = it.importDraft.copy(
                             isSaving = false,
-                            errorMessage = error.message ?: "No se pudo crear el perfil desde el archivo.",
+                            errorMessage = error.message?.takeIf { it.isNotBlank() }?.let(UiText::DynamicString)
+                                ?: UiText.of(R.string.profiles_error_create_from_file),
                         ),
                     )
                 }
@@ -556,7 +562,8 @@ class VoiceProfilesViewModel(
                     _uiState.update { state ->
                         state.copy(
                             renameDialog = state.renameDialog?.copy(
-                                errorMessage = error.message ?: "No se pudo renombrar el perfil.",
+                                errorMessage = error.message?.takeIf { it.isNotBlank() }?.let(UiText::DynamicString)
+                                    ?: UiText.of(R.string.profiles_error_rename_profile),
                             ),
                         )
                     }
@@ -591,7 +598,8 @@ class VoiceProfilesViewModel(
                     _uiState.update {
                         it.copy(
                             pendingDeleteProfile = null,
-                            errorMessage = error.message ?: "No se pudo eliminar el perfil.",
+                            errorMessage = error.message?.takeIf { it.isNotBlank() }?.let(UiText::DynamicString)
+                                ?: UiText.of(R.string.profiles_error_delete_profile),
                         )
                     }
                 }
@@ -665,7 +673,8 @@ class VoiceProfilesViewModel(
                 _uiState.update {
                     it.copy(
                         quickTest = it.quickTest.copy(
-                            errorMessage = error.message ?: "No se pudo sintetizar la prueba.",
+                            errorMessage = error.message?.takeIf { it.isNotBlank() }?.let(UiText::DynamicString)
+                                ?: UiText.of(R.string.profiles_error_synthesize_test),
                         ),
                     )
                 }

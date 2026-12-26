@@ -24,6 +24,8 @@ import com.quantizity.stoodKeyboard.R
 import com.quantizity.stoodKeyboard.domain.model.SupportedLanguage
 import com.quantizity.stoodKeyboard.domain.model.VoiceProfile
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngineState
+import com.quantizity.stoodKeyboard.ui.common.asString
+import com.quantizity.stoodKeyboard.ui.common.displayNameRes
 
 @Composable
 fun VoiceQuickTestSection(
@@ -67,7 +69,7 @@ fun VoiceQuickTestSection(
                     FilterChip(
                         selected = quickTest.language == language,
                         onClick = { onLanguageSelected(language) },
-                        label = { Text("${language.displayNameEs} (${language.code})") },
+                        label = { Text("${stringResource(language.displayNameRes())} (${language.code})") },
                     )
                 }
             }
@@ -125,7 +127,7 @@ fun VoiceQuickTestSection(
 
             if (quickTest.errorMessage != null) {
                 Text(
-                    text = quickTest.errorMessage,
+                    text = quickTest.errorMessage.asString(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )

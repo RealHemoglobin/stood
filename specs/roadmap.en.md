@@ -81,15 +81,15 @@ Development is divided into **two sequential products**, organized into small, c
 - **Verification criteria:**
   - [x] A new user can complete first-time setup step by step without external docs, and the app withstands rapid app/keyboard switching without crashes.
 
-### Phase 9: Internationalization (i18n) & UI Localization
+### ✅ Phase 9: Internationalization (i18n) & UI Localization *(Completed)*
 **Goal:** Translate the entire Stood Keyboard interface (app, onboarding, and keyboard) into the 8 target languages, using **English** as the default fallback when the device language is unsupported.
 - **Deliverables:**
-  - Base English resources (`res/values/strings.xml`) serving as the default fallback for any unsupported locale.
-  - Localized `strings.xml` resources for: Spanish (`es`), French (`fr`), European Portuguese (`pt-rPT`), German (`de`), Mandarin Chinese (`zh-rCN`), Korean (`ko`), and Japanese (`ja`).
-  - Per-app language configuration (`res/xml/locales_config.xml`) compatible with Android 13+ language preferences, and audit ensuring no user-facing strings are hardcoded.
-  - Layout review for longer strings (German, French, Portuguese) and CJK scripts (`zh-rCN`, `ko`, `ja`), including the bottom navigation bar and keyboard.
+  - [x] Base English resources (`res/values/strings.xml`) serving as the default fallback for any unsupported locale.
+  - [x] Localized `strings.xml` resources for: Spanish (`es`), French (`fr`), European Portuguese (`pt-rPT`), German (`de`), Mandarin Chinese (`zh-rCN`), Korean (`ko`), and Japanese (`ja`).
+  - [x] Per-app language configuration (`res/xml/locales_config.xml`) compatible with Android 13+ language preferences, and audit ensuring no user-facing strings are hardcoded.
+  - [x] Layout review for longer strings (German, French, Portuguese) and CJK scripts (`zh-rCN`, `ko`, `ja`), including the bottom navigation bar and keyboard.
 - **Verification criteria:**
-  - Switching the device language to any of the 8 supported locales displays the entire app and keyboard in that language; switching to an unsupported locale (e.g., Italian) falls back cleanly to English.
+  - [x] Switching the device language to any of the 8 supported locales displays the entire app and keyboard in that language; switching to an unsupported locale (e.g., Italian) falls back cleanly to English.
 
 ### Phase 10: Swipe / Gesture Typing & Local Word Suggestions
 **Goal:** Let users type by gliding their finger across letters with 100% local recognition and a word suggestion strip for the main languages.

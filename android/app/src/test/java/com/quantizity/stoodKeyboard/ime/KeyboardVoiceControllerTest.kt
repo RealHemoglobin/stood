@@ -14,6 +14,7 @@ import com.quantizity.stoodKeyboard.domain.translation.LanguageModelManager
 import com.quantizity.stoodKeyboard.domain.translation.TranslationException
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngine
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngineState
+import com.quantizity.stoodKeyboard.ui.common.UiText
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -239,7 +240,7 @@ class KeyboardVoiceControllerTest {
         coEvery { fixture.pipeline.execute(any(), any(), any(), any(), any()) } returns Result.success(audio)
         every {
             fixture.audioSender.send(any(), any(), any(), any(), any(), any())
-        } returns AudioSendResult.Failed("Sin apps compatibles")
+        } returns AudioSendResult.Failed(UiText.DynamicString("Sin apps compatibles"))
 
         advanceUntilIdle()
         fixture.controller.onGenerateVoiceAudio(isSensitiveField = false)
@@ -253,7 +254,7 @@ class KeyboardVoiceControllerTest {
         verify(exactly = 0) { fixture.imeConnection.clearCurrentText() }
         val status = fixture.controller.uiState.value.pipelineStatus
         assertTrue(status is VoicePipelineUiStatus.Ready)
-        assertEquals("Sin apps compatibles", (status as VoicePipelineUiStatus.Ready).sendErrorMessage)
+        assertEquals(UiText.DynamicString("Sin apps compatibles"), (status as VoicePipelineUiStatus.Ready).sendErrorMessage)
     }
 
     @Test

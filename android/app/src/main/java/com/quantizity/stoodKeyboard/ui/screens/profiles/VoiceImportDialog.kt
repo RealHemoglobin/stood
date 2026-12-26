@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.quantizity.stoodKeyboard.R
 import com.quantizity.stoodKeyboard.domain.model.SupportedLanguage
+import com.quantizity.stoodKeyboard.ui.common.asString
 import java.util.Locale
 
 @Composable
@@ -124,7 +125,7 @@ fun VoiceImportDialog(
 
                 if (state.errorMessage != null) {
                     Text(
-                        text = state.errorMessage,
+                        text = state.errorMessage.asString(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )

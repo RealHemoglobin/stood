@@ -55,13 +55,26 @@ Ejecutar desde `android/` con `ANDROID_HOME` y JDK 21 activos:
    - Abrir **Stood Keyboard** y el teclado IME: confirmar que toda la interfaz, los nombres de idiomas y los mensajes de error recurren automáticamente al **inglés**.
 
 ## Checklist de preparación para merge
-- [ ] Rama `feature/internacionalizacion-localizacion-ui` limpia de archivos temporales no deseados (`git status`).
-- [ ] `cd android && ./gradlew testDebugUnitTest` finaliza con éxito (incluido `LocalizationResourcesTest`).
-- [ ] `cd android && ./gradlew assembleDebug` finaliza con éxito.
-- [ ] `cd android && ./gradlew lintDebug` finaliza sin errores críticos ni fallos de formato/traducción.
-- [ ] Revisión manual en dispositivo físico `arm64-v8a` superada (`en`, `es`, `de`, `ja`/`zh-CN` e `it` como fallback a inglés).
-- [ ] Cumplimiento verificado de `specs/constitution.md` y `specs/tech-stack.md` (100 % offline, sin nuevas dependencias externas).
-- [ ] `android/README.md` actualizado con los idiomas soportados y la configuración por app.
+- [x] Rama `feature/internacionalizacion-localizacion-ui` limpia de archivos temporales no deseados (`git status`).
+- [x] `cd android && ./gradlew testDebugUnitTest` finaliza con éxito (incluido `LocalizationResourcesTest`).
+- [x] `cd android && ./gradlew assembleDebug` finaliza con éxito.
+- [x] `cd android && ./gradlew lintDebug` finaliza sin errores críticos ni fallos de formato/traducción.
+- [x] Revisión manual en dispositivo físico `arm64-v8a` superada (`en`, `es`, `de`, `ja` e `it` como fallback a inglés).
+- [x] Cumplimiento verificado de `specs/constitution.md` y `specs/tech-stack.md` (100 % offline, sin nuevas dependencias externas).
+- [x] `android/README.md` actualizado con los idiomas soportados y la configuración por app.
 
 ## Evidencia de implementación
-*(Completar tras ejecutar las validaciones automatizadas y manuales durante la implementación.)*
+- **Comprobación `displayNameEs` en UI / IME / Errores:** `CLEAN: 0 matches`.
+- **Tests unitarios (`./gradlew testDebugUnitTest`):** `BUILD SUCCESSFUL` (113 tests ejecutados, incluido `LocalizationResourcesTest` con paridad exacta de claves, valores no vacíos, placeholders coincidentes y los 8 locales en `locales_config.xml`).
+- **Build (`./gradlew assembleDebug`):** `BUILD SUCCESSFUL` (`app-debug.apk` generado).
+- **Lint (`./gradlew lintDebug`):** `BUILD SUCCESSFUL` con 0 errores y 0 incidencias de `MissingTranslation`, `ExtraTranslation`, `StringFormatCount`, `StringFormatMatches` ni `StringFormatInvalid` (se añadió `formatted="false"` a `languages_subtitle`).
+- **Dispositivo físico (`SM-S938B`, Android 17 / API 37, `arm64-v8a`):**
+  - `installDebug`: instalado correctamente.
+  - Verificación vía `adb shell cmd locale set-app-locales com.quantizity.stoodKeyboard --locales <tag>` y capturas de pantalla:
+    - `es` (predeterminado del sistema): textos, chips de idioma y barra inferior (`Inicio`, `Perfiles`, `Idiomas`, `Ajustes`) correctos.
+    - `en`: interfaz completa en inglés (`Home`, `Voices`, `Languages`, `Settings`).
+    - `de`: textos largos sin recortes ni solapamientos en Inicio y Ajustes (`Einstellungen`, `Stood Tastatur`, tarjeta `App-Sprache` con `Sprache ändern`, barra inferior `Start / Stimmen / Sprachen / Einstellungen`).
+    - `ja`: escritura CJK legible y alineada sin truncamientos (`ホーム`, `音声`, `言語`, `設定`).
+    - `it` (no soportado): fallback automático a **inglés**.
+  - Locale de la app restablecido al predeterminado del sistema (`[]`) tras las pruebas.
+  - Revisión manual interactiva (teclado IME y selector nativo desde Ajustes → Idioma de la aplicación) confirmada por el usuario.
