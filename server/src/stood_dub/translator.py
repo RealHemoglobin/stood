@@ -21,8 +21,8 @@ SUPPORTED_LANGUAGES: tuple[str, ...] = (
     "ko",
 )
 
-# Direct preconverted CTranslate2 Opus-MT repositories for the 9 NeuTTS Mini languages.
-# Pairs not directly listed pivot automatically through English ("en") when possible.
+# Direct preconverted CTranslate2 Opus-MT repositories verified on Hugging Face
+# for all 9 NeuTTS Mini languages. Any non-English pair pivots automatically through "en".
 DEFAULT_MODEL_REGISTRY: dict[tuple[str, str], str] = {
     ("en", "es"): "michaelfeil/ct2fast-opus-mt-en-es",
     ("es", "en"): "michaelfeil/ct2fast-opus-mt-es-en",
@@ -30,22 +30,16 @@ DEFAULT_MODEL_REGISTRY: dict[tuple[str, str], str] = {
     ("fr", "en"): "michaelfeil/ct2fast-opus-mt-fr-en",
     ("en", "de"): "michaelfeil/ct2fast-opus-mt-en-de",
     ("de", "en"): "michaelfeil/ct2fast-opus-mt-de-en",
-    ("en", "it"): "michaelfeil/ct2fast-opus-mt-en-it",
-    ("it", "en"): "michaelfeil/ct2fast-opus-mt-it-en",
-    ("en", "zh"): "michaelfeil/ct2fast-opus-mt-en-zh",
-    ("zh", "en"): "michaelfeil/ct2fast-opus-mt-zh-en",
-    ("en", "ja"): "michaelfeil/ct2fast-opus-mt-en-jap",
-    ("ja", "en"): "michaelfeil/ct2fast-opus-mt-jap-en",
-    ("en", "pt"): "michaelfeil/ct2fast-opus-mt-tc-big-en-pt",
-    ("pt", "en"): "michaelfeil/ct2fast-opus-mt-mul-en",
-    ("en", "ko"): "michaelfeil/ct2fast-opus-mt-tc-big-en-ko",
-    ("ko", "en"): "michaelfeil/ct2fast-opus-mt-ko-en",
-    ("es", "fr"): "michaelfeil/ct2fast-opus-mt-es-fr",
-    ("fr", "es"): "michaelfeil/ct2fast-opus-mt-fr-es",
-    ("es", "de"): "michaelfeil/ct2fast-opus-mt-es-de",
-    ("de", "es"): "michaelfeil/ct2fast-opus-mt-de-es",
-    ("es", "it"): "michaelfeil/ct2fast-opus-mt-es-it",
-    ("it", "es"): "michaelfeil/ct2fast-opus-mt-it-es",
+    ("en", "it"): "ooeoeo/opus-mt-en-it-ct2-float16",
+    ("it", "en"): "ooeoeo/opus-mt-it-en-ct2-float16",
+    ("en", "pt"): "ooeoeo/opus-mt-tc-big-en-pt-ct2-float16",
+    ("pt", "en"): "ilsp/opus-mt-pt-en_ct2_ft-SciLake",
+    ("en", "zh"): "ooeoeo/opus-mt-en-zh-ct2-float16",
+    ("zh", "en"): "ooeoeo/opus-mt-zh-en-ct2-float16",
+    ("en", "ja"): "craftwise/ct2-opus-mt-en-ja-int8",
+    ("ja", "en"): "craftwise/ct2-opus-mt-ja-en-int8",
+    ("en", "ko"): "ooeoeo/opus-mt-tc-big-en-ko-ct2-float16",
+    ("ko", "en"): "ooeoeo/opus-mt-ko-en-ct2-float16",
 }
 
 
@@ -205,6 +199,7 @@ class LocalTranslator:
                 "model.bin",
                 "config.json",
                 "shared_vocabulary.txt",
+                "shared_vocabulary.json",
                 "source.spm",
                 "target.spm",
                 "vocab.json",

@@ -142,14 +142,14 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - [x] El servidor mantiene una sesión de streaming continuo durante al menos 10 minutos sin fugas de memoria ni cortes en la cola de audio. *(Soak de 600,53 s completado: 88 segmentos, latencia media `0,517 s`, `p95 = 0,600 s`, `0` errores, `0` descartes de cola, RSS `627,8 → 633,0 MiB` (`+5,3 MiB`); `36/36` tests `pytest` en verde.)*
 
-### Fase 15: Extensión Chromium MVP (captura y sustitución de audio)
+### ✅ Fase 15: Extensión Chromium MVP (captura y sustitución de audio) *(Completada)*
 **Objetivo:** Conectar navegadores Chromium (Chrome, Brave, Edge) con el servidor local para doblar cualquier pestaña con vídeo.
 - **Entregables:**
-  - Extensión Manifest V3 (TypeScript + Vite).
-  - Captura de audio de la pestaña activa (`chrome.tabCapture` + Offscreen Document + Web Audio API), silenciado del audio original (con opción de volumen de fondo / ducking) y reproducción continua del audio doblado recibido por WebSocket.
-  - Popup de control: estado de conexión con el servidor local, selector de idioma origen (auto/manual) y destino, volumen original y botón Activar/Desactivar.
+  - [x] Extensión Manifest V3 (TypeScript + Vite).
+  - [x] Captura de audio de la pestaña activa (`chrome.tabCapture` + Offscreen Document + Web Audio API), silenciado del audio original (con opción de volumen de fondo / ducking) y reproducción continua del audio doblado recibido por WebSocket.
+  - [x] Popup de control: estado de conexión con el servidor local, selector de idioma origen (auto/manual) y destino, volumen original y botón Activar/Desactivar.
 - **Criterios de verificación:**
-  - Abrir un vídeo en YouTube (u otra web con `<video>`) en Chrome/Brave/Edge, activar la extensión y escuchar el doblaje continuo con la voz clonada del locutor.
+  - [x] Abrir un vídeo en YouTube/Twitch en Chrome/Brave/Edge, activar la extensión y escuchar el doblaje continuo con la voz clonada del locutor. *(19/19 tests Vitest en verde, 36/36 tests `pytest` en verde, 9 idiomas verificados en Hugging Face con pivote vía `en` y validación manual completada por el usuario.)*
 
 ### Fase 16: Sincronización de vídeo mediante buffer de retardo y modo directos
 **Objetivo:** Reducir el desfase visual-sonoro mediante buffer de vídeo cuando el reproductor lo permita, manteniendo fallback fiable para directos.

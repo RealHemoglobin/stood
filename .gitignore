@@ -49,3 +49,7 @@ __pycache__/
 server/out/
 server/models/
 server/.cache/
+
+# Chromium extension build outputs & dependencies
+extension/node_modules/
+extension/dist/

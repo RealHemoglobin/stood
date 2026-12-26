@@ -43,7 +43,9 @@ def test_direct_route_en_to_es_and_es_to_en() -> None:
 
 
 def test_pivot_via_english_when_direct_missing() -> None:
-    # ja -> ko has no direct Opus-MT model in DEFAULT_MODEL_REGISTRY
+    # ko -> es pivots cleanly via English: ko -> en -> es
+    assert resolve_route("ko", "es").hops == (("ko", "en"), ("en", "es"))
+    # ja -> ko also pivots via English: ja -> en -> ko
     plan = resolve_route("ja", "ko")
     assert plan.hops == (("ja", "en"), ("en", "ko"))
 
@@ -99,6 +101,9 @@ def test_translate_splits_multi_sentence_segments() -> None:
 
 
 def test_translate_cjk_joiner_no_spaces() -> None:
-    translator = LocalTranslator(model_loader=lambda pair, repo: _FakePairModel("en->zh"))
+    translator = LocalTranslator(
+        registry={("en", "zh"): "custom/en-zh"},
+        model_loader=lambda pair, repo: _FakePairModel("en->zh"),
+    )
     out = translator.translate("Hello. Bye.", "en", "zh")
     assert out == "[en->zh:Hello.][en->zh:Bye.]"

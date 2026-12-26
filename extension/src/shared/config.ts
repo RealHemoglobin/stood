@@ -1,0 +1,162 @@
+import { isValidSourceLang, isValidTargetLang } from "./languages";
+
+export interface ExtensionSettings {
+  serverUrl: string;
+  sourceLang: string;
+  targetLang: string;
+  originalVolume: number; // 0.0 to 1.0
+}
+
+export const DEFAULT_SERVER_URL = "http://127.0.0.1:8765";
+
+export const DEFAULT_SETTINGS: Readonly<ExtensionSettings> = {
+  serverUrl: DEFAULT_SERVER_URL,
+  sourceLang: "auto",
+  targetLang: "es",
+  originalVolume: 0,
+};
+
+const STORAGE_KEY = "stoodDubSettings";
+const ALLOWED_HOSTS = new Set(["127.0.0.1", "localhost"]);
+
+export interface ServerUrlValidationResult {
+  valid: boolean;
+  normalizedUrl: string;
+  error?: string;
+}
+
+export function validateLocalServerUrl(raw: string): ServerUrlValidationResult {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return {
+      valid: false,
+      normalizedUrl: "",
+      error: "Introduce la URL del servidor local (ej. http://127.0.0.1:8765).",
+    };
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return {
+      valid: false,
+      normalizedUrl: "",
+      error: "Formato de URL no válido. Usa http://127.0.0.1:8765 o http://localhost:8765.",
+    };
+  }
+
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    return {
+      valid: false,
+      normalizedUrl: "",
+      error: "Solo se permite el protocolo http:// para el servidor local.",
+    };
+  }
+
+  if (parsed.protocol === "https:") {
+    return {
+      valid: false,
+      normalizedUrl: "",
+      error: "Usa http:// para conectar con el servidor local (ej. http://127.0.0.1:8765).",
+    };
+  }
+
+  if (!ALLOWED_HOSTS.has(parsed.hostname.toLowerCase())) {
+    return {
+      valid: false,
+      normalizedUrl: "",
+      error: "Por privacidad, solo se permiten conexiones locales a 127.0.0.1 o localhost.",
+    };
+  }
+
+  if (parsed.username || parsed.password) {
+    return {
+      valid: false,
+      normalizedUrl: "",
+      error: "La URL del servidor local no debe incluir credenciales.",
+    };
+  }
+
+  if (parsed.search || parsed.hash) {
+    return {
+      valid: false,
+      normalizedUrl: "",
+      error: "La URL del servidor local no debe incluir parámetros ni fragmentos.",
+    };
+  }
+
+  const pathname = parsed.pathname === "/" ? "" : parsed.pathname.replace(/\/+$/, "");
+  if (pathname) {
+    return {
+      valid: false,
+      normalizedUrl: "",
+      error: "Usa solo el origen local sin ruta (ej. http://127.0.0.1:8765).",
+    };
+  }
+
+  const port = parsed.port || "80";
+  const numericPort = Number(port);
+  if (!Number.isInteger(numericPort) || numericPort < 1 || numericPort > 65535) {
+    return {
+      valid: false,
+      normalizedUrl: "",
+      error: "El puerto debe estar entre 1 y 65535.",
+    };
+  }
+
+  const normalizedUrl = parsed.port
+    ? `http://${parsed.hostname.toLowerCase()}:${parsed.port}`
+    : `http://${parsed.hostname.toLowerCase()}`;
+
+  return { valid: true, normalizedUrl };
+}
+
+export function toWebSocketDubUrl(serverUrl: string): string {
+  const result = validateLocalServerUrl(serverUrl);
+  if (!result.valid) {
+    throw new Error(result.error ?? "Invalid local server URL.");
+  }
+  const parsed = new URL(result.normalizedUrl);
+  const portSuffix = parsed.port ? `:${parsed.port}` : "";
+  return `ws://${parsed.hostname}${portSuffix}/ws/dub`;
+}
+
+export function clampVolume(value: number): number {
+  if (!Number.isFinite(value)) {
+    return 0;
+  }
+  return Math.max(0, Math.min(1, value));
+}
+
+export function sanitizeSettings(raw: Partial<ExtensionSettings> | undefined): ExtensionSettings {
+  const urlCheck = validateLocalServerUrl(raw?.serverUrl ?? DEFAULT_SETTINGS.serverUrl);
+  const sourceLang = raw?.sourceLang && isValidSourceLang(raw.sourceLang)
+    ? raw.sourceLang
+    : DEFAULT_SETTINGS.sourceLang;
+  const targetLang = raw?.targetLang && isValidTargetLang(raw.targetLang)
+    ? raw.targetLang
+    : DEFAULT_SETTINGS.targetLang;
+  const originalVolume = typeof raw?.originalVolume === "number"
+    ? clampVolume(raw.originalVolume)
+    : DEFAULT_SETTINGS.originalVolume;
+
+  return {
+    serverUrl: urlCheck.valid ? urlCheck.normalizedUrl : DEFAULT_SETTINGS.serverUrl,
+    sourceLang,
+    targetLang,
+    originalVolume,
+  };
+}
+
+export async function loadSettings(): Promise<ExtensionSettings> {
+  const stored = await chrome.storage.local.get(STORAGE_KEY);
+  return sanitizeSettings(stored[STORAGE_KEY] as Partial<ExtensionSettings> | undefined);
+}
+
+export async function saveSettings(patch: Partial<ExtensionSettings>): Promise<ExtensionSettings> {
+  const current = await loadSettings();
+  const next = sanitizeSettings({ ...current, ...patch });
+  await chrome.storage.local.set({ [STORAGE_KEY]: next });
+  return next;
+}

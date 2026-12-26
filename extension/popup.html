@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Stood Dub</title>
+    <link rel="stylesheet" href="./src/popup/popup.css" />
+  </head>
+  <body>
+    <main class="popup">
+      <header class="header">
+        <div class="brand">
+          <div class="logo" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <div>
+            <h1>Stood Dub</h1>
+            <p class="subtitle">Doblaje local en vivo</p>
+          </div>
+        </div>
+        <button
+          id="serverPill"
+          class="status-pill status-checking"
+          type="button"
+          title="Comprobar estado del servidor local"
+        >
+          <span class="dot"></span>
+          <span id="serverPillText">Comprobando...</span>
+        </button>
+      </header>
+
+      <section id="offlineBanner" class="banner banner-error hidden" role="alert">
+        <p class="banner-title">Servidor local no disponible</p>
+        <p class="banner-text" id="offlineDetail">
+          Inicia el servidor en tu equipo y pulsa Reintentar.
+        </p>
+        <code class="banner-cmd">uv run stood-dub-server</code>
+        <button id="retryHealthBtn" class="btn btn-sm btn-outline" type="button">
+          Reintentar
+        </button>
+      </section>
+
+      <section id="sessionErrorBanner" class="banner banner-error hidden" role="alert">
+        <p class="banner-title">No se pudo iniciar o mantener el doblaje</p>
+        <p class="banner-text" id="sessionErrorText"></p>
+      </section>
+
+      <section class="card">
+        <div class="lang-row">
+          <label class="field">
+            <span class="field-label">Idioma origen</span>
+            <select id="sourceLangSelect" class="select"></select>
+          </label>
+          <button
+            id="swapLangBtn"
+            class="icon-btn"
+            type="button"
+            title="Intercambiar idiomas"
+            aria-label="Intercambiar idiomas"
+          >
+            ⇄
+          </button>
+          <label class="field">
+            <span class="field-label">Idioma destino</span>
+            <select id="targetLangSelect" class="select"></select>
+          </label>
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <label for="originalVolumeSlider" class="field-label">Volumen original</label>
+            <span id="originalVolumeLabel" class="volume-badge">Silenciado (0 %)</span>
+          </div>
+          <input
+            id="originalVolumeSlider"
+            class="slider"
+            type="range"
+            min="0"
+            max="100"
+            step="1"
+            value="0"
+          />
+        </div>
+      </section>
+
+      <section id="sessionCard" class="card session-card hidden">
+        <div class="session-top">
+          <span id="sessionPhaseBadge" class="phase-badge">Capturando voz...</span>
+          <span id="sessionLatency" class="latency-text"></span>
+        </div>
+        <p id="sessionTabLabel" class="session-tab"></p>
+        <p id="sessionNote" class="session-note hidden"></p>
+        <p id="sessionTranscript" class="session-transcript hidden"></p>
+      </section>
+
+      <div class="actions">
+        <button id="toggleBtn" class="btn btn-primary" type="button">
+          Activar doblaje
+        </button>
+        <button id="recaptureBtn" class="btn btn-secondary" type="button" disabled>
+          Re-capturar voz
+        </button>
+      </div>
+
+      <details class="server-details">
+        <summary>Servidor local</summary>
+        <div class="server-config">
+          <label class="field">
+            <span class="field-label">URL local (127.0.0.1 o localhost)</span>
+            <div class="url-row">
+              <input
+                id="serverUrlInput"
+                class="input"
+                type="url"
+                placeholder="http://127.0.0.1:8765"
+                spellcheck="false"
+              />
+              <button id="saveServerUrlBtn" class="btn btn-sm btn-secondary" type="button">
+                Guardar
+              </button>
+            </div>
+          </label>
+          <p id="serverUrlError" class="inline-error hidden"></p>
+          <p id="serverMeta" class="server-meta"></p>
+        </div>
+      </details>
+
+      <footer class="footer">
+        <span>100 % local · Sin envío a la nube</span>
+      </footer>
+    </main>
+
+    <script type="module" src="./src/popup/popup.ts"></script>
+  </body>
+</html>

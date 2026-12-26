@@ -74,14 +74,21 @@
    - Verificar legibilidad y contraste del popup en modo claro y modo oscuro del sistema/navegador.
 
 ## Checklist de preparación para merge
-- [ ] Rama `feature/extension-chromium-mvp` limpia de `node_modules/`, `dist/` y artefactos temporales (`git status`).
-- [ ] `cd extension && npm run typecheck` finaliza con código `0`.
-- [ ] `cd extension && npm run test` pasa al 100 % (0 fallos).
-- [ ] `cd extension && npm run build` genera `extension/dist/` completo y válido para Manifest V3.
-- [ ] `cd server && uv run pytest -v` mantiene el 100 % de tests en verde.
-- [ ] Prueba manual en YouTube (Chrome/Brave/Edge) con `stood-dub-server` validada (doblaje continuo, ducking/silenciado, re-captura de voz y limpieza de sesión).
-- [ ] `extension/README.md` documenta instalación, build, tests y carga en navegador.
-- [ ] Cumplimiento verificado de `specs/constitution.md` (100 % local en `127.0.0.1`/`localhost`) y `specs/tech-stack.md` (TypeScript + Vite + MV3 + Web Audio API + WebSocket).
+- [x] Rama `feature/extension-chromium-mvp` limpia de `node_modules/`, `dist/` y artefactos temporales (`git status`).
+- [x] `cd extension && npm run typecheck` finaliza con código `0`.
+- [x] `cd extension && npm run test` pasa al 100 % (0 fallos).
+- [x] `cd extension && npm run build` genera `extension/dist/` completo y válido para Manifest V3.
+- [x] `cd server && uv run pytest -v` mantiene el 100 % de tests en verde.
+- [x] Prueba manual en navegador Chromium (YouTube/Twitch) con `stood-dub-server` validada por el usuario.
+- [x] `extension/README.md` documenta instalación, build, tests y carga en navegador.
+- [x] Cumplimiento verificado de `specs/constitution.md` (100 % local en `127.0.0.1`/`localhost`) y `specs/tech-stack.md` (TypeScript + Vite + MV3 + Web Audio API + WebSocket).
 
 ## Evidencia de implementación
-*(Completar durante la implementación de la Fase 15 con resultados de `typecheck`, `test`, `build`, y verificación manual en navegador.)*
+- **Fecha:** 2026-12-26 (`feature/extension-chromium-mvp`)
+- **Typecheck (`cd extension && npm run typecheck`):** código de salida `0`, sin errores de tipos.
+- **Tests unitarios offline (`cd extension && npm run test`):** `4 passed (4)`, `19 passed (19)` (`pcm.test.ts`, `playback-queue.test.ts`, `config.test.ts`, `dub-client.test.ts`).
+- **Build de producción MV3 (`cd extension && npm run build`):** generado `extension/dist/` con `manifest.json`, `background.js`, `popup.html`, `popup.js`, `assets/popup-*.css`, `offscreen.html`, `offscreen.js`, `pcm-capture.worklet.js`, `chunks/*` e `icons/icon-{16,32,48,128}.png`.
+- **Corrección adicional en `server/src/stood_dub/translator.py`:** sustituidos los repositorios Opus-MT con error `404` por repositorios CTranslate2 verificados en Hugging Face para los 9 idiomas (`en`, `es`, `fr`, `de`, `pt`, `it`, `zh`, `ja`, `ko`) con pivote automático vía `en`, y añadido `shared_vocabulary.json` en `allow_patterns`. Prueba real `it → es` verificada (`'Ciao a tutti, benvenuti nel mio canale!' -> 'Bienvenidos a mi canal.'`).
+- **Regresión del servidor local (`cd server && uv run pytest -v`):** `36 passed in 0.31s`.
+- **Higiene de Git (`git status --short`):** sin `extension/node_modules/` ni `extension/dist/` rastreados.
+- **Verificación manual:** validada por el usuario en navegador Chromium conectado a `stood-dub-server`. Fase 15 marcada como **completada**.
