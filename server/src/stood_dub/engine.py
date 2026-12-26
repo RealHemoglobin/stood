@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import ctypes
+import gc
 import os
 import sys
 import threading
@@ -36,7 +38,20 @@ _PATCHABLE_CONFIG_KEYS = frozenset({
     "ref_min_seconds",
     "ref_max_seconds",
     "max_queue_segments",
+    "idle_unload_seconds",
 })
+
+
+def _malloc_trim() -> None:
+    """Ask glibc on Linux to return freed heap pages to the OS (best-effort)."""
+    if not sys.platform.startswith("linux"):
+        return
+    try:
+        libc = ctypes.CDLL("libc.so.6")
+        if hasattr(libc, "malloc_trim"):
+            libc.malloc_trim(0)
+    except Exception:
+        pass
 
 
 def _env_int(name: str, default: int) -> int:
@@ -127,6 +142,7 @@ class ServerConfig:
     ref_min_seconds: float = 5.0
     ref_max_seconds: float = 10.0
     max_queue_segments: int = 8
+    idle_unload_seconds: int = 300
 
     @classmethod
     def from_env(cls) -> ServerConfig:
@@ -148,6 +164,7 @@ class ServerConfig:
             ref_min_seconds=_env_float("STOOD_DUB_REF_MIN_SECONDS", 5.0),
             ref_max_seconds=_env_float("STOOD_DUB_REF_MAX_SECONDS", 10.0),
             max_queue_segments=_env_int("STOOD_DUB_MAX_QUEUE_SEGMENTS", 8),
+            idle_unload_seconds=_env_int("STOOD_DUB_IDLE_UNLOAD_SECONDS", 300),
         )
 
     def to_public_dict(self) -> dict[str, Any]:
@@ -182,6 +199,8 @@ class ServerConfig:
                 raise ValueError(f"{key} must be > 0.")
             elif key == "max_queue_segments" and int(value) < 1:
                 raise ValueError("max_queue_segments must be >= 1.")
+            elif key == "idle_unload_seconds" and int(value) < 0:
+                raise ValueError("idle_unload_seconds must be >= 0.")
             setattr(self, key, value)
 
         if self.ref_max_seconds < self.ref_min_seconds:
@@ -224,6 +243,8 @@ class SharedDubbingEngine:
         self._cpu_lock = asyncio.Lock()
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="stood-cpu")
         self._closed = False
+        self.last_unload_at: float | None = None
+        self.last_activity_at: float = time.monotonic()
 
         self.vad = vad or VoiceActivityDetector(
             threshold=self.config.vad_threshold,
@@ -292,6 +313,7 @@ class SharedDubbingEngine:
         if _check_cancelled(cancel_event):
             return None
 
+        self.last_activity_at = time.monotonic()
         src_req = None if source_lang in (None, "", "auto") else normalize_lang(source_lang)
 
         async with self._cpu_lock:
@@ -361,6 +383,7 @@ class SharedDubbingEngine:
         if _check_cancelled(cancel_event):
             return None
 
+        self.last_activity_at = time.monotonic()
         src_req = None if source_lang in (None, "", "auto") else normalize_lang(source_lang)
         tgt_lang = normalize_lang(target_lang)
 
@@ -416,6 +439,59 @@ class SharedDubbingEngine:
             "translator_pairs": bool(getattr(self.translator, "_loaded", {})),
             "tts": getattr(self.voice_cloner, "_model", None) is not None,
         }
+
+    def any_model_loaded(self) -> bool:
+        return any(self.loaded_models().values())
+
+    def unload_models(self) -> dict[str, bool]:
+        """Release all loaded CPU models from memory and ask the OS to reclaim free pages."""
+        unloaded: dict[str, bool] = {
+            "vad": False,
+            "whisper": False,
+            "translator_pairs": False,
+            "tts": False,
+        }
+
+        if getattr(self.voice_cloner, "_model", None) is not None:
+            try:
+                self.voice_cloner.close()
+            except Exception:
+                self.voice_cloner._model = None
+                self.voice_cloner._active_speaker = None
+            unloaded["tts"] = True
+        else:
+            if hasattr(self.voice_cloner, "_active_speaker"):
+                self.voice_cloner._active_speaker = None
+
+        if getattr(self.transcriber, "_model", None) is not None:
+            self.transcriber._model = None
+            unloaded["whisper"] = True
+
+        translator_loaded = getattr(self.translator, "_loaded", None)
+        if translator_loaded:
+            translator_loaded.clear()
+            unloaded["translator_pairs"] = True
+
+        if getattr(self.vad, "_session", None) is not None:
+            self.vad._session = None
+            unloaded["vad"] = True
+
+        gc.collect()
+        _malloc_trim()
+        self.last_unload_at = time.time()
+        return unloaded
+
+    async def unload_models_async(self) -> dict[str, bool]:
+        """Thread- and coroutine-safe wrapper around ``unload_models``."""
+        if self._closed:
+            return {
+                "vad": False,
+                "whisper": False,
+                "translator_pairs": False,
+                "tts": False,
+            }
+        async with self._cpu_lock:
+            return await self._run_in_cpu_executor(self.unload_models)
 
     def list_models_status(self) -> dict[str, Any]:
         loaded_pairs = [

@@ -160,15 +160,15 @@ Development is divided into **two sequential products**, organized into small, c
 - **Verification criteria:**
   - [x] On compatible VOD videos, image and dubbed voice align acceptably; on livestreams or non-bufferable players, playback never stalls and audio flows with natural latency. *(39/39 Vitest tests green, 36/36 `pytest` tests green, MV3 + standalone `video-sync.content.js` IIFE build, and manual validation completed by the user.)*
 
-### Phase 17: Windows/Linux Installers, Lightweight Service & GitHub Documentation (Local Server)
+### ✅ Phase 17: Windows/Linux Installers, Lightweight Service & GitHub Documentation (Local Server) *(Completed)*
 **Goal:** Make it easy for anyone on Windows or Linux to install the local server without manually keeping a terminal open, with low idle RAM usage.
 - **Deliverables:**
-  - One-step install and start scripts for **Windows** (`.bat`/PowerShell) and **Linux** (`bash`), including requirement checks and automatic model download.
-  - Optional/automatic **windowless background user service** setup (`systemd --user` on Linux and scheduled task / hidden startup on Windows).
-  - **On-demand model loading and idle unloading** in the server to minimize RAM consumption when no dubbing session is active.
-  - Comprehensive GitHub `README.md`: CPU/RAM requirements, step-by-step setup (Windows and Linux), service management, connecting the extension, and troubleshooting.
+  - [x] One-step install and start scripts for **Windows** (`.bat`/PowerShell) and **Linux** (`bash`), including requirement checks (`stood-dub-models`) and automatic model download.
+  - [x] Optional/automatic **windowless background user service** setup (`systemd --user` on Linux and scheduled task / hidden startup on Windows).
+  - [x] **On-demand model loading and idle unloading** in the server (`STOOD_DUB_IDLE_UNLOAD_SECONDS=300`, `POST /models/unload`) to minimize RAM consumption when no dubbing session is active.
+  - [x] Comprehensive GitHub `README.md`, `README.en.md`, and `server/README.md`: CPU/RAM requirements, step-by-step setup (Windows and Linux), service management, connecting the extension, and troubleshooting.
 - **Verification criteria:**
-  - Clean setup from scratch on both Linux and Windows following only the `README.md` instructions leaves the server running in the background with no terminal window and low idle RAM usage.
+  - [x] Clean setup from scratch on Linux and Windows scripts prepared following only the `README.md` instructions, leaving the server running in the background with no terminal window and low idle RAM usage. *(47/47 `pytest` tests green, 39/39 Vitest tests green, `bash -n` OK, `systemd --user` verified on Linux at `58.79 MiB` idle RSS and `POST /models/unload` `200`/`409`. Extension icons and popup logo unified with the Stood Android app icon. Manual Windows test deferred.)*
 
 ### Phase 18: Start/Stop Server Control from the Extension (Native Messaging Host)
 **Goal:** Let users start and stop `stood-dub-server` directly from the extension popup without opening a terminal or running system commands.

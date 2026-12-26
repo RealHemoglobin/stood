@@ -23,6 +23,7 @@ dependencies = [
 stood-dub = "stood_dub.cli:main"
 stood-dub-server = "stood_dub.server_cli:main"
 stood-dub-client = "stood_dub.stream_client:main"
+stood-dub-models = "stood_dub.models_cli:main"
 
 [dependency-groups]
 dev = [

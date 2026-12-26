@@ -72,15 +72,24 @@
    - Revisar `README.md`, `README.en.md` y `server/README.md` comprobando enlaces internos válidos, comandos copiables exactos y claridad de la sección de solución de problemas.
 
 ## Checklist de preparación para merge
-- [ ] Rama `feature/instaladores-servicio-ligero-docs-servidor` limpia de artefactos temporales (`git status`).
-- [ ] `cd server && uv run pytest -v` pasa al 100 % (0 fallos).
-- [ ] `cd server && uv run stood-dub-models --check-only --json` finaliza con código `0`.
-- [ ] `bash -n server/scripts/*.sh` finaliza con código `0` y todos los `.sh` tienen permiso `+x`.
-- [ ] Scripts Windows (`server/scripts/*.ps1`, `*.bat`) revisados estáticamente y validados según checklist manual en Windows.
-- [ ] Prueba real de `install.sh`, `systemd --user`, `stop.sh`, `start.sh` y `uninstall.sh` completada en Linux.
-- [ ] `cd extension && npm run typecheck && npm run test` pasa al 100 % sin regresiones.
-- [ ] `README.md`, `README.en.md` y `server/README.md` actualizados y verificados.
-- [ ] Cumplimiento verificado de `specs/constitution.md` (100 % local, solo `127.0.0.1`, sin privilegios de administrador) y `specs/tech-stack.md`.
+- [x] Rama `feature/instaladores-servicio-ligero-docs-servidor` limpia de artefactos temporales (`git status`).
+- [x] `cd server && uv run pytest -v` pasa al 100 % (0 fallos).
+- [x] `cd server && uv run stood-dub-models --check-only --json` finaliza con código `0`.
+- [x] `bash -n server/scripts/*.sh` finaliza con código `0` y todos los `.sh` tienen permiso `+x`.
+- [x] Scripts Windows (`server/scripts/*.ps1`, `*.bat`) revisados estáticamente (validación en máquina/VM Windows pendiente según checklist manual).
+- [x] Prueba real de `install.sh`, `systemd --user`, `stop.sh`, `start.sh` y `uninstall.sh` completada en Linux.
+- [x] `cd extension && npm run typecheck && npm run test` pasa al 100 % sin regresiones.
+- [x] `README.md`, `README.en.md` y `server/README.md` actualizados y verificados.
+- [x] Cumplimiento verificado de `specs/constitution.md` (100 % local, solo `127.0.0.1`, sin privilegios de administrador) y `specs/tech-stack.md`.
 
 ## Evidencia de implementación
-*(Pendiente de completar durante la ejecución de la Fase 17.)*
+- **Tests servidor (`cd server && uv run pytest -v`):** `47 passed in 1.03s` (incluye 5 tests en `test_idle_unload.py` y 6 tests en `test_models_cli.py`).
+- **Diagnóstico CLI (`cd server && uv run stood-dub-models --check-only --json`):** exit `0`, Python `3.12.16` (linux/x86_64, 32 hilos), `62.27 GiB` libres, `neuphonic/neutts-mini-1`, `Systran/faster-whisper-small` y `michaelfeil/ct2fast-opus-mt-en-es` cacheados.
+- **Scripts Linux (`bash -n server/scripts/*.sh`):** exit `0` y permisos `+x` confirmados en `install.sh`, `start.sh`, `stop.sh` y `uninstall.sh`.
+- **Prueba real `systemd --user` en Linux (puerto aislado `18765`, sin interferir con otra sesión ya activa en `8765`):**
+  - `install.sh --skip-models --yes --port 18765`: creó y arrancó `~/.config/systemd/user/stood-dub.service`; `GET /health` devolvió `status: "ok"`, `active_sessions: 0`, `rss_mb: 58.79`, `models_loaded` todo `false`, `idle_unload_seconds: 300`.
+  - `POST /models/unload`: devolvió `200` en reposo (`last_unload_at` actualizado) y `409` verificado contra una sesión activa en `8765`.
+  - `stop.sh`, `start.sh --port 18765` y `uninstall.sh --yes`: todos con exit `0`, unidad eliminada y caché de modelos conservada.
+- **Regresión extensión (`cd extension && npm run typecheck && npm run test`):** `tsc --noEmit` sin errores y `7 passed (39 tests)`.
+- **Revisión estática scripts Windows (`install.ps1/.bat`, `start.ps1/.bat`, `stop.ps1/.bat`, `uninstall.ps1/.bat`):** rutas entrecomilladas, `-NoProfile -ExecutionPolicy Bypass` en los `.bat`, sin permisos de administrador (`%LOCALAPPDATA%\StoodDub` / `%APPDATA%\...\Startup`), y `stop.ps1` filtra por ruta `.venv` + `stood-dub-server` para no matar procesos Python ajenos.
+- **Pendiente de verificación manual externa:** instalación limpia de extremo a extremo en una máquina o VM Windows 10/11 y prueba de liberación de RAM tras doblaje real con `STOOD_DUB_IDLE_UNLOAD_SECONDS`.

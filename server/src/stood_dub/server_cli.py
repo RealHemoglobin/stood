@@ -54,6 +54,15 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"Default target language (default: {defaults.target_lang}).",
     )
     parser.add_argument(
+        "--idle-unload-seconds",
+        type=int,
+        default=defaults.idle_unload_seconds,
+        help=(
+            f"Seconds without active sessions before unloading models from RAM "
+            f"(default: {defaults.idle_unload_seconds}; 0 disables auto-unload)."
+        ),
+    )
+    parser.add_argument(
         "--preload",
         action="store_true",
         help="Eagerly load Silero VAD, Whisper, and NeuTTS models before serving.",
@@ -79,6 +88,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     config.models_dir = args.models_dir
     config.source_lang = args.source_lang
     config.target_lang = args.target_lang
+    config.idle_unload_seconds = max(0, int(args.idle_unload_seconds))
 
     engine = SharedDubbingEngine(config)
     if args.preload:

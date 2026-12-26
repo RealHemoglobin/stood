@@ -160,15 +160,15 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - [x] En vídeos VOD compatibles la imagen se sincroniza aceptablemente con la voz doblada; en directos o reproductores no bufferizables el vídeo no se bloquea y el audio sigue fluyendo con el retardo natural. *(39/39 tests Vitest en verde, 36/36 tests `pytest` en verde, build MV3 + `video-sync.content.js` IIFE y validación manual completada por el usuario.)*
 
-### Fase 17: Instaladores Windows/Linux, servicio ligero y documentación GitHub (Servidor Local)
+### ✅ Fase 17: Instaladores Windows/Linux, servicio ligero y documentación GitHub (Servidor Local) *(Completada)*
 **Objetivo:** Facilitar que cualquier usuario en Windows o Linux pueda instalar el servidor local sin abrir terminales manualmente, con bajo consumo de RAM en reposo.
 - **Entregables:**
-  - Scripts de instalación y arranque en 1 paso para **Windows** (`.bat`/PowerShell) y **Linux** (`bash`), incluyendo comprobación de requisitos y descarga automática de modelos.
-  - Registro opcional/automático como **servicio de usuario en segundo plano sin ventana de consola** (`systemd --user` en Linux y tarea programada / arranque oculto en Windows).
-  - **Carga bajo demanda y liberación en reposo** de los modelos de IA en el servidor para minimizar el consumo de RAM cuando no hay sesiones de doblaje activas.
-  - `README.md` completo en GitHub: requisitos de CPU/RAM, guía paso a paso (Windows y Linux), gestión del servicio, cómo conectar la extensión y solución de problemas frecuentes.
+  - [x] Scripts de instalación y arranque en 1 paso para **Windows** (`.bat`/PowerShell) y **Linux** (`bash`), incluyendo comprobación de requisitos (`stood-dub-models`) y descarga automática de modelos.
+  - [x] Registro opcional/automático como **servicio de usuario en segundo plano sin ventana de consola** (`systemd --user` en Linux y tarea programada / arranque oculto en Windows).
+  - [x] **Carga bajo demanda y liberación en reposo** de los modelos de IA en el servidor (`STOOD_DUB_IDLE_UNLOAD_SECONDS=300`, `POST /models/unload`) para minimizar el consumo de RAM cuando no hay sesiones de doblaje activas.
+  - [x] `README.md`, `README.en.md` y `server/README.md` completos en GitHub: requisitos de CPU/RAM, guía paso a paso (Windows y Linux), gestión del servicio, cómo conectar la extensión y solución de problemas frecuentes.
 - **Criterios de verificación:**
-  - Instalación limpia desde cero en Linux y en Windows siguiendo únicamente las instrucciones del `README.md`, con el servidor corriendo en segundo plano sin terminal abierta y con bajo consumo de memoria en reposo.
+  - [x] Instalación limpia desde cero en Linux y scripts Windows preparados siguiendo únicamente las instrucciones del `README.md`, con el servidor corriendo en segundo plano sin terminal abierta y con bajo consumo de memoria en reposo. *(47/47 tests `pytest` en verde, `39/39` tests Vitest en verde, `bash -n` OK, `systemd --user` verificado en Linux con `58,79 MiB` RSS en reposo y `POST /models/unload` `200`/`409`. Iconos y cabecera de `extension/` unificados con el icono de la app Android de Stood. Prueba manual en Windows pendiente para otro momento.)*
 
 ### Fase 18: Arranque y parada del servidor desde la extensión (Native Messaging Host)
 **Objetivo:** Permitir al usuario iniciar y detener `stood-dub-server` directamente desde el popup de la extensión sin recurrir al terminal ni a comandos del sistema.

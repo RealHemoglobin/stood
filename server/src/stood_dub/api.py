@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -35,6 +36,75 @@ class ConfigPatchRequest(BaseModel):
     ref_min_seconds: float | None = Field(default=None, gt=0.0)
     ref_max_seconds: float | None = Field(default=None, gt=0.0)
     max_queue_segments: int | None = Field(default=None, ge=1)
+    idle_unload_seconds: int | None = Field(default=None, ge=0)
+
+
+class IdleUnloadMonitor:
+    """Schedules automatic model unloading after a configurable idle period."""
+
+    def __init__(self, engine: SharedDubbingEngine, sessions: SessionManager) -> None:
+        self.engine = engine
+        self.sessions = sessions
+        self._task: asyncio.Task[None] | None = None
+        self._idle_since: float | None = None
+        self._stopped = False
+
+    @property
+    def idle_seconds(self) -> float:
+        if self.sessions.active_count > 0 or self._idle_since is None:
+            return 0.0
+        return round(max(0.0, time.monotonic() - self._idle_since), 2)
+
+    def cancel(self) -> None:
+        if self._task is not None and not self._task.done():
+            self._task.cancel()
+        self._task = None
+
+    def mark_active(self) -> None:
+        self._idle_since = None
+        self.engine.last_activity_at = time.monotonic()
+        self.cancel()
+
+    def schedule_if_idle(self) -> None:
+        if self._stopped or self.sessions.active_count > 0:
+            self._idle_since = None
+            self.cancel()
+            return
+        if self._idle_since is None:
+            self._idle_since = time.monotonic()
+        self.cancel()
+        timeout = float(self.engine.config.idle_unload_seconds)
+        if timeout <= 0.0 or not self.engine.any_model_loaded():
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        self._task = loop.create_task(self._wait_and_unload(timeout))
+
+    async def _wait_and_unload(self, delay_s: float) -> None:
+        try:
+            await asyncio.sleep(delay_s)
+            if self._stopped or self.sessions.active_count > 0:
+                return
+            if not self.engine.any_model_loaded():
+                return
+            rss_before = get_process_rss_mb()
+            unloaded = await self.engine.unload_models_async()
+            rss_after = get_process_rss_mb()
+            if any(unloaded.values()):
+                logger.info(
+                    "Auto-unloaded idle models (%s). RSS: %s MiB -> %s MiB",
+                    ", ".join(k for k, v in unloaded.items() if v),
+                    rss_before,
+                    rss_after,
+                )
+        except asyncio.CancelledError:
+            return
+
+    def stop(self) -> None:
+        self._stopped = True
+        self.cancel()
 
 
 def create_app(
@@ -48,14 +118,18 @@ def create_app(
     owns_engine = (engine is None) if own_engine is None else own_engine
     dub_engine = engine if engine is not None else SharedDubbingEngine(cfg)
     sessions = SessionManager(dub_engine)
+    idle_monitor = IdleUnloadMonitor(dub_engine, sessions)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.engine = dub_engine
         app.state.sessions = sessions
+        app.state.idle_monitor = idle_monitor
+        idle_monitor.schedule_if_idle()
         try:
             yield
         finally:
+            idle_monitor.stop()
             await sessions.close_all()
             if owns_engine:
                 dub_engine.close()
@@ -68,12 +142,13 @@ def create_app(
     )
     app.state.engine = dub_engine
     app.state.sessions = sessions
+    app.state.idle_monitor = idle_monitor
 
     app.add_middleware(
         CORSMiddleware,
         allow_origin_regex=r"^(chrome-extension://[a-z]+|https?://(127\.0\.0\.1|localhost)(:\d+)?)$",
         allow_credentials=False,
-        allow_methods=["GET", "PATCH", "DELETE", "OPTIONS"],
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["*"],
     )
 
@@ -88,11 +163,33 @@ def create_app(
             "input_sample_rate": STT_SAMPLE_RATE,
             "output_sample_rate": dub_engine.sample_rate_out,
             "sample_format": "pcm_s16le",
+            "idle_unload_seconds": dub_engine.config.idle_unload_seconds,
+            "idle_seconds": idle_monitor.idle_seconds,
+            "last_unload_at": dub_engine.last_unload_at,
         }
 
     @app.get("/models")
     async def models() -> dict[str, Any]:
         return dub_engine.list_models_status()
+
+    @app.post("/models/unload")
+    async def unload_models() -> dict[str, Any]:
+        if sessions.active_count > 0:
+            raise HTTPException(
+                status_code=409,
+                detail="Cannot unload models while active dubbing sessions are running.",
+            )
+        rss_before = get_process_rss_mb()
+        unloaded = await dub_engine.unload_models_async()
+        rss_after = get_process_rss_mb()
+        idle_monitor.cancel()
+        return {
+            "unloaded": unloaded,
+            "models_loaded": dub_engine.loaded_models(),
+            "rss_mb_before": rss_before,
+            "rss_mb": rss_after,
+            "last_unload_at": dub_engine.last_unload_at,
+        }
 
     @app.get("/config")
     async def get_config() -> dict[str, Any]:
@@ -102,9 +199,12 @@ def create_app(
     async def patch_config(payload: ConfigPatchRequest) -> dict[str, Any]:
         updates = payload.model_dump(exclude_none=True)
         try:
-            return dub_engine.update_config(updates)
+            updated = dub_engine.update_config(updates)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if "idle_unload_seconds" in updates:
+            idle_monitor.schedule_if_idle()
+        return updated
 
     @app.get("/sessions")
     async def list_sessions() -> dict[str, Any]:
@@ -116,6 +216,7 @@ def create_app(
         deleted = await sessions.close_session(session_id)
         if not deleted:
             raise HTTPException(status_code=404, detail=f"Session '{session_id}' not found.")
+        idle_monitor.schedule_if_idle()
         return {"deleted": True, "session_id": session_id}
 
     @app.websocket("/ws/dub")
@@ -138,6 +239,7 @@ def create_app(
                 except Exception:
                     ws_closed = True
 
+        idle_monitor.mark_active()
         session = sessions.create(on_output=send_event)
         try:
             await send_event({
@@ -275,5 +377,6 @@ def create_app(
         finally:
             ws_closed = True
             await sessions.close_session(session.session_id)
+            idle_monitor.schedule_if_idle()
 
     return app
