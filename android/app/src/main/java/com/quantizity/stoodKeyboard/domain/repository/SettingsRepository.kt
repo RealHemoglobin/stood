@@ -9,4 +9,6 @@ interface SettingsRepository {
     suspend fun setThemeMode(mode: ThemeMode)
     suspend fun setActiveVoiceProfileId(profileId: String?)
     suspend fun setAllowMobileDataForModels(allow: Boolean)
+    suspend fun setSourceLanguageCode(code: String?)
+    suspend fun setTargetLanguageCode(code: String)
 }

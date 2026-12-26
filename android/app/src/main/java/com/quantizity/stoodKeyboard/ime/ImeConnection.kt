@@ -1,17 +1,31 @@
 package com.quantizity.stoodKeyboard.ime
 
+import android.content.ClipDescription
+import android.net.Uri
 import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import androidx.core.view.inputmethod.EditorInfoCompat
+import androidx.core.view.inputmethod.InputConnectionCompat
+import androidx.core.view.inputmethod.InputContentInfoCompat
 
 interface ImeConnection {
     fun commitText(text: String)
     fun deleteSelectedOrBackward()
     fun performEnter(action: ImeEnterAction)
     fun readCurrentTextSnapshot(maxChars: Int = DEFAULT_MAX_SNAPSHOT_CHARS): String
+    fun readFullText(maxChars: Int = DEFAULT_MAX_FULL_TEXT_CHARS): String
+    fun clearCurrentText()
+    fun commitAudioContent(
+        contentUri: Uri,
+        description: String,
+        mimeType: String,
+        editorInfo: EditorInfo?,
+    ): Boolean
 
     companion object {
         const val DEFAULT_MAX_SNAPSHOT_CHARS = 200
+        const val DEFAULT_MAX_FULL_TEXT_CHARS = 2000
     }
 }
 
@@ -65,6 +79,62 @@ class AndroidImeConnection(
     }
 
     override fun readCurrentTextSnapshot(maxChars: Int): String {
+        return readCombinedText(maxChars)
+    }
+
+    override fun readFullText(maxChars: Int): String {
+        return readCombinedText(maxChars)
+    }
+
+    override fun clearCurrentText() {
+        val ic = inputConnectionProvider() ?: return
+        runCatching {
+            ic.beginBatchEdit()
+            try {
+                val maxChars = ImeConnection.DEFAULT_MAX_FULL_TEXT_CHARS
+                val selected = ic.getSelectedText(0)
+                if (!selected.isNullOrEmpty()) {
+                    ic.commitText("", 1)
+                }
+                val beforeLen = ic.getTextBeforeCursor(maxChars, 0)?.length ?: 0
+                val afterLen = ic.getTextAfterCursor(maxChars, 0)?.length ?: 0
+                if (beforeLen > 0 || afterLen > 0) {
+                    ic.deleteSurroundingText(beforeLen, afterLen)
+                }
+            } finally {
+                ic.endBatchEdit()
+            }
+        }
+    }
+
+    override fun commitAudioContent(
+        contentUri: Uri,
+        description: String,
+        mimeType: String,
+        editorInfo: EditorInfo?,
+    ): Boolean {
+        val ic = inputConnectionProvider() ?: return false
+        val info = editorInfo ?: return false
+        if (!supportsAudioMimeType(EditorInfoCompat.getContentMimeTypes(info), mimeType)) {
+            return false
+        }
+        return runCatching {
+            val contentInfo = InputContentInfoCompat(
+                contentUri,
+                ClipDescription(description, arrayOf(mimeType)),
+                null,
+            )
+            InputConnectionCompat.commitContent(
+                ic,
+                info,
+                contentInfo,
+                InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION,
+                null,
+            )
+        }.getOrDefault(false)
+    }
+
+    private fun readCombinedText(maxChars: Int): String {
         val ic = inputConnectionProvider() ?: return ""
         val before = ic.getTextBeforeCursor(maxChars, 0)?.toString().orEmpty()
         val after = ic.getTextAfterCursor(maxChars, 0)?.toString().orEmpty()
@@ -73,6 +143,20 @@ class AndroidImeConnection(
             combined.take(maxChars)
         } else {
             combined
+        }
+    }
+
+    companion object {
+        fun supportsAudioMimeType(
+            acceptedMimeTypes: Array<out String>?,
+            targetMimeType: String,
+        ): Boolean {
+            if (acceptedMimeTypes.isNullOrEmpty()) return false
+            return acceptedMimeTypes.any { accepted ->
+                accepted.equals(targetMimeType, ignoreCase = true) ||
+                    accepted.equals("audio/*", ignoreCase = true) ||
+                    accepted.equals("*/*", ignoreCase = true)
+            }
         }
     }
 }

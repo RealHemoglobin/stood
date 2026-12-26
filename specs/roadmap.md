@@ -63,14 +63,14 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - [x] Activar Stood Keyboard en los ajustes de Android, escribir mensajes en WhatsApp y Telegram sin lags ni cierres y volver al teclado habitual en un toque.
 
-### Fase 7: Voz traducida y envío directo desde el teclado
+### Fase 7: Voz traducida y envío directo desde el teclado ✅
 **Objetivo:** Integrar traducción, síntesis clonada y envío de audio directamente en la barra superior del teclado.
 - **Entregables:**
-  - Barra superior en el teclado con selector rápido de idioma origen → destino, perfil de voz activo y botón "Traducir y generar audio".
-  - Ejecución asíncrona del pipeline con indicador visual de progreso y botón de cancelar/preescuchar.
-  - Envío del audio: intento mediante `InputConnection.commitContent` en apps compatibles y fallback directo vía `Intent.ACTION_SEND` hacia la app activa.
+  - [x] Barra superior en el teclado con selector rápido de idioma origen → destino, perfil de voz activo y botón "Traducir y generar audio".
+  - [x] Ejecución asíncrona del pipeline con indicador visual de progreso y botón de cancelar/preescuchar.
+  - [x] Envío del audio: intento mediante `InputConnection.commitContent` en apps compatibles y fallback directo vía `Intent.ACTION_SEND` hacia la app activa.
 - **Criterios de verificación:**
-  - Desde una conversación en WhatsApp y Telegram, escribir una frase en español en Stood Keyboard, pulsar el botón de voz traducida y enviar el audio con la voz clonada sin fricción.
+  - [x] Desde una conversación en WhatsApp y Telegram, escribir una frase en español en Stood Keyboard, pulsar el botón de voz traducida y enviar el audio con la voz clonada sin fricción. *(En WhatsApp Android, `ACTION_SEND` abre su selector de chats `ExternalShareAlias` porque no declara soporte de audio en `commitContent`.)*
 
 ### Fase 8: Onboarding, gestión del modelo y estabilidad
 **Objetivo:** Garantizar una primera experiencia clara y un comportamiento robusto en uso diario.

@@ -22,6 +22,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.quantizity.stoodKeyboard.MainActivity
+import com.quantizity.stoodKeyboard.R
 import com.quantizity.stoodKeyboard.StoodApplication
 import com.quantizity.stoodKeyboard.domain.model.AppSettings
 import com.quantizity.stoodKeyboard.ime.ui.KeyboardView
@@ -45,7 +46,9 @@ class StoodInputMethodService :
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private lateinit var controller: KeyboardInputController
+    private lateinit var voiceController: KeyboardVoiceController
     private lateinit var settingsFlow: StateFlow<AppSettings>
+    private var activeEditorInfo: EditorInfo? = null
 
     override val lifecycle: Lifecycle
         get() = lifecycleRegistry
@@ -61,7 +64,8 @@ class StoodInputMethodService :
         savedStateRegistryController.performRestore(null)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
 
-        val settingsRepository = (application as StoodApplication).container.settingsRepository
+        val container = (application as StoodApplication).container
+        val settingsRepository = container.settingsRepository
         settingsFlow = settingsRepository.settings.stateIn(
             scope = serviceScope,
             started = SharingStarted.Eagerly,
@@ -70,6 +74,23 @@ class StoodInputMethodService :
 
         val imeConnection = AndroidImeConnection { currentInputConnection }
         controller = KeyboardInputController(connection = imeConnection)
+
+        val audioSender = KeyboardAudioSender(
+            imeConnection = imeConnection,
+            shareLauncher = AndroidAudioShareLauncher(this),
+        )
+        voiceController = KeyboardVoiceController(
+            settingsRepository = settingsRepository,
+            voiceProfileRepository = container.voiceProfileRepository,
+            builtInVoicesProvider = container::loadBuiltInVoiceProfiles,
+            languageModelManager = container.languageModelManager,
+            ttsEngine = container.ttsEngine,
+            voiceTranslationPipeline = container.voiceTranslationPipeline,
+            audioFilePlayer = container.audioFilePlayer,
+            imeConnection = imeConnection,
+            keyboardAudioSender = audioSender,
+            scope = serviceScope,
+        )
     }
 
     override fun onCreateInputView(): View {
@@ -85,10 +106,12 @@ class StoodInputMethodService :
             )
             setContent {
                 val keyboardState by controller.uiState.collectAsStateWithLifecycle()
+                val voiceState by voiceController.uiState.collectAsStateWithLifecycle()
                 val settings by settingsFlow.collectAsStateWithLifecycle()
 
                 KeyboardView(
                     uiState = keyboardState,
+                    voiceUiState = voiceState,
                     themeMode = settings.themeMode,
                     onCharacterPressed = controller::onCharacterPressed,
                     onShiftPressed = controller::onShiftPressed,
@@ -100,6 +123,23 @@ class StoodInputMethodService :
                     onShowPopup = controller::onShowPopup,
                     onSwitchToPreviousKeyboard = ::switchToPreviousKeyboard,
                     onShowInputMethodPicker = ::showInputMethodPicker,
+                    onLanguageChipClick = voiceController::openLanguagePicker,
+                    onProfileChipClick = voiceController::openVoiceProfilePicker,
+                    onGenerateVoiceClick = {
+                        voiceController.onGenerateVoiceAudio(
+                            isSensitiveField = keyboardState.compositionState.isSensitiveField,
+                        )
+                    },
+                    onCancelVoiceClick = voiceController::onCancelGeneration,
+                    onTogglePreviewClick = voiceController::onTogglePreviewPlayback,
+                    onSendVoiceClick = ::sendGeneratedAudio,
+                    onDiscardVoiceClick = voiceController::onDiscardGeneratedAudio,
+                    onDismissErrorClick = voiceController::onDismissError,
+                    onSelectSourceLanguage = voiceController::selectSourceLanguage,
+                    onSelectTargetLanguage = voiceController::selectTargetLanguage,
+                    onSwapLanguages = voiceController::swapLanguages,
+                    onSelectVoiceProfile = voiceController::selectVoiceProfile,
+                    onCloseInlinePanel = voiceController::closeInlinePanel,
                     onOpenApp = ::openMainApp,
                 )
             }
@@ -119,6 +159,7 @@ class StoodInputMethodService :
 
     override fun onWindowHidden() {
         super.onWindowHidden()
+        voiceController.onWindowHidden()
         if (lifecycleRegistry.currentState == Lifecycle.State.RESUMED) {
             lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
         }
@@ -129,6 +170,7 @@ class StoodInputMethodService :
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        activeEditorInfo = info
         val imeOptions = info?.imeOptions ?: 0
         val inputType = info?.inputType ?: 0
         controller.onStartInput(
@@ -158,16 +200,29 @@ class StoodInputMethodService :
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
+        activeEditorInfo = null
+        voiceController.onWindowHidden()
         controller.onFinishInput()
     }
 
     override fun onDestroy() {
+        voiceController.onDestroy()
         super.onDestroy()
         if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.CREATED)) {
             lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         }
         store.clear()
         serviceScope.cancel()
+    }
+
+    private fun sendGeneratedAudio() {
+        val editorInfo = activeEditorInfo ?: currentInputEditorInfo
+        voiceController.onSendGeneratedAudio(
+            targetPackageName = editorInfo?.packageName,
+            editorInfo = editorInfo,
+            chooserTitle = getString(R.string.ime_voice_chooser_title),
+            onTextCleared = controller::onSelectionChanged,
+        )
     }
 
     private fun attachViewTreeOwners(view: View) {

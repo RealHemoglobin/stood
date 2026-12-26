@@ -70,4 +70,22 @@ class DataStoreSettingsRepositoryTest {
         repository.setAllowMobileDataForModels(false)
         assertEquals(false, repository.settings.first().allowMobileDataForModels)
     }
+
+    @Test
+    fun `persists source and target language codes defaulting to auto and en`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = createRepository(backgroundScope)
+
+        val defaults = repository.settings.first()
+        assertEquals(null, defaults.sourceLanguageCode)
+        assertEquals("en", defaults.targetLanguageCode)
+
+        repository.setSourceLanguageCode("es")
+        repository.setTargetLanguageCode("fr")
+        val updated = repository.settings.first()
+        assertEquals("es", updated.sourceLanguageCode)
+        assertEquals("fr", updated.targetLanguageCode)
+
+        repository.setSourceLanguageCode(null)
+        assertEquals(null, repository.settings.first().sourceLanguageCode)
+    }
 }

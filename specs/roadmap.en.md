@@ -63,14 +63,14 @@ Development is divided into **two sequential products**, organized into small, c
 - **Verification criteria:**
   - [x] Enable Stood Keyboard in Android settings, type messages in WhatsApp and Telegram without lag or crashes, and switch back to the usual keyboard in one tap.
 
-### Phase 7: Translated Voice & Direct Sending from the Keyboard
+### Phase 7: Translated Voice & Direct Sending from the Keyboard ✅
 **Goal:** Integrate translation, cloned synthesis, and audio sending directly in the keyboard's top action bar.
 - **Deliverables:**
-  - Top bar with quick source → target language selector, active voice profile, and "Translate and generate audio" button.
-  - Asynchronous pipeline execution with visual progress indicator and cancel/preview controls.
-  - Audio sending via `InputConnection.commitContent` where supported, with direct `Intent.ACTION_SEND` fallback to the active app.
+  - [x] Top bar with quick source → target language selector, active voice profile, and "Translate and generate audio" button.
+  - [x] Asynchronous pipeline execution with visual progress indicator and cancel/preview controls.
+  - [x] Audio sending via `InputConnection.commitContent` where supported, with direct `Intent.ACTION_SEND` fallback to the active app.
 - **Verification criteria:**
-  - Inside a WhatsApp or Telegram chat, type a Spanish sentence with Stood Keyboard, tap the translated voice button, and send the cloned-voice audio smoothly.
+  - [x] Inside a WhatsApp or Telegram chat, type a Spanish sentence with Stood Keyboard, tap the translated voice button, and send the cloned-voice audio smoothly. *(On WhatsApp for Android, `ACTION_SEND` opens its chat picker `ExternalShareAlias` because it does not declare audio support in `commitContent`.)*
 
 ### Phase 8: Onboarding, Model Management & Stability
 **Goal:** Ensure a clear first-run experience and rock-solid daily behavior.

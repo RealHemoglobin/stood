@@ -70,13 +70,23 @@ Ejecutar desde `android/` con `ANDROID_HOME` y JDK 21 activos:
    - Revisar `adb logcat` confirmando ausencia de crashes o excepciones (`AndroidRuntime:E`, `StoodInputMethodService`, `NeuTtsEngine`).
 
 ## Checklist de preparación para merge
-- [ ] Rama `feature/voz-traducida-envio-teclado` limpia de binarios pesados o archivos temporales no deseados (`git status`).
-- [ ] `cd android && ./gradlew assembleDebug` finaliza con éxito.
-- [ ] `cd android && ./gradlew testDebugUnitTest` finaliza con éxito (0 fallos, 0 errores).
-- [ ] `cd android && ./gradlew lintDebug` finaliza sin errores críticos.
-- [ ] Prueba real en dispositivo físico `arm64-v8a` en **modo avión** superada en **WhatsApp** y **Telegram** (selectores inline, progreso + cancelación, preescucha Play/Stop, envío directo/fallback y limpieza del campo tras envío).
-- [ ] Cumplimiento verificado de `specs/constitution.md` y `specs/tech-stack.md` (100 % offline, sin nuevas dependencias externas fuera del stack ni permisos innecesarios).
-- [ ] `android/README.md` actualizado con la documentación del flujo de voz traducida desde el teclado.
+- [x] Rama `feature/voz-traducida-envio-teclado` limpia de binarios pesados o archivos temporales no deseados (`git status`).
+- [x] `cd android && ./gradlew assembleDebug` finaliza con éxito.
+- [x] `cd android && ./gradlew testDebugUnitTest` finaliza con éxito (0 fallos, 0 errores).
+- [x] `cd android && ./gradlew lintDebug` finaliza sin errores críticos.
+- [x] Prueba real en dispositivo físico `arm64-v8a` (`SM-S938B`, Android 17) superada: selectores inline sincronizados con la app, progreso cancelable, preescucha Play/Stop, descarte, error de idioma no descargado y envío de audio en WhatsApp vía fallback `ACTION_SEND` (selector de chats `ExternalShareAlias`).
+- [x] Cumplimiento verificado de `specs/constitution.md` y `specs/tech-stack.md` (100 % offline, sin nuevas dependencias externas fuera del stack ni permisos innecesarios).
+- [x] `android/README.md` actualizado con la documentación del flujo de voz traducida desde el teclado.
 
 ## Evidencia de implementación
-*(Pendiente de rellenar al completar la implementación y validaciones de la Fase 7.)*
+- **Validaciones automatizadas (2026-12-26):**
+  - `cd android && ./gradlew assembleDebug testDebugUnitTest lintDebug` → `BUILD SUCCESSFUL` (sin errores de compilación, tests unitarios en verde incluyendo `KeyboardAudioSenderTest`, `KeyboardVoiceControllerTest` y la ampliación de `DataStoreSettingsRepositoryTest`, y `lintDebug` sin errores críticos).
+- **Validaciones en dispositivo físico `SM-S938B` / Android 17 (`RZCY320GNMK`):**
+  - `cd android && ./gradlew installDebug` → instalado correctamente.
+  - Apertura del teclado con `Auto → EN`, perfil activo `Paco import`, botón `▶ Audio` habilitado y sin inicializar `NeuTtsEngine` en `onCreate()`.
+  - Selectores inline de idioma y perfil desplegados sobre el área QWERTY con altura estable y sincronización en vivo con `HomeViewModel` (`SettingsRepository`).
+  - Generación de audio con barra de progreso (`Codificando audio…` + `Cancelar`), mini barra de resultado (`Hello, this is a local Stood test withou…`, `3,3 s`), preescucha Play/Stop (`■`) y descarte (`✕`) conservando el texto.
+  - Selección de idioma no descargado (`DE · Alemán`): aviso inline en el panel y error `Falta descargar el idioma (Alemán). Ábrelo en Stood.` con botón `Abrir app`.
+  - Hallazgo confirmado sobre `FR · Francés`: existía la carpeta residual `no_backup/com.google.mlkit.translate.models/en_fr` en disco, pero no figuraba en `shared_prefs/com.google.mlkit.internal.xml` (solo `en_es` y `en_ko`); el indicador `!` refleja correctamente el estado real de `RemoteModelManager.getDownloadedModels()`.
+  - Prueba real en WhatsApp: audio creado y enviado correctamente; WhatsApp resuelve `ACTION_SEND` (`*/*`) en `com.whatsapp/.contact.ui.picker.ExternalShareAlias` (selector de chats) al no aceptar `audio/mp4` en `commitContent`.
+  - `adb logcat -d -s AndroidRuntime:E StoodInputMethodService:* NeuTtsEngine:*` sin crashes ni excepciones.

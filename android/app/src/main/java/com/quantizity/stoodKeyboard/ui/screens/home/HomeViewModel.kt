@@ -113,12 +113,17 @@ class HomeViewModel(
                     val resolved = all.firstOrNull { it.id == settings.activeVoiceProfileId }
                         ?: userProfiles.firstOrNull()
                         ?: builtIns.firstOrNull()
-                    all to resolved
-                }.collect { (allProfiles, resolvedProfile) ->
+                    Triple(all, resolved, settings)
+                }.collect { (allProfiles, resolvedProfile, settings) ->
+                    val persistedSource = settings.sourceLanguageCode?.let(SupportedLanguage::fromCode)
+                    val persistedTarget = SupportedLanguage.fromCode(settings.targetLanguageCode)
+                        ?: SupportedLanguage.EN
                     _uiState.update {
                         it.copy(
                             availableProfiles = allProfiles,
                             activeVoiceProfile = resolvedProfile,
+                            sourceLanguage = persistedSource,
+                            targetLanguage = persistedTarget,
                         )
                     }
                 }
@@ -154,6 +159,10 @@ class HomeViewModel(
                 missingLanguagePacks = emptySet(),
             )
         }
+        val repo = settingsRepository ?: return
+        viewModelScope.launch {
+            repo.setSourceLanguageCode(language?.code)
+        }
     }
 
     fun onTargetLanguageSelected(language: SupportedLanguage) {
@@ -164,19 +173,30 @@ class HomeViewModel(
                 missingLanguagePacks = emptySet(),
             )
         }
+        val repo = settingsRepository ?: return
+        viewModelScope.launch {
+            repo.setTargetLanguageCode(language.code)
+        }
     }
 
     fun onSwapLanguages() {
         val current = _uiState.value
         val source = current.sourceLanguage ?: return
         if (source == current.targetLanguage) return
+        val newSource = current.targetLanguage
+        val newTarget = source
         _uiState.update {
             it.copy(
-                sourceLanguage = current.targetLanguage,
-                targetLanguage = source,
+                sourceLanguage = newSource,
+                targetLanguage = newTarget,
                 errorMessage = null,
                 missingLanguagePacks = emptySet(),
             )
+        }
+        val repo = settingsRepository ?: return
+        viewModelScope.launch {
+            repo.setSourceLanguageCode(newSource.code)
+            repo.setTargetLanguageCode(newTarget.code)
         }
     }
 

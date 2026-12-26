@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.quantizity.stoodKeyboard.domain.model.AppSettings
+import com.quantizity.stoodKeyboard.domain.model.SupportedLanguage
 import com.quantizity.stoodKeyboard.domain.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -24,6 +25,9 @@ class AppPreferencesDataSource(
             themeMode = ThemeMode.fromStorageKey(preferences[THEME_MODE_KEY]),
             activeVoiceProfileId = preferences[ACTIVE_VOICE_PROFILE_ID_KEY],
             allowMobileDataForModels = preferences[ALLOW_MOBILE_DATA_FOR_MODELS_KEY] ?: false,
+            sourceLanguageCode = preferences[SOURCE_LANGUAGE_CODE_KEY],
+            targetLanguageCode = preferences[TARGET_LANGUAGE_CODE_KEY]
+                ?: SupportedLanguage.EN.code,
         )
     }
 
@@ -49,9 +53,27 @@ class AppPreferencesDataSource(
         }
     }
 
+    suspend fun setSourceLanguageCode(code: String?) {
+        dataStore.edit { preferences ->
+            if (code.isNullOrBlank()) {
+                preferences.remove(SOURCE_LANGUAGE_CODE_KEY)
+            } else {
+                preferences[SOURCE_LANGUAGE_CODE_KEY] = code
+            }
+        }
+    }
+
+    suspend fun setTargetLanguageCode(code: String) {
+        dataStore.edit { preferences ->
+            preferences[TARGET_LANGUAGE_CODE_KEY] = code
+        }
+    }
+
     private companion object {
         val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
         val ACTIVE_VOICE_PROFILE_ID_KEY = stringPreferencesKey("active_voice_profile_id")
         val ALLOW_MOBILE_DATA_FOR_MODELS_KEY = booleanPreferencesKey("allow_mobile_data_for_models")
+        val SOURCE_LANGUAGE_CODE_KEY = stringPreferencesKey("source_language_code")
+        val TARGET_LANGUAGE_CODE_KEY = stringPreferencesKey("target_language_code")
     }
 }

@@ -22,4 +22,12 @@ class DataStoreSettingsRepository(
     override suspend fun setAllowMobileDataForModels(allow: Boolean) {
         preferencesDataSource.setAllowMobileDataForModels(allow)
     }
+
+    override suspend fun setSourceLanguageCode(code: String?) {
+        preferencesDataSource.setSourceLanguageCode(code)
+    }
+
+    override suspend fun setTargetLanguageCode(code: String) {
+        preferencesDataSource.setTargetLanguageCode(code)
+    }
 }

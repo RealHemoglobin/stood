@@ -14,21 +14,27 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.quantizity.stoodKeyboard.R
+import com.quantizity.stoodKeyboard.domain.model.SupportedLanguage
 import com.quantizity.stoodKeyboard.domain.model.ThemeMode
+import com.quantizity.stoodKeyboard.domain.model.VoiceProfile
 import com.quantizity.stoodKeyboard.ime.ImeEnterAction
 import com.quantizity.stoodKeyboard.ime.KeySpec
 import com.quantizity.stoodKeyboard.ime.KeyboardLayoutMode
 import com.quantizity.stoodKeyboard.ime.KeyboardLayouts
+import com.quantizity.stoodKeyboard.ime.KeyboardPanelMode
 import com.quantizity.stoodKeyboard.ime.KeyboardUiState
+import com.quantizity.stoodKeyboard.ime.KeyboardVoiceUiState
 import com.quantizity.stoodKeyboard.ime.ShiftState
 import com.quantizity.stoodKeyboard.ui.theme.StoodTheme
 import java.util.Locale
 
 private val KEYBOARD_ROW_HEIGHT = 52.dp
+private val KEYBOARD_BODY_HEIGHT = KEYBOARD_ROW_HEIGHT * 4 + 4.dp
 
 @Composable
 fun KeyboardView(
     uiState: KeyboardUiState,
+    voiceUiState: KeyboardVoiceUiState,
     themeMode: ThemeMode,
     onCharacterPressed: (String) -> Unit,
     onShiftPressed: () -> Unit,
@@ -40,6 +46,19 @@ fun KeyboardView(
     onShowPopup: (String?) -> Unit,
     onSwitchToPreviousKeyboard: () -> Unit,
     onShowInputMethodPicker: () -> Unit,
+    onLanguageChipClick: () -> Unit,
+    onProfileChipClick: () -> Unit,
+    onGenerateVoiceClick: () -> Unit,
+    onCancelVoiceClick: () -> Unit,
+    onTogglePreviewClick: () -> Unit,
+    onSendVoiceClick: () -> Unit,
+    onDiscardVoiceClick: () -> Unit,
+    onDismissErrorClick: () -> Unit,
+    onSelectSourceLanguage: (SupportedLanguage?) -> Unit,
+    onSelectTargetLanguage: (SupportedLanguage) -> Unit,
+    onSwapLanguages: () -> Unit,
+    onSelectVoiceProfile: (VoiceProfile) -> Unit,
+    onCloseInlinePanel: () -> Unit,
     onOpenApp: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -65,14 +84,46 @@ fun KeyboardView(
         ) {
             KeyboardTopBar(
                 compositionState = uiState.compositionState,
+                voiceUiState = voiceUiState,
+                onLanguageChipClick = onLanguageChipClick,
+                onProfileChipClick = onProfileChipClick,
+                onGenerateClick = onGenerateVoiceClick,
+                onCancelClick = onCancelVoiceClick,
+                onTogglePreviewClick = onTogglePreviewClick,
+                onSendClick = onSendVoiceClick,
+                onDiscardClick = onDiscardVoiceClick,
+                onDismissErrorClick = onDismissErrorClick,
                 onOpenApp = onOpenApp,
             )
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 3.dp, vertical = 2.dp),
-            ) {
+            when (voiceUiState.panelMode) {
+                KeyboardPanelMode.LANGUAGE_PICKER -> LanguagePickerPanel(
+                    sourceLanguage = voiceUiState.sourceLanguage,
+                    targetLanguage = voiceUiState.targetLanguage,
+                    downloadedLanguages = voiceUiState.downloadedLanguages,
+                    canSwap = voiceUiState.canSwapLanguages,
+                    height = KEYBOARD_BODY_HEIGHT,
+                    onSelectSource = onSelectSourceLanguage,
+                    onSelectTarget = onSelectTargetLanguage,
+                    onSwap = onSwapLanguages,
+                    onClose = onCloseInlinePanel,
+                    onOpenApp = onOpenApp,
+                )
+
+                KeyboardPanelMode.VOICE_PROFILE_PICKER -> VoiceProfilePickerPanel(
+                    profiles = voiceUiState.availableProfiles,
+                    activeProfile = voiceUiState.activeVoiceProfile,
+                    height = KEYBOARD_BODY_HEIGHT,
+                    onSelectProfile = onSelectVoiceProfile,
+                    onClose = onCloseInlinePanel,
+                    onOpenApp = onOpenApp,
+                )
+
+                KeyboardPanelMode.KEYBOARD -> Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 3.dp, vertical = 2.dp),
+                ) {
                 rows.forEach { row ->
                     Row(
                         modifier = Modifier
@@ -203,6 +254,7 @@ fun KeyboardView(
                             }
                         }
                     }
+                }
                 }
             }
         }

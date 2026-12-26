@@ -2,7 +2,7 @@
 
 > 🌐 **Idioma:** Español | [English](README.en.md)
 
-Proyecto Android de **Stood Keyboard** (Fase 6: teclado Android base `InputMethodService` en Jetpack Compose + pipeline completo 100 % offline `Texto → Traducción ML Kit → Voz clonada NeuTTS Mini 1 → .m4a AAC-LC`).
+Proyecto Android de **Stood Keyboard** (Fase 7: voz traducida y envío directo desde el teclado `InputMethodService` + pipeline completo 100 % offline `Texto → Traducción ML Kit → Voz clonada NeuTTS Mini 1 → .m4a AAC-LC`).
 
 ## Requisitos
 - JDK 21 (`JAVA_HOME` apuntando a Java 21)
@@ -77,11 +77,30 @@ El servicio `StoodInputMethodService` está declarado en `AndroidManifest.xml` c
    - Borrado individual y continuo manteniendo pulsado `Backspace`.
    - `Enter` contextual (`Enviar`, `Buscar`, `Ir`, `Listo`, `Siguiente` o salto de línea).
    - Botón `🌐` para volver al teclado anterior en un toque (pulsación larga abre el selector de teclados del sistema).
-   - La barra superior (`KeyboardTopBar`) muestra estado seguro de composición (oculta contenido en campos de contraseña) y deja lista la estructura para integrar traducción y voz en Fase 7.
+   - La barra superior (`KeyboardTopBar`) muestra controles de voz traducida (idioma, perfil, generación, progreso cancelable y mini barra de resultado).
+
+## 6. Voz traducida y envío directo desde el teclado (Fase 7)
+Desde la barra superior de **Stood Keyboard** puedes traducir el texto escrito en el chat activo, sintetizarlo con tu perfil de voz clonada y enviarlo como audio `.m4a` sin salir de la conversación:
+- **Requisitos previos:** tener descargados los paquetes ML Kit necesarios en la pestaña **Idiomas**, al menos un perfil de voz activo (propio o *built-in*) y los pesos de `neutts-mini-1` disponibles localmente.
+- **Arranque instantáneo (carga bajo demanda):** abrir el teclado **no** inicializa `NeuTtsEngine`. La carga del motor nativo (~90 MB) se dispara únicamente la primera vez que pulsas **Audio** (`Cargando motor…`).
+- **Selectores inline sin salir del chat:**
+  - Pulsa el chip de idioma (p. ej. `Auto → EN` o `ES → EN`) para abrir el panel inline de idiomas, elegir origen/destino o intercambiarlos (`↔`).
+  - Pulsa el chip del perfil de voz activo para elegir entre tus perfiles clonados y las voces de ejemplo integradas.
+  - Ambas selecciones se persisten en `SettingsRepository` (DataStore) y se comparten automáticamente con la app principal.
+- **Flujo de generación, preescucha y envío:**
+  1. Escribe un mensaje en un campo no sensible y pulsa **Audio**.
+  2. Se muestra el progreso por etapa (`Cargando motor…` → `Traduciendo…` → `Sintetizando voz…` → `Codificando audio…`) con botón **Cancelar**.
+  3. Al terminar aparece la mini barra de resultado con vista previa del texto traducido, duración, botón **Play/Stop** para preescuchar el `.m4a`, botón **Enviar** y botón **Descartar (`✕`)**.
+  4. Al pulsar **Enviar**, `KeyboardAudioSender` intenta en cascada:
+     - `InputConnectionCompat.commitContent` cuando la app activa declara soporte para `audio/mp4` o `audio/*`.
+     - `Intent.ACTION_SEND` dirigido directamente al paquete de la app activa (p. ej. WhatsApp o Telegram) si resuelve `audio/mp4` (con `FLAG_ACTIVITY_NEW_TASK` y `FLAG_GRANT_READ_URI_PERMISSION`).
+     - `Intent.createChooser` como último fallback universal.
+  5. Solo cuando el envío se lanza con éxito se limpia automáticamente el texto del campo de entrada; si cancelas, descartas o falla el envío, el texto escrito se conserva intacto.
+- **Ciclo de vida y privacidad:** en campos de contraseña el botón permanece deshabilitado y no se lee el contenido. Al ocultar o destruir el teclado se detiene cualquier reproducción de preescucha y se cancelan trabajos pendientes.
 
 ## Estructura de paquetes
 Bajo `app/src/main/java/com/quantizity/stoodKeyboard/`:
-- `ime/` — servicio `StoodInputMethodService`, controlador desacoplado (`KeyboardInputController`, `ImeConnection`/`AndroidImeConnection`), modelos y distribuciones (`KeyboardModels`, `KeyboardLayouts`), checker de estado (`ImeStatusChecker`) y componentes Compose en `ime/ui/` (`KeyboardView`, `KeyboardTopBar`, `KeyButton`).
+- `ime/` — servicio `StoodInputMethodService`, controlador de entrada (`KeyboardInputController`, `ImeConnection`/`AndroidImeConnection`), controlador de voz traducida (`KeyboardVoiceController`, `KeyboardVoiceModels`, `KeyboardAudioSender`/`AndroidAudioShareLauncher`), modelos y distribuciones (`KeyboardModels`, `KeyboardLayouts`), checker de estado (`ImeStatusChecker`) y componentes Compose en `ime/ui/` (`KeyboardView`, `KeyboardTopBar`, `KeyboardInlinePanels`, `KeyButton`).
 - `ui/` — tema Material 3 claro/oscuro, navegación inferior (`NavigationBar`) y las 4 pantallas (`Inicio` con pipeline completo, vista previa `.m4a` y botón **Compartir audio**, `Perfiles de voz` con grabación, importación, gestión y prueba rápida, `Idiomas` con gestión de paquetes ML Kit y prueba rápida de traducción, `Ajustes`).
 - `domain/` — modelos de dominio (`ThemeMode`, `AppSettings`, `SupportedLanguage`, `VoiceProfile`), orquestador del pipeline (`VoiceTranslationPipeline`, `PipelineStage`, `GeneratedVoiceAudio`), repositorios (`SettingsRepository`, `VoiceProfileRepository`), contratos de traducción (`LanguageModelManager`, `TranslationService`, `LanguagePackInfo`, `TranslationResult`, `TranslationException`) y contratos TTS (`TtsEngine`, `TtsEngineState`, `SynthesisResult`, `VoiceReference`, `VoiceQualityWarning`, `VoiceCreationResult`).
 - `data/` — persistencia DataStore, repositorio local de perfiles (`filesDir/profiles/` + `profiles.json` vía `org.json`), adaptadores ML Kit (`MlKitLanguageMapper`, `MlKitLanguageModelManager`, `MlKitTranslationService`) y motor TTS (`NeuTtsNativeBridge`, `NeuTtsModelStorage`, `NeuTtsEngine`).
