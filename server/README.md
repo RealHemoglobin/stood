@@ -125,11 +125,31 @@ uv run stood-dub-models --whisper-model base --lang-pair en:es
 
 ---
 
-## Conectar la extensión Chromium
+## Conectar la extensión Chromium y control desde el popup (Native Messaging Host)
 
-1. Asegúrate de que el servidor responde en `http://127.0.0.1:8765/health`.
-2. Carga la extensión siguiendo [`extension/README.md`](../extension/README.md).
-3. En el popup de Stood Dub, verifica que la URL del servidor es `http://127.0.0.1:8765` (o el puerto que elegiste con `--port` / `-Port`).
+1. Carga la extensión siguiendo [`extension/README.md`](../extension/README.md) y copia su **ID** desde `chrome://extensions` o desde la sección **Servidor local** del popup de Stood Dub.
+2. Registra el Native Messaging Host (`com.stood.dub_host`) sin privilegios de administrador para que el popup pueda arrancar y detener el servidor automáticamente en **Chrome, Brave, Edge** (y Chromium en Linux):
+   - **Linux:**
+     ```bash
+     ./server/scripts/register-native-host.sh <EXTENSION_ID>
+     ```
+   - **Windows:**
+     ```bat
+     server\scripts\register-native-host.bat <EXTENSION_ID>
+     ```
+   - También puedes pasarlo directamente al instalar con `./server/scripts/install.sh --extension-id <EXTENSION_ID>` o `server\scripts\install.ps1 -ExtensionId <EXTENSION_ID>` (repetible si usas más de un ID, p. ej. desarrollo + tienda).
+3. Comprobar estado o desregistrar:
+   ```bash
+   cd server
+   uv run stood-dub-register-host --status
+   uv run stood-dub-register-host --unregister
+   ```
+   *(Al ejecutar `uninstall.sh` / `uninstall.bat`, el host y sus claves `HKCU` o manifiestos también se eliminan automáticamente.)*
+4. En el popup de Stood Dub, verifica que la URL del servidor es `http://127.0.0.1:8765` (o el puerto que elegiste con `--port` / `-Port`).
+
+### Solución de problemas de Native Messaging
+- **`Specified native messaging host not found`:** el host aún no está registrado para ese navegador. Vuelve a ejecutar `register-native-host.sh <EXTENSION_ID>` / `register-native-host.bat <EXTENSION_ID>`.
+- **`Access to the specified native messaging host is forbidden`:** el ID actual de la extensión no está en `allowed_origins` (p. ej. si moviste la carpeta `extension/dist`). Copia el ID actual desde el popup y vuelve a ejecutar `register-native-host` (el modo por defecto conserva los IDs previos y añade el nuevo).
 
 ---
 
@@ -224,6 +244,8 @@ HF_HUB_OFFLINE=1 uv run stood-dub <entrada.wav_o_mp4> \
 - `src/stood_dub/session.py` — Ciclo de vida por sesión, captura inicial de referencia, backpressure y cancelación.
 - `src/stood_dub/api.py` — Endpoints REST, monitor `IdleUnloadMonitor` y handler WebSocket `/ws/dub`.
 - `src/stood_dub/models_cli.py` — Utilidad `stood-dub-models` de diagnóstico y predescarga controlada.
+- `src/stood_dub/native_host.py` — Native Messaging Host one-shot (`stood-dub-native-host`) para `version`, `status`, `start` y `stop`.
+- `src/stood_dub/native_host_register.py` — Registro/desregistro multi-navegador (`stood-dub-register-host`) sin privilegios de administrador.
 - `src/stood_dub/server_cli.py` — Punto de entrada `stood-dub-server`.
 - `src/stood_dub/cli.py` — CLI offline `stood-dub`.
 - `src/stood_dub/stream_client.py` — Cliente de prueba `stood-dub-client`.

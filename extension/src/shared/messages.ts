@@ -1,4 +1,25 @@
 import type { ExtensionSettings, SyncMode } from "./config";
+import type { NativeHostAvailability } from "./native-host";
+
+export type ServerControlTransition = "idle" | "starting" | "stopping";
+
+export interface ServerControlState {
+  availability: NativeHostAvailability;
+  transition: ServerControlTransition;
+  running: boolean | null;
+  managedBy: string | null;
+  hostVersion: string | null;
+  error: string | null;
+}
+
+export const INITIAL_SERVER_CONTROL_STATE: ServerControlState = {
+  availability: "unknown",
+  transition: "idle",
+  running: null,
+  managedBy: null,
+  hostVersion: null,
+  error: null,
+};
 
 export type SessionPhase =
   | "idle"
@@ -77,6 +98,9 @@ export const INITIAL_SESSION_STATE: SessionState = {
 // Messages sent from Popup -> Service Worker
 export type PopupToBackgroundMessage =
   | { type: "GET_STATE" }
+  | { type: "GET_NATIVE_HOST_STATUS" }
+  | { type: "START_LOCAL_SERVER" }
+  | { type: "STOP_LOCAL_SERVER" }
   | { type: "START_DUBBING"; tabId: number; tabTitle?: string; settings?: Partial<ExtensionSettings> }
   | { type: "STOP_DUBBING" }
   | { type: "UPDATE_SETTINGS"; patch: Partial<ExtensionSettings> }
@@ -129,6 +153,11 @@ export type OffscreenToBackgroundMessage =
 export interface StateBroadcastMessage {
   type: "STATE_UPDATED";
   state: SessionState;
+}
+
+export interface ServerControlBroadcastMessage {
+  type: "SERVER_CONTROL_UPDATED";
+  control: ServerControlState;
 }
 
 export type BackgroundResponse<T = unknown> =

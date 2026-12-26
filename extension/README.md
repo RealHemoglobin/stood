@@ -3,7 +3,7 @@
 Extensión **Manifest V3** para navegadores basados en Chromium (Chrome, Brave, Edge) que captura el audio de la pestaña activa, lo envía a tu servidor local `stood-dub-server` (`127.0.0.1` / `localhost`) y reproduce el doblaje en tiempo real manteniendo el timbre vocal del locutor.
 
 - **100 % local:** solo se comunica con `http://127.0.0.1/*` o `http://localhost/*`.
-- **Permisos mínimos:** `tabCapture`, `offscreen`, `storage`, `activeTab`, `scripting` (sin `<all_urls>`).
+- **Permisos mínimos:** `tabCapture`, `offscreen`, `storage`, `activeTab`, `scripting`, `nativeMessaging` (sin `<all_urls>`).
 - **Sin frameworks pesados:** TypeScript puro + CSS + Vite + Vitest.
 
 ## Requisitos
@@ -33,21 +33,27 @@ El resultado de producción se genera en `extension/dist/` listo para cargar com
 3. Pulsa **Cargar descomprimida** y selecciona la carpeta `extension/dist/`.
 4. Fija **Stood Dub** en la barra de herramientas para acceder rápido al popup.
 
-## Uso junto con `stood-dub-server`
+## Uso junto con `stood-dub-server` y control automático (Native Messaging)
 
-1. Inicia el servidor local en una terminal:
+1. *(Opcional, recomendado)* Registra el Native Messaging Host una sola vez para arrancar y detener el servidor directamente desde el popup (sin abrir terminal):
+   - Copia el **ID de la extensión** desde `chrome://extensions` o desde la sección **Servidor local** del popup.
+   - En **Linux:** `./server/scripts/register-native-host.sh <EXTENSION_ID>`
+   - En **Windows:** `server\scripts\register-native-host.bat <EXTENSION_ID>`
+   - También puedes indicarlo durante la instalación con `--extension-id <ID>` / `-ExtensionId <ID>`.
+2. Si el helper nativo no está registrado, la extensión sigue funcionando al 100 % arrancando el servidor manualmente:
    ```bash
    cd server
    HF_HUB_OFFLINE=1 uv run stood-dub-server --host 127.0.0.1 --port 8765 --whisper-model base
    ```
-2. Abre un vídeo web estándar (p. ej. YouTube).
-3. Abre el popup de **Stood Dub**:
-   - Verifica que la píldora superior muestra **Conectado**.
-   - Elige **Idioma origen** (`Detección automática` o cualquiera de los 9 idiomas soportados) e **Idioma destino**.
-   - Ajusta **Volumen original** (`0 %` silencia el audio original por defecto).
-   - Pulsa **Activar doblaje**.
-4. Los primeros ~5 s de habla se usan para capturar el timbre vocal del locutor; después comienza el doblaje continuo.
-5. Usa **Re-capturar voz** si cambia el locutor o **Desactivar doblaje** para detener y liberar la pestaña.
+3. Con el servidor detenido y el helper registrado:
+   - Usa **Iniciar servidor** en el banner del popup, o pulsa directamente **Activar doblaje** (con el ajuste *Iniciar servidor automáticamente al activar doblaje* activado por defecto).
+   - Para liberar el 100 % de la RAM al terminar, abre **Servidor local** en el popup y pulsa **Detener servidor** (si hay una sesión activa, la detiene limpiamente primero).
+4. Abre un vídeo web estándar (p. ej. YouTube), elige **Idioma origen** e **Idioma destino**, ajusta **Volumen original** (`0 %` silencia el audio original por defecto) y pulsa **Activar doblaje**.
+5. Los primeros ~5 s de habla se usan para capturar el timbre vocal del locutor; después comienza el doblaje continuo. Usa **Re-capturar voz** si cambia el locutor o **Desactivar doblaje** para detener y liberar la pestaña.
+
+### Solución de problemas (Native Messaging)
+- Si ves **"Control automático no registrado"**: copia el ID en **Servidor local** y ejecuta `register-native-host.sh <ID>` / `register-native-host.bat <ID>`.
+- Si ves **"ID no autorizado"**: el ID de la extensión cambió (por ejemplo al recargarla desde otra carpeta). Vuelve a ejecutar `register-native-host` con el ID nuevo.
 
 ## Sincronización de vídeo y modo directos
 
@@ -68,4 +74,4 @@ Para compensar la latencia natural del doblaje en CPU (~2–4 s) sin pausar el a
 - `src/audio/pcm.ts`, `pcm-capture.worklet.ts`, `playback-queue.ts`: remuestreo con fase continua, empaquetado en chunks de 100 ms y planificador temporal anti-deriva.
 - `src/ws/dub-client.ts`: cliente WebSocket tipado para `/ws/dub`.
 - `src/popup/`: interfaz compacta con estética Teal claro/oscuro automático, controles de modo de sincronización y ajuste de offset.
-- `src/shared/`: idiomas, validación de URL local, almacenamiento `chrome.storage.local`, tipos de mensajes y cliente HTTP `/health`.
+- `src/shared/`: idiomas, validación de URL local, almacenamiento `chrome.storage.local`, tipos de mensajes, cliente HTTP `/health` y cliente Native Messaging (`native-host.ts`).

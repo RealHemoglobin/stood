@@ -65,6 +65,7 @@ describe("sanitizeSettings & clampVolume", () => {
       originalVolume: 1,
       syncMode: "auto",
       syncOffsetMs: 2000,
+      autoStartServer: true,
     });
   });
 

@@ -8,6 +8,7 @@ param(
     [string[]]$LangPair = @("en:es"),
     [int]$Port = 8765,
     [int]$IdleUnloadSeconds = 300,
+    [string[]]$ExtensionId = @(),
     [switch]$Yes
 )
 
@@ -170,6 +171,20 @@ if ($installService) {
 } else {
     Write-Host "[Stood Dub] Arranque automatico no registrado (-NoService o eleccion del usuario)."
     Write-Host "            Para iniciarlo manualmente: `"$ScriptDir\start.bat`""
+}
+
+if ($ExtensionId.Count -gt 0) {
+    Write-Host "[Stood Dub] Registrando Native Messaging Host para control desde la extension..."
+    try {
+        & (Join-Path $ScriptDir "register-native-host.ps1") -ExtensionId $ExtensionId
+    } catch {
+        Write-Warning "No se pudo registrar el Native Messaging Host ($($_.Exception.Message)). Reintenta con: `"$ScriptDir\register-native-host.bat`" <EXTENSION_ID>"
+    }
+} else {
+    Write-Host ""
+    Write-Host "[Stood Dub] Nota: no se indico -ExtensionId; el control de arranque/parada desde la extension aun no esta registrado."
+    Write-Host "            Cuando cargues la extension en Chrome/Brave/Edge, copia su ID desde chrome://extensions (o Ajustes del popup) y ejecuta:"
+    Write-Host "            `"$ScriptDir\register-native-host.bat`" <EXTENSION_ID>"
 }
 
 Write-Host ""

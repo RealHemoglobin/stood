@@ -170,20 +170,21 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - [x] Instalación limpia desde cero en Linux y scripts Windows preparados siguiendo únicamente las instrucciones del `README.md`, con el servidor corriendo en segundo plano sin terminal abierta y con bajo consumo de memoria en reposo. *(47/47 tests `pytest` en verde, `39/39` tests Vitest en verde, `bash -n` OK, `systemd --user` verificado en Linux con `58,79 MiB` RSS en reposo y `POST /models/unload` `200`/`409`. Iconos y cabecera de `extension/` unificados con el icono de la app Android de Stood. Prueba manual en Windows pendiente para otro momento.)*
 
-### Fase 18: Arranque y parada del servidor desde la extensión (Native Messaging Host)
+### ✅ Fase 18: Arranque y parada del servidor desde la extensión (Native Messaging Host) *(Completada)*
 **Objetivo:** Permitir al usuario iniciar y detener `stood-dub-server` directamente desde el popup de la extensión sin recurrir al terminal ni a comandos del sistema.
 - **Entregables:**
-  - Pequeño **Native Messaging Host** en Python (registrado automáticamente por los instaladores de Windows y Linux para Chrome, Brave y Edge) capaz de consultar estado, arrancar y detener el servidor/servicio local.
-  - Permiso mínimo `"nativeMessaging"` en `manifest.json` y comunicación tipada en la extensión.
-  - Botones de **Iniciar servidor** / **Detener servidor** en el popup (con opción de arranque automático al pulsar *Activar doblaje* si el servidor está parado).
+  - [x] Pequeño **Native Messaging Host** en Python (registrado automáticamente por los instaladores de Windows y Linux para Chrome, Brave y Edge) capaz de consultar estado, arrancar y detener el servidor/servicio local.
+  - [x] Permiso mínimo `"nativeMessaging"` en `manifest.json` y comunicación tipada en la extensión.
+  - [x] Botones de **Iniciar servidor** / **Detener servidor** en el popup (con opción de arranque automático al pulsar *Activar doblaje* si el servidor está parado).
 - **Criterios de verificación:**
-  - Con el servidor detenido, el usuario abre el popup, pulsa iniciar (o activa el doblaje) y el servidor arranca automáticamente; al pulsar detener, el proceso termina y libera memoria por completo.
+  - [x] Con el servidor detenido, el usuario abre el popup, pulsa iniciar (o activa el doblaje) y el servidor arranca automáticamente; al pulsar detener, el proceso termina y libera memoria por completo. *(62/62 tests `pytest` en verde, 46/46 tests Vitest en verde, `bash -n` OK, `npm run build` OK y validado manualmente en navegador Chromium en Linux. Prueba manual en Windows pendiente para más adelante.)*
 
-### Fase 19: Empaquetado y validación para Chrome Web Store (Extensión)
-**Objetivo:** Dejar la extensión lista para publicarse en el catálogo oficial de extensiones de navegadores Chromium.
+### Fase 19: Empaquetado, distribución en 1 clic (GitHub Releases) y validación para Chrome Web Store
+**Objetivo:** Dejar la extensión lista para publicarse en el catálogo oficial de extensiones de navegadores Chromium y facilitar la descarga/registro del servidor local en 1 clic.
 - **Entregables:**
   - Iconos, capturas promocionales, descripción clara y política de privacidad (procesamiento 100 % local).
   - Auditoría de permisos mínimos en `manifest.json` y eliminación de advertencias de Manifest V3.
   - Paquete `.zip` de producción generado por script de build.
+  - Distribución en GitHub Releases (repo público/instalador de 1 clic con el ID fijo de Chrome Web Store preconfigurado) y enlace directo **"Descargar servidor local"** en el popup de la extensión.
 - **Criterios de verificación:**
   - El `.zip` final se carga y supera pruebas completas en Chrome, Brave y Edge sin errores ni advertencias de consola o Manifest V3, listo para subir al Chrome Web Store.

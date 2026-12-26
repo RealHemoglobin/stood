@@ -15,6 +15,7 @@ PORT="8765"
 IDLE_UNLOAD_SECONDS="300"
 ASSUME_YES=0
 LANG_PAIRS=()
+EXTENSION_IDS=()
 
 usage() {
   cat <<'EOF'
@@ -28,6 +29,7 @@ Opciones:
   --no-translation-pair         No descarga ningún par de traducción inicial
   --port <puerto>               Puerto local en 127.0.0.1 (por defecto: 8765)
   --idle-unload-seconds <seg>   Segundos en reposo antes de liberar RAM (por defecto: 300; 0 desactiva)
+  --extension-id <ID>           ID de la extensión Chromium para registrar Native Messaging (repetible)
   --yes                         Modo no interactivo (acepta opciones por defecto)
   --help                        Muestra esta ayuda
 EOF
@@ -61,6 +63,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --idle-unload-seconds)
       IDLE_UNLOAD_SECONDS="${2:?Falta valor para --idle-unload-seconds}"
+      shift 2
+      ;;
+    --extension-id)
+      EXTENSION_IDS+=("${2:?Falta valor para --extension-id}")
       shift 2
       ;;
     --yes|-y)
@@ -238,6 +244,21 @@ EOF
 else
   echo "[Stood Dub] Servicio no registrado (--no-service o decisión del usuario)."
   echo "            Para iniciarlo manualmente: ${SCRIPT_DIR}/start.sh"
+fi
+
+if [[ ${#EXTENSION_IDS[@]} -gt 0 ]]; then
+  REGISTER_ARGS=()
+  for ext_id in "${EXTENSION_IDS[@]}"; do
+    REGISTER_ARGS+=(--extension-id "${ext_id}")
+  done
+  echo "[Stood Dub] Registrando Native Messaging Host para control desde la extensión..."
+  "${SCRIPT_DIR}/register-native-host.sh" "${REGISTER_ARGS[@]}" || \
+    echo "[Stood Dub] Aviso: no se pudo registrar el Native Messaging Host. Puedes reintentar con: ${SCRIPT_DIR}/register-native-host.sh <EXTENSION_ID>" >&2
+else
+  echo ""
+  echo "[Stood Dub] Nota: no se indicó --extension-id; el control de arranque/parada desde la extensión aún no está registrado."
+  echo "            Cuando cargues la extensión en Chrome/Brave/Edge, copia su ID desde chrome://extensions (o Ajustes del popup) y ejecuta:"
+  echo "            ${SCRIPT_DIR}/register-native-host.sh <EXTENSION_ID>"
 fi
 
 echo ""

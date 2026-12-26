@@ -7,6 +7,7 @@ import {
 } from "../shared/config";
 import { checkServerHealth } from "../shared/health";
 import {
+  INITIAL_SERVER_CONTROL_STATE,
   INITIAL_SESSION_STATE,
   INITIAL_VIDEO_SYNC_STATE,
   type BackgroundResponse,
@@ -15,9 +16,16 @@ import {
   type ContentSyncStatusMessage,
   type OffscreenToBackgroundMessage,
   type PopupToBackgroundMessage,
+  type ServerControlBroadcastMessage,
+  type ServerControlState,
   type SessionState,
   type StateBroadcastMessage,
 } from "../shared/messages";
+import {
+  queryNativeHostStatus,
+  startLocalServerViaNativeHost,
+  stopLocalServerViaNativeHost,
+} from "../shared/native-host";
 import { AdaptiveDelayEstimator } from "../sync/delay-estimator";
 
 const OFFSCREEN_DOCUMENT_PATH = "offscreen.html";
@@ -25,6 +33,9 @@ const CONTENT_SCRIPT_PATH = "video-sync.content.js";
 const MIN_DELAY_UPDATE_DELTA_MS = 80;
 
 let creatingOffscreen: Promise<void> | null = null;
+let serverStartInFlight: Promise<ServerControlState> | null = null;
+let serverStopInFlight: Promise<ServerControlState> | null = null;
+let serverControlState: ServerControlState = { ...INITIAL_SERVER_CONTROL_STATE };
 let sessionState: SessionState = {
   ...INITIAL_SESSION_STATE,
   videoSync: { ...INITIAL_VIDEO_SYNC_STATE },
@@ -91,6 +102,121 @@ function setSessionState(patch: Partial<SessionState>): SessionState {
     // Popup might not be open.
   });
   return sessionState;
+}
+
+function setServerControlState(patch: Partial<ServerControlState>): ServerControlState {
+  serverControlState = { ...serverControlState, ...patch };
+  const broadcast: ServerControlBroadcastMessage = {
+    type: "SERVER_CONTROL_UPDATED",
+    control: serverControlState,
+  };
+  chrome.runtime.sendMessage(broadcast).catch(() => {
+    // Popup might not be open.
+  });
+  return serverControlState;
+}
+
+async function refreshNativeHostStatus(serverUrl?: string): Promise<ServerControlState> {
+  const settings = await loadSettings();
+  const targetUrl = serverUrl ?? settings.serverUrl;
+  const result = await queryNativeHostStatus(targetUrl);
+
+  if (result.ok && result.response) {
+    return setServerControlState({
+      availability: "available",
+      transition: "idle",
+      running: Boolean(result.response.running),
+      managedBy: result.response.managed_by ?? null,
+      hostVersion: result.response.version ?? null,
+      error: null,
+    });
+  }
+
+  return setServerControlState({
+    availability: result.availability,
+    transition: "idle",
+    running: result.response?.running ?? null,
+    managedBy: result.response?.managed_by ?? null,
+    hostVersion: result.response?.version ?? null,
+    error: result.error ?? null,
+  });
+}
+
+async function startLocalServer(serverUrl?: string): Promise<ServerControlState> {
+  if (serverStartInFlight) {
+    return serverStartInFlight;
+  }
+
+  const run = async (): Promise<ServerControlState> => {
+    const settings = await loadSettings();
+    const targetUrl = serverUrl ?? settings.serverUrl;
+    setServerControlState({ transition: "starting", error: null });
+
+    const result = await startLocalServerViaNativeHost(targetUrl);
+    if (result.ok && result.response) {
+      return setServerControlState({
+        availability: "available",
+        transition: "idle",
+        running: Boolean(result.response.running),
+        managedBy: result.response.managed_by ?? null,
+        error: null,
+      });
+    }
+
+    return setServerControlState({
+      availability: result.availability,
+      transition: "idle",
+      running: result.response?.running ?? false,
+      error: result.error ?? "No se pudo iniciar el servidor local.",
+    });
+  };
+
+  serverStartInFlight = run().finally(() => {
+    serverStartInFlight = null;
+  });
+  return serverStartInFlight;
+}
+
+async function stopLocalServer(serverUrl?: string): Promise<ServerControlState> {
+  if (serverStopInFlight) {
+    return serverStopInFlight;
+  }
+
+  const run = async (): Promise<ServerControlState> => {
+    const settings = await loadSettings();
+    const targetUrl = serverUrl ?? settings.serverUrl;
+
+    // Stop any active dubbing session cleanly before shutting down the server.
+    if (sessionState.phase !== "idle" && sessionState.phase !== "error") {
+      await stopDubbing(false);
+    } else if (await hasOffscreenDocument()) {
+      await stopDubbing(false);
+    }
+
+    setServerControlState({ transition: "stopping", error: null });
+    const result = await stopLocalServerViaNativeHost(targetUrl);
+    if (result.ok && result.response) {
+      return setServerControlState({
+        availability: "available",
+        transition: "idle",
+        running: Boolean(result.response.running),
+        managedBy: result.response.managed_by ?? null,
+        error: null,
+      });
+    }
+
+    return setServerControlState({
+      availability: result.availability,
+      transition: "idle",
+      running: result.response?.running ?? null,
+      error: result.error ?? "No se pudo detener el servidor local.",
+    });
+  };
+
+  serverStopInFlight = run().finally(() => {
+    serverStopInFlight = null;
+  });
+  return serverStopInFlight;
 }
 
 async function hasOffscreenDocument(): Promise<boolean> {
@@ -230,11 +356,33 @@ async function startDubbing(
 
   const settings = settingsPatch ? await saveSettings(settingsPatch) : await loadSettings();
 
-  const health = await checkServerHealth(settings.serverUrl);
+  let health = await checkServerHealth(settings.serverUrl);
   if (!health.online) {
-    const msg = health.error ?? "El servidor local no está disponible.";
-    setSessionState({ ...INITIAL_SESSION_STATE, phase: "error", errorMessage: msg });
-    throw new Error(msg);
+    if (settings.autoStartServer) {
+      setSessionState({
+        ...INITIAL_SESSION_STATE,
+        phase: "starting",
+        activeTabId: tabId,
+        activeTabTitle: tabTitle ?? tab.title ?? "Pestaña activa",
+        errorMessage: null,
+      });
+      const control = await startLocalServer(settings.serverUrl);
+      if (control.running) {
+        health = await checkServerHealth(settings.serverUrl, 3000);
+      }
+      if (!health.online) {
+        const msg =
+          control.error ??
+          health.error ??
+          "El servidor local no está disponible y no se pudo iniciar automáticamente.";
+        setSessionState({ ...INITIAL_SESSION_STATE, phase: "error", errorMessage: msg });
+        throw new Error(msg);
+      }
+    } else {
+      const msg = health.error ?? "El servidor local no está disponible.";
+      setSessionState({ ...INITIAL_SESSION_STATE, phase: "error", errorMessage: msg });
+      throw new Error(msg);
+    }
   }
 
   // Only one active dubbed tab at a time.
@@ -303,6 +451,27 @@ async function handlePopupMessage(
     switch (message.type) {
       case "GET_STATE":
         return { ok: true, data: sessionState };
+
+      case "GET_NATIVE_HOST_STATUS": {
+        const control = await refreshNativeHostStatus();
+        return { ok: true, data: control };
+      }
+
+      case "START_LOCAL_SERVER": {
+        const control = await startLocalServer();
+        if (!control.running) {
+          return { ok: false, error: control.error ?? "No se pudo iniciar el servidor local." };
+        }
+        return { ok: true, data: control };
+      }
+
+      case "STOP_LOCAL_SERVER": {
+        const control = await stopLocalServer();
+        if (control.error && control.running !== false) {
+          return { ok: false, error: control.error };
+        }
+        return { ok: true, data: control };
+      }
 
       case "START_DUBBING": {
         const state = await startDubbing(message.tabId, message.tabTitle, message.settings);
@@ -482,6 +651,9 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
 
   if (
     type === "GET_STATE" ||
+    type === "GET_NATIVE_HOST_STATUS" ||
+    type === "START_LOCAL_SERVER" ||
+    type === "STOP_LOCAL_SERVER" ||
     type === "START_DUBBING" ||
     type === "STOP_DUBBING" ||
     type === "UPDATE_SETTINGS" ||

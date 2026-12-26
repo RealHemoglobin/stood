@@ -67,6 +67,23 @@ fi
 
 rm -f "${STATE_DIR}/server.pid"
 
+if [[ -x "${SERVER_DIR}/.venv/bin/stood-dub-register-host" ]]; then
+  "${SERVER_DIR}/.venv/bin/stood-dub-register-host" --unregister >/dev/null 2>&1 || true
+fi
+
+# Clean up any residual Native Messaging Host manifests and wrapper even if .venv is gone
+for manifest_path in \
+  "${HOME}/.config/google-chrome/NativeMessagingHosts/com.stood.dub_host.json" \
+  "${HOME}/.config/chromium/NativeMessagingHosts/com.stood.dub_host.json" \
+  "${HOME}/.config/BraveSoftware/Brave-Browser/NativeMessagingHosts/com.stood.dub_host.json" \
+  "${HOME}/.config/microsoft-edge/NativeMessagingHosts/com.stood.dub_host.json" \
+  "${XDG_DATA_HOME:-$HOME/.local/share}/stood-dub/stood-dub-native-host.sh"; do
+  if [[ -f "${manifest_path}" ]]; then
+    rm -f "${manifest_path}"
+    echo "[Stood Dub] Eliminado: ${manifest_path}"
+  fi
+done
+
 if [[ "${REMOVE_VENV}" -eq 0 && "${ASSUME_YES}" -eq 0 && -t 0 && -d "${SERVER_DIR}/.venv" ]]; then
   read -r -p "¿Eliminar también el entorno virtual ${SERVER_DIR}/.venv? [s/N] " reply
   case "${reply:-N}" in

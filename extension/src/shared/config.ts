@@ -13,6 +13,7 @@ export interface ExtensionSettings {
   originalVolume: number; // 0.0 to 1.0
   syncMode: SyncMode;
   syncOffsetMs: number; // -2000 to +2000
+  autoStartServer: boolean;
 }
 
 export const DEFAULT_SERVER_URL = "http://127.0.0.1:8765";
@@ -24,6 +25,7 @@ export const DEFAULT_SETTINGS: Readonly<ExtensionSettings> = {
   originalVolume: 0,
   syncMode: "auto",
   syncOffsetMs: 0,
+  autoStartServer: true,
 };
 
 const STORAGE_KEY = "stoodDubSettings";
@@ -168,6 +170,9 @@ export function sanitizeSettings(raw: Partial<ExtensionSettings> | undefined): E
   const syncOffsetMs = typeof raw?.syncOffsetMs === "number"
     ? clampSyncOffsetMs(raw.syncOffsetMs)
     : DEFAULT_SETTINGS.syncOffsetMs;
+  const autoStartServer = typeof raw?.autoStartServer === "boolean"
+    ? raw.autoStartServer
+    : DEFAULT_SETTINGS.autoStartServer;
 
   return {
     serverUrl: urlCheck.valid ? urlCheck.normalizedUrl : DEFAULT_SETTINGS.serverUrl,
@@ -176,6 +181,7 @@ export function sanitizeSettings(raw: Partial<ExtensionSettings> | undefined): E
     originalVolume,
     syncMode,
     syncOffsetMs,
+    autoStartServer,
   };
 }
 

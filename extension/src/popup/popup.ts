@@ -9,9 +9,12 @@ import {
 import { checkServerHealth, type HealthCheckResult } from "../shared/health";
 import { SOURCE_LANGUAGE_OPTIONS, SUPPORTED_LANGUAGES } from "../shared/languages";
 import {
+  INITIAL_SERVER_CONTROL_STATE,
   INITIAL_SESSION_STATE,
   type BackgroundResponse,
   type PopupToBackgroundMessage,
+  type ServerControlBroadcastMessage,
+  type ServerControlState,
   type SessionState,
   type StateBroadcastMessage,
 } from "../shared/messages";
@@ -20,7 +23,11 @@ const serverPill = document.getElementById("serverPill") as HTMLButtonElement;
 const serverPillText = document.getElementById("serverPillText") as HTMLSpanElement;
 const offlineBanner = document.getElementById("offlineBanner") as HTMLElement;
 const offlineDetail = document.getElementById("offlineDetail") as HTMLElement;
+const nativeHostHint = document.getElementById("nativeHostHint") as HTMLElement;
+const offlineManualCmd = document.getElementById("offlineManualCmd") as HTMLElement;
+const startServerBtn = document.getElementById("startServerBtn") as HTMLButtonElement;
 const retryHealthBtn = document.getElementById("retryHealthBtn") as HTMLButtonElement;
+const openSetupBtn = document.getElementById("openSetupBtn") as HTMLButtonElement;
 const sessionErrorBanner = document.getElementById("sessionErrorBanner") as HTMLElement;
 const sessionErrorText = document.getElementById("sessionErrorText") as HTMLElement;
 
@@ -50,14 +57,21 @@ const sessionTranscript = document.getElementById("sessionTranscript") as HTMLEl
 const toggleBtn = document.getElementById("toggleBtn") as HTMLButtonElement;
 const recaptureBtn = document.getElementById("recaptureBtn") as HTMLButtonElement;
 
+const serverDetails = document.getElementById("serverDetails") as HTMLDetailsElement;
 const serverUrlInput = document.getElementById("serverUrlInput") as HTMLInputElement;
 const saveServerUrlBtn = document.getElementById("saveServerUrlBtn") as HTMLButtonElement;
 const serverUrlError = document.getElementById("serverUrlError") as HTMLElement;
+const autoStartToggle = document.getElementById("autoStartToggle") as HTMLInputElement;
+const stopServerBtn = document.getElementById("stopServerBtn") as HTMLButtonElement;
 const serverMeta = document.getElementById("serverMeta") as HTMLElement;
+const extensionIdCode = document.getElementById("extensionIdCode") as HTMLElement;
+const copyExtIdBtn = document.getElementById("copyExtIdBtn") as HTMLButtonElement;
+const nativeHostStatusText = document.getElementById("nativeHostStatusText") as HTMLElement;
 
 let currentTab: chrome.tabs.Tab | null = null;
 let currentSettings: ExtensionSettings | null = null;
 let currentState: SessionState = { ...INITIAL_SESSION_STATE };
+let serverControl: ServerControlState = { ...INITIAL_SERVER_CONTROL_STATE };
 let serverOnline = false;
 let isBusy = false;
 
@@ -182,6 +196,64 @@ function updateSwapButtonState(): void {
   swapLangBtn.disabled = sourceLangSelect.value === "auto";
 }
 
+function renderServerControlUI(): void {
+  const hostAvailable = serverControl.availability === "available";
+  const isStarting = serverControl.transition === "starting";
+  const isStopping = serverControl.transition === "stopping";
+  const hostMissing =
+    serverControl.availability === "not_installed" ||
+    serverControl.availability === "forbidden_origin";
+
+  // Start button inside offline banner
+  if (!serverOnline && hostAvailable) {
+    startServerBtn.classList.remove("hidden");
+    startServerBtn.disabled = isStarting || isStopping;
+    startServerBtn.textContent = isStarting ? "Iniciando servidor..." : "Iniciar servidor";
+    nativeHostHint.classList.add("hidden");
+    openSetupBtn.classList.add("hidden");
+    offlineManualCmd.classList.add("hidden");
+  } else {
+    startServerBtn.classList.add("hidden");
+    offlineManualCmd.classList.remove("hidden");
+    if (!serverOnline && hostMissing) {
+      nativeHostHint.textContent =
+        serverControl.availability === "forbidden_origin"
+          ? "El ID de esta extensión no está autorizado en el helper nativo."
+          : "Control automático no registrado. Puedes arrancar manualmente o registrar el helper en Ajustes.";
+      nativeHostHint.classList.remove("hidden");
+      openSetupBtn.classList.remove("hidden");
+    } else {
+      nativeHostHint.classList.add("hidden");
+      openSetupBtn.classList.add("hidden");
+    }
+  }
+
+  // Stop button inside Server details
+  if (serverOnline && hostAvailable) {
+    stopServerBtn.classList.remove("hidden");
+    stopServerBtn.disabled = isStarting || isStopping;
+    stopServerBtn.textContent = isStopping ? "Deteniendo..." : "Detener servidor";
+  } else {
+    stopServerBtn.classList.add("hidden");
+  }
+
+  // Status summary in setup box
+  if (hostAvailable) {
+    const modeLabel = serverControl.managedBy ? ` (${serverControl.managedBy})` : "";
+    nativeHostStatusText.textContent = `Helper nativo activo${modeLabel}.`;
+  } else if (serverControl.availability === "forbidden_origin") {
+    nativeHostStatusText.textContent =
+      "ID no autorizado. Re-ejecuta register-native-host con este ID.";
+  } else if (serverControl.availability === "not_installed") {
+    nativeHostStatusText.textContent =
+      "Helper nativo no registrado. Ejecuta register-native-host con el ID de arriba.";
+  } else if (serverControl.availability === "error") {
+    nativeHostStatusText.textContent = serverControl.error ?? "No se pudo consultar el helper nativo.";
+  } else {
+    nativeHostStatusText.textContent = "Comprobando helper nativo...";
+  }
+}
+
 function applyHealthUI(health: HealthCheckResult): void {
   serverOnline = health.online;
   serverPill.classList.remove("status-online", "status-offline", "status-checking");
@@ -207,7 +279,17 @@ function applyHealthUI(health: HealthCheckResult): void {
     serverMeta.textContent = "";
   }
 
+  renderServerControlUI();
   renderSessionState();
+}
+
+async function refreshNativeHostStatus(): Promise<void> {
+  const res = await sendBg<ServerControlState>({ type: "GET_NATIVE_HOST_STATUS" });
+  if (res.ok && res.data) {
+    serverControl = res.data;
+    renderServerControlUI();
+    renderSessionState();
+  }
 }
 
 async function refreshHealth(): Promise<void> {
@@ -232,8 +314,12 @@ function renderSessionState(): void {
     currentTab?.id !== undefined &&
     currentState.activeTabId !== currentTab.id;
 
-  // Error banner (only show session error if server is online or error differs)
-  if (currentState.phase === "error" && currentState.errorMessage && serverOnline) {
+  // Error banner (show session error when online, or when auto-start failed)
+  if (
+    currentState.phase === "error" &&
+    currentState.errorMessage &&
+    (serverOnline || Boolean(currentSettings?.autoStartServer))
+  ) {
     sessionErrorText.textContent = currentState.errorMessage;
     sessionErrorBanner.classList.remove("hidden");
   } else {
@@ -244,7 +330,10 @@ function renderSessionState(): void {
   if (active) {
     sessionCard.classList.remove("hidden");
     if (currentState.phase === "starting") {
-      sessionPhaseBadge.textContent = "Iniciando captura...";
+      sessionPhaseBadge.textContent =
+        serverControl.transition === "starting"
+          ? "Iniciando servidor local..."
+          : "Iniciando captura...";
     } else if (currentState.phase === "capturing_reference") {
       sessionPhaseBadge.textContent = "Capturando voz (~5 s)...";
     } else {
@@ -277,13 +366,17 @@ function renderSessionState(): void {
   }
 
   // Buttons
+  const canAutoStart =
+    !serverOnline &&
+    Boolean(currentSettings?.autoStartServer) &&
+    serverControl.availability === "available";
   toggleBtn.classList.toggle("btn-stop", active);
   if (active) {
     toggleBtn.textContent = viewingOtherTab ? "Detener doblaje activo" : "Desactivar doblaje";
     toggleBtn.disabled = isBusy;
   } else {
     toggleBtn.textContent = "Activar doblaje";
-    toggleBtn.disabled = isBusy || !serverOnline || currentTab?.id === undefined;
+    toggleBtn.disabled = isBusy || (!serverOnline && !canAutoStart) || currentTab?.id === undefined;
   }
 
   recaptureBtn.disabled =
@@ -293,8 +386,85 @@ function renderSessionState(): void {
 }
 
 function wireEvents(): void {
-  serverPill.addEventListener("click", () => void refreshHealth());
-  retryHealthBtn.addEventListener("click", () => void refreshHealth());
+  serverPill.addEventListener("click", () => {
+    void refreshHealth();
+    void refreshNativeHostStatus();
+  });
+  retryHealthBtn.addEventListener("click", () => {
+    void refreshHealth();
+    void refreshNativeHostStatus();
+  });
+  openSetupBtn.addEventListener("click", () => {
+    serverDetails.open = true;
+    serverDetails.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+
+  startServerBtn.addEventListener("click", async () => {
+    if (serverControl.transition !== "idle") return;
+    serverControl = { ...serverControl, transition: "starting", error: null };
+    renderServerControlUI();
+    renderSessionState();
+
+    const res = await sendBg<ServerControlState>({ type: "START_LOCAL_SERVER" });
+    if (res.ok && res.data) {
+      serverControl = res.data;
+      await refreshHealth();
+    } else {
+      serverControl = {
+        ...serverControl,
+        transition: "idle",
+        error: res.ok ? null : res.error,
+      };
+      if (!res.ok) {
+        offlineDetail.textContent = res.error;
+      }
+      renderServerControlUI();
+      renderSessionState();
+    }
+  });
+
+  stopServerBtn.addEventListener("click", async () => {
+    if (serverControl.transition !== "idle") return;
+    serverControl = { ...serverControl, transition: "stopping", error: null };
+    renderServerControlUI();
+    renderSessionState();
+
+    const res = await sendBg<ServerControlState>({ type: "STOP_LOCAL_SERVER" });
+    if (res.ok && res.data) {
+      serverControl = res.data;
+      await refreshHealth();
+    } else {
+      serverControl = {
+        ...serverControl,
+        transition: "idle",
+        error: res.ok ? null : res.error,
+      };
+      renderServerControlUI();
+      renderSessionState();
+    }
+  });
+
+  autoStartToggle.addEventListener("change", () => {
+    const autoStartServer = autoStartToggle.checked;
+    if (currentSettings) currentSettings.autoStartServer = autoStartServer;
+    void sendBg({ type: "UPDATE_SETTINGS", patch: { autoStartServer } });
+    renderSessionState();
+  });
+
+  copyExtIdBtn.addEventListener("click", async () => {
+    const extId = chrome.runtime.id;
+    if (!extId) return;
+    try {
+      await navigator.clipboard.writeText(extId);
+      const prev = copyExtIdBtn.textContent;
+      copyExtIdBtn.textContent = "Copiado";
+      setTimeout(() => {
+        copyExtIdBtn.textContent = prev;
+      }, 1500);
+    } catch {
+      // Fallback selection handled by user-select: all on code element
+    }
+  });
 
   sourceLangSelect.addEventListener("change", () => {
     updateSwapButtonState();
@@ -379,6 +549,9 @@ function wireEvents(): void {
         });
         if (res.ok) {
           currentState = res.data;
+          if (!serverOnline) {
+            await refreshHealth();
+          }
         } else {
           currentState = {
             ...INITIAL_SESSION_STATE,
@@ -412,12 +585,16 @@ function wireEvents(): void {
   });
 
   chrome.runtime.onMessage.addListener((message: unknown) => {
-    if (
-      message &&
-      typeof message === "object" &&
-      (message as StateBroadcastMessage).type === "STATE_UPDATED"
-    ) {
+    if (!message || typeof message !== "object" || !("type" in message)) {
+      return;
+    }
+    const type = (message as { type: unknown }).type;
+    if (type === "STATE_UPDATED") {
       currentState = (message as StateBroadcastMessage).state;
+      renderSessionState();
+    } else if (type === "SERVER_CONTROL_UPDATED") {
+      serverControl = (message as ServerControlBroadcastMessage).control;
+      renderServerControlUI();
       renderSessionState();
     }
   });
@@ -447,9 +624,12 @@ async function init(): Promise<void> {
   originalVolumeSlider.value = String(pct);
   originalVolumeLabel.textContent = formatVolumeLabel(pct);
   serverUrlInput.value = settings.serverUrl;
+  autoStartToggle.checked = settings.autoStartServer;
+  extensionIdCode.textContent = chrome.runtime.id || "(sin ID)";
 
+  renderServerControlUI();
   renderSessionState();
-  await refreshHealth();
+  await Promise.all([refreshHealth(), refreshNativeHostStatus()]);
 }
 
 void init();

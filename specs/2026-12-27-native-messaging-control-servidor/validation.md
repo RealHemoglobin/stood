@@ -72,15 +72,21 @@
    - Verificar que `server/README.md` y `extension/README.md` documentan con precisión los comandos de registro, navegadores compatibles y solución de problemas.
 
 ## Checklist de preparación para merge
-- [ ] Rama `feature/native-messaging-control-servidor` limpia de artefactos temporales (`git status`).
-- [ ] `cd server && uv run pytest -v` pasa al 100 % (0 fallos).
-- [ ] `bash -n server/scripts/*.sh` finaliza con código `0` y todos los `.sh` tienen permiso `+x`.
-- [ ] `cd server && uv run stood-dub-register-host --status --json` finaliza con código `0`.
-- [ ] Scripts Windows (`register-native-host.ps1/.bat`, `install.ps1`, `uninstall.ps1`) revisados estáticamente.
-- [ ] `cd extension && npm run typecheck && npm run test && npm run build` pasa al 100 % sin advertencias.
-- [ ] Prueba manual real en navegador Chromium en Linux completada (casos A–E).
-- [ ] `server/README.md` y `extension/README.md` actualizados y verificados.
-- [ ] Cumplimiento verificado de `specs/constitution.md` (100 % local, solo `127.0.0.1`/`localhost`, sin privilegios de administrador) y `specs/tech-stack.md` (sin dependencias externas no aprobadas).
+- [x] Rama `feature/native-messaging-control-servidor` limpia de artefactos temporales (`git status`).
+- [x] `cd server && uv run pytest -v` pasa al 100 % (62/62 passed).
+- [x] `bash -n server/scripts/*.sh` finaliza con código `0` y todos los `.sh` tienen permiso `+x`.
+- [x] `cd server && uv run stood-dub-register-host --status --json` finaliza con código `0`.
+- [x] Scripts Windows (`register-native-host.ps1/.bat`, `install.ps1`, `uninstall.ps1`) revisados estáticamente.
+- [x] `cd extension && npm run typecheck && npm run test && npm run build` pasa al 100 % sin advertencias (46/46 passed).
+- [x] Prueba manual real en navegador Chromium en Linux completada (casos A–E — validada por el usuario).
+- [ ] Prueba manual en Windows (pendiente para más adelante).
+- [x] `server/README.md` y `extension/README.md` actualizados y verificados.
+- [x] Cumplimiento verificado de `specs/constitution.md` (100 % local, solo `127.0.0.1`/`localhost`, sin privilegios de administrador) y `specs/tech-stack.md` (sin dependencias externas no aprobadas).
 
 ## Evidencia de implementación
-*(Pendiente de completar durante la implementación de la Fase 18.)*
+- `cd server && uv run pytest -v`: **62 passed in 1.07s** (incluyendo 12 tests en `tests/test_native_host.py` y 3 tests en `tests/test_native_host_register.py`).
+- `cd server && uv run stood-dub-register-host --status --json`: código `0`, salida JSON válida para Chrome, Chromium, Brave y Edge en Linux.
+- `bash -n server/scripts/*.sh && ls -l server/scripts/*.sh`: código `0` en `install.sh`, `register-native-host.sh`, `start.sh`, `stop.sh` y `uninstall.sh` (todos con permiso ejecutable).
+- `cd extension && npm run typecheck && npm run test && npm run build`: código `0`, 0 errores TypeScript, **8 test files / 46 passed**, `extension/dist/manifest.json` contiene `"nativeMessaging"`.
+- Prueba manual en navegador Chromium en Linux validada correctamente por el usuario.
+- Prueba manual en Windows (registro `HKCU` + arranque/parada sin consola) pospuesta para más adelante.

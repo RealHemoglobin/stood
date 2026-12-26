@@ -31,6 +31,29 @@ if (Test-Path $StartupShortcut) {
     Write-Host "[Stood Dub] Acceso directo de Startup eliminado: $StartupShortcut"
 }
 
+$RegHostExe = Join-Path $ServerDir ".venv\Scripts\stood-dub-register-host.exe"
+if (Test-Path $RegHostExe) {
+    try {
+        & $RegHostExe --unregister | Out-Null
+        Write-Host "[Stood Dub] Native Messaging Host desregistrado."
+    } catch {
+        Write-Warning "No se pudo desregistrar el Native Messaging Host via CLI: $($_.Exception.Message)"
+    }
+}
+
+# Clean up residual HKCU Native Messaging Host keys even if .venv is gone
+$NativeHostKeys = @(
+    "HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.stood.dub_host",
+    "HKCU:\Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\com.stood.dub_host",
+    "HKCU:\Software\Microsoft\Edge\NativeMessagingHosts\com.stood.dub_host"
+)
+foreach ($keyPath in $NativeHostKeys) {
+    if (Test-Path $keyPath) {
+        Remove-Item -Path $keyPath -Force -ErrorAction SilentlyContinue
+        Write-Host "[Stood Dub] Clave de registro eliminada: $keyPath"
+    }
+}
+
 if (Test-Path $StateDir) {
     Remove-Item -Path $StateDir -Recurse -Force
     Write-Host "[Stood Dub] Directorio de estado eliminado: $StateDir"

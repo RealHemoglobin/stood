@@ -39,10 +39,19 @@
         <p class="banner-text" id="offlineDetail">
           Inicia el servidor en tu equipo y pulsa Reintentar.
         </p>
-        <code class="banner-cmd">uv run stood-dub-server</code>
-        <button id="retryHealthBtn" class="btn btn-sm btn-outline" type="button">
-          Reintentar
-        </button>
+        <p class="banner-text hidden" id="nativeHostHint"></p>
+        <code id="offlineManualCmd" class="banner-cmd">uv run stood-dub-server</code>
+        <div class="banner-actions">
+          <button id="startServerBtn" class="btn btn-sm btn-primary hidden" type="button">
+            Iniciar servidor
+          </button>
+          <button id="retryHealthBtn" class="btn btn-sm btn-outline" type="button">
+            Reintentar
+          </button>
+          <button id="openSetupBtn" class="btn btn-sm btn-outline hidden" type="button">
+            Cómo registrar
+          </button>
+        </div>
       </section>
 
       <section id="sessionErrorBanner" class="banner banner-error hidden" role="alert">
@@ -167,7 +176,7 @@
         </button>
       </div>
 
-      <details class="server-details">
+      <details id="serverDetails" class="server-details">
         <summary>Servidor local</summary>
         <div class="server-config">
           <label class="field">
@@ -186,7 +195,29 @@
             </div>
           </label>
           <p id="serverUrlError" class="inline-error hidden"></p>
-          <p id="serverMeta" class="server-meta"></p>
+
+          <label class="toggle-row">
+            <input id="autoStartToggle" type="checkbox" checked />
+            <span>Iniciar servidor automáticamente al activar doblaje</span>
+          </label>
+
+          <div class="server-control-row">
+            <p id="serverMeta" class="server-meta"></p>
+            <button id="stopServerBtn" class="btn btn-sm btn-outline-danger hidden" type="button">
+              Detener servidor
+            </button>
+          </div>
+
+          <div id="nativeHostSetupBox" class="host-setup-box">
+            <div class="host-setup-header">
+              <span class="field-label">ID de esta extensión</span>
+              <button id="copyExtIdBtn" class="reset-chip" type="button">
+                Copiar ID
+              </button>
+            </div>
+            <code id="extensionIdCode" class="banner-cmd"></code>
+            <p id="nativeHostStatusText" class="server-meta"></p>
+          </div>
         </div>
       </details>
 

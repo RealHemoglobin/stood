@@ -3,7 +3,7 @@
   "name": "Stood Dub",
   "version": "0.1.0",
   "description": "Local real-time video dubbing with voice cloning via Stood Dub Server.",
-  "permissions": ["tabCapture", "offscreen", "storage", "activeTab", "scripting"],
+  "permissions": ["tabCapture", "offscreen", "storage", "activeTab", "scripting", "nativeMessaging"],
   "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
   "background": {
     "service_worker": "background.js",
