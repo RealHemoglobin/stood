@@ -12,4 +12,18 @@ class StoodApplication : Application() {
         super.onCreate()
         container = DefaultAppContainer(this)
     }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (::container.isInitialized) {
+            container.ttsEngineMemoryManager.onTrimMemory(level)
+        }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        if (::container.isInitialized) {
+            container.ttsEngineMemoryManager.onLowMemory()
+        }
+    }
 }

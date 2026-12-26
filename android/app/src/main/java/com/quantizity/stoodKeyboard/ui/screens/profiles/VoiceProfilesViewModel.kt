@@ -10,13 +10,18 @@ import com.quantizity.stoodKeyboard.audio.AudioPlayer
 import com.quantizity.stoodKeyboard.audio.AudioRecorder
 import com.quantizity.stoodKeyboard.audio.DecodedAudio
 import com.quantizity.stoodKeyboard.audio.RecordedAudio
+import com.quantizity.stoodKeyboard.domain.error.StoodErrorMapper
 import com.quantizity.stoodKeyboard.domain.model.SupportedLanguage
 import com.quantizity.stoodKeyboard.domain.model.VoiceProfile
 import com.quantizity.stoodKeyboard.domain.model.VoiceProfileSource
 import com.quantizity.stoodKeyboard.domain.repository.SettingsRepository
 import com.quantizity.stoodKeyboard.domain.repository.VoiceProfileRepository
+import com.quantizity.stoodKeyboard.domain.storage.InsufficientStorageException
+import com.quantizity.stoodKeyboard.domain.storage.StorageRequirements
+import com.quantizity.stoodKeyboard.domain.storage.StorageSpaceChecker
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngine
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngineState
+import com.quantizity.stoodKeyboard.domain.tts.TtsErrorKind
 import com.quantizity.stoodKeyboard.domain.tts.VoiceQualityWarning
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -106,7 +111,11 @@ data class VoiceProfilesUiState(
             ?: resolvedActiveProfile
 
     val canTestVoice: Boolean
-        get() = engineState is TtsEngineState.Ready &&
+        get() = (
+            engineState is TtsEngineState.Ready ||
+                engineState is TtsEngineState.Uninitialized ||
+                (engineState is TtsEngineState.Error && engineState.kind == TtsErrorKind.OUT_OF_MEMORY)
+            ) &&
             resolvedQuickTestProfile != null &&
             quickTest.text.isNotBlank()
 }
@@ -119,6 +128,8 @@ class VoiceProfilesViewModel(
     private val audioRecorder: AudioRecorder,
     private val audioFileDecoder: AudioFileDecoder,
     private val builtInProfilesProvider: () -> List<VoiceProfile>,
+    private val storageSpaceChecker: StorageSpaceChecker? = null,
+    private val onEngineActivity: () -> Unit = {},
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -253,6 +264,18 @@ class VoiceProfilesViewModel(
     }
 
     fun startRecording() {
+        storageSpaceChecker?.let { checker ->
+            val available = checker.getAvailableBytes()
+            if (available < StorageRequirements.VOICE_RECORDING_BYTES) {
+                val mapped = StoodErrorMapper.mapThrowable(
+                    InsufficientStorageException(StorageRequirements.VOICE_RECORDING_BYTES, available),
+                )
+                _uiState.update {
+                    it.copy(recording = it.recording.copy(errorMessage = mapped.message))
+                }
+                return
+            }
+        }
         audioPlayer.stop()
         _uiState.update { it.copy(recording = it.recording.copy(recordedAudio = null, errorMessage = null)) }
         audioRecorder.start(
@@ -302,9 +325,34 @@ class VoiceProfilesViewModel(
         val audio = draft.recordedAudio ?: return
         if (draft.isSaving || draft.isRecording) return
 
+        storageSpaceChecker?.let { checker ->
+            val available = checker.getAvailableBytes()
+            if (available < StorageRequirements.VOICE_RECORDING_BYTES) {
+                val mapped = StoodErrorMapper.mapThrowable(
+                    InsufficientStorageException(StorageRequirements.VOICE_RECORDING_BYTES, available),
+                )
+                _uiState.update {
+                    it.copy(recording = it.recording.copy(errorMessage = mapped.message))
+                }
+                return
+            }
+        }
+
         audioPlayer.stop()
+        onEngineActivity()
         viewModelScope.launch {
             _uiState.update { it.copy(recording = it.recording.copy(isSaving = true, errorMessage = null)) }
+            if (ttsEngine.state.value !is TtsEngineState.Ready) {
+                ttsEngine.initialize()
+                val postInit = ttsEngine.state.value
+                if (postInit !is TtsEngineState.Ready) {
+                    val mapped = StoodErrorMapper.mapEngineState(postInit)
+                    _uiState.update {
+                        it.copy(recording = it.recording.copy(isSaving = false, errorMessage = mapped.message))
+                    }
+                    return@launch
+                }
+            }
             voiceProfileRepository.createProfile(
                 name = draft.profileName,
                 pcm16 = audio.pcm16,
@@ -408,9 +456,34 @@ class VoiceProfilesViewModel(
         val audio = draft.decodedAudio ?: return
         if (draft.isSaving || draft.isDecoding) return
 
+        storageSpaceChecker?.let { checker ->
+            val available = checker.getAvailableBytes()
+            if (available < StorageRequirements.VOICE_RECORDING_BYTES) {
+                val mapped = StoodErrorMapper.mapThrowable(
+                    InsufficientStorageException(StorageRequirements.VOICE_RECORDING_BYTES, available),
+                )
+                _uiState.update {
+                    it.copy(importDraft = it.importDraft.copy(errorMessage = mapped.message))
+                }
+                return
+            }
+        }
+
         audioPlayer.stop()
+        onEngineActivity()
         viewModelScope.launch {
             _uiState.update { it.copy(importDraft = it.importDraft.copy(isSaving = true, errorMessage = null)) }
+            if (ttsEngine.state.value !is TtsEngineState.Ready) {
+                ttsEngine.initialize()
+                val postInit = ttsEngine.state.value
+                if (postInit !is TtsEngineState.Ready) {
+                    val mapped = StoodErrorMapper.mapEngineState(postInit)
+                    _uiState.update {
+                        it.copy(importDraft = it.importDraft.copy(isSaving = false, errorMessage = mapped.message))
+                    }
+                    return@launch
+                }
+            }
             voiceProfileRepository.createProfile(
                 name = draft.profileName,
                 pcm16 = audio.pcm16,
@@ -551,11 +624,25 @@ class VoiceProfilesViewModel(
         val state = _uiState.value
         val profile = state.resolvedQuickTestProfile ?: return
         val text = state.quickTest.text.trim()
-        if (text.isEmpty() || state.engineState !is TtsEngineState.Ready) return
+        val canAutoReload = state.engineState is TtsEngineState.Uninitialized ||
+            (state.engineState is TtsEngineState.Error && state.engineState.kind == TtsErrorKind.OUT_OF_MEMORY)
+        if (text.isEmpty() || (state.engineState !is TtsEngineState.Ready && !canAutoReload)) return
 
         audioPlayer.stop()
+        onEngineActivity()
         viewModelScope.launch {
             _uiState.update { it.copy(quickTest = it.quickTest.copy(errorMessage = null)) }
+            if (ttsEngine.state.value !is TtsEngineState.Ready) {
+                ttsEngine.initialize()
+                val postInit = ttsEngine.state.value
+                if (postInit !is TtsEngineState.Ready) {
+                    val mapped = StoodErrorMapper.mapEngineState(postInit)
+                    _uiState.update {
+                        it.copy(quickTest = it.quickTest.copy(errorMessage = mapped.message))
+                    }
+                    return@launch
+                }
+            }
             ttsEngine.synthesize(
                 text = text,
                 language = state.quickTest.language,
@@ -605,6 +692,8 @@ class VoiceProfilesViewModel(
             audioRecorder: AudioRecorder,
             audioFileDecoder: AudioFileDecoder,
             builtInProfilesProvider: () -> List<VoiceProfile>,
+            storageSpaceChecker: StorageSpaceChecker? = null,
+            onEngineActivity: () -> Unit = {},
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -619,6 +708,8 @@ class VoiceProfilesViewModel(
                     audioRecorder = audioRecorder,
                     audioFileDecoder = audioFileDecoder,
                     builtInProfilesProvider = builtInProfilesProvider,
+                    storageSpaceChecker = storageSpaceChecker,
+                    onEngineActivity = onEngineActivity,
                 ) as T
             }
         }

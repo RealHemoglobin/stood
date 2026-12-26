@@ -13,12 +13,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -44,6 +46,9 @@ import com.quantizity.stoodKeyboard.ime.ImeStatusChecker
 fun SettingsScreen(
     settings: AppSettings,
     onThemeModeSelected: (ThemeMode) -> Unit,
+    modelCheckState: ModelCheckUiState = ModelCheckUiState.Idle,
+    onRerunOnboarding: () -> Unit = {},
+    onVerifyModel: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -78,6 +83,12 @@ fun SettingsScreen(
             status = imeStatus,
             onOpenSettings = { ImeStatusChecker.openInputMethodSettings(context) },
             onSelectKeyboard = { ImeStatusChecker.showInputMethodPicker(context) },
+        )
+
+        MaintenanceCard(
+            modelCheckState = modelCheckState,
+            onRerunOnboarding = onRerunOnboarding,
+            onVerifyModel = onVerifyModel,
         )
 
         ElevatedCard(modifier = Modifier.fillMaxWidth()) {
@@ -204,6 +215,76 @@ private fun KeyboardStatusCard(
                 ) {
                     Text(text = stringResource(R.string.settings_keyboard_select_button))
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MaintenanceCard(
+    modelCheckState: ModelCheckUiState,
+    onRerunOnboarding: () -> Unit,
+    onVerifyModel: () -> Unit,
+) {
+    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.settings_maintenance_section),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                text = stringResource(R.string.settings_maintenance_description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            when (modelCheckState) {
+                ModelCheckUiState.Idle -> Unit
+                ModelCheckUiState.Checking -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Text(
+                            text = stringResource(R.string.settings_verify_model_checking),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+                is ModelCheckUiState.Verified -> {
+                    Text(
+                        text = if (modelCheckState.repairedFilesCount > 0) {
+                            stringResource(R.string.settings_verify_model_repaired, modelCheckState.repairedFilesCount)
+                        } else {
+                            stringResource(R.string.settings_verify_model_ok, modelCheckState.checkedFilesCount)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                is ModelCheckUiState.Error -> {
+                    Text(
+                        text = stringResource(R.string.settings_verify_model_error, modelCheckState.message),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+            OutlinedButton(
+                onClick = onRerunOnboarding,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(text = stringResource(R.string.settings_rerun_onboarding))
+            }
+            OutlinedButton(
+                onClick = onVerifyModel,
+                enabled = modelCheckState !is ModelCheckUiState.Checking,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(text = stringResource(R.string.settings_verify_model))
             }
         }
     }

@@ -1,6 +1,7 @@
 package com.quantizity.stoodKeyboard.di
 
 import android.content.Context
+import android.util.Log
 import com.quantizity.stoodKeyboard.audio.AndroidAacAudioEncoder
 import com.quantizity.stoodKeyboard.audio.AndroidAudioFileDecoder
 import com.quantizity.stoodKeyboard.audio.AndroidAudioFilePlayer
@@ -21,24 +22,33 @@ import com.quantizity.stoodKeyboard.data.translation.DefaultMlKitRemoteModelGate
 import com.quantizity.stoodKeyboard.data.translation.DirectoryModelStorageCalculator
 import com.quantizity.stoodKeyboard.data.translation.MlKitLanguageModelManager
 import com.quantizity.stoodKeyboard.data.translation.MlKitTranslationService
+import com.quantizity.stoodKeyboard.data.storage.AndroidStorageSpaceChecker
 import com.quantizity.stoodKeyboard.data.tts.AndroidAssetSource
 import com.quantizity.stoodKeyboard.data.tts.NeuTtsEngine
 import com.quantizity.stoodKeyboard.data.tts.NeuTtsModelStorage
+import com.quantizity.stoodKeyboard.data.tts.TtsEngineMemoryManager
 import com.quantizity.stoodKeyboard.domain.model.VoiceProfile
 import com.quantizity.stoodKeyboard.domain.model.VoiceProfileSource
 import com.quantizity.stoodKeyboard.domain.pipeline.VoiceTranslationPipeline
 import com.quantizity.stoodKeyboard.domain.repository.SettingsRepository
 import com.quantizity.stoodKeyboard.domain.repository.VoiceProfileRepository
+import com.quantizity.stoodKeyboard.domain.storage.StorageSpaceChecker
 import com.quantizity.stoodKeyboard.domain.translation.LanguageModelManager
 import com.quantizity.stoodKeyboard.domain.translation.TranslationService
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /**
  * Contenedor de inyección de dependencias manual de la aplicación.
  */
 interface AppContainer {
     val settingsRepository: SettingsRepository
+    val storageSpaceChecker: StorageSpaceChecker
+    val modelStorage: NeuTtsModelStorage
     val ttsEngine: TtsEngine
+    val ttsEngineMemoryManager: TtsEngineMemoryManager
     val audioPlayer: AudioPlayer
     val audioFilePlayer: AudioFilePlayer
     val audioRecorder: AudioRecorder
@@ -63,15 +73,33 @@ class DefaultAppContainer(context: Context) : AppContainer {
         DataStoreSettingsRepository(preferencesDataSource)
     }
 
-    private val modelStorage: NeuTtsModelStorage by lazy {
+    override val storageSpaceChecker: StorageSpaceChecker by lazy {
+        AndroidStorageSpaceChecker(appContext.filesDir)
+    }
+
+    override val modelStorage: NeuTtsModelStorage by lazy {
         NeuTtsModelStorage(
             baseFilesDir = appContext.filesDir,
             assetSource = AndroidAssetSource(appContext.assets),
+            storageSpaceChecker = storageSpaceChecker,
         )
     }
 
     override val ttsEngine: TtsEngine by lazy {
         NeuTtsEngine(modelStorage = modelStorage)
+    }
+
+    private val appScope: CoroutineScope by lazy {
+        CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    }
+
+    override val ttsEngineMemoryManager: TtsEngineMemoryManager by lazy {
+        TtsEngineMemoryManager(
+            ttsEngine = ttsEngine,
+            scope = appScope,
+            audioFileStorage = audioFileStorage,
+            logger = { message -> Log.i("NeuTtsEngine", message) },
+        )
     }
 
     override val audioPlayer: AudioPlayer by lazy {

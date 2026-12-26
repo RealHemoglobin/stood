@@ -2,12 +2,17 @@ package com.quantizity.stoodKeyboard.ime
 
 import android.view.inputmethod.EditorInfo
 import com.quantizity.stoodKeyboard.audio.AudioFilePlayer
+import com.quantizity.stoodKeyboard.domain.error.ErrorRecoveryAction
+import com.quantizity.stoodKeyboard.domain.error.StoodErrorMapper
 import com.quantizity.stoodKeyboard.domain.model.SupportedLanguage
 import com.quantizity.stoodKeyboard.domain.model.VoiceProfile
 import com.quantizity.stoodKeyboard.domain.pipeline.PipelineStage
 import com.quantizity.stoodKeyboard.domain.pipeline.VoiceTranslationPipeline
 import com.quantizity.stoodKeyboard.domain.repository.SettingsRepository
 import com.quantizity.stoodKeyboard.domain.repository.VoiceProfileRepository
+import com.quantizity.stoodKeyboard.domain.storage.InsufficientStorageException
+import com.quantizity.stoodKeyboard.domain.storage.StorageRequirements
+import com.quantizity.stoodKeyboard.domain.storage.StorageSpaceChecker
 import com.quantizity.stoodKeyboard.domain.translation.LanguageModelManager
 import com.quantizity.stoodKeyboard.domain.translation.LanguagePackStatus
 import com.quantizity.stoodKeyboard.domain.translation.TranslationException
@@ -38,6 +43,8 @@ class KeyboardVoiceController(
     private val imeConnection: ImeConnection,
     private val keyboardAudioSender: KeyboardAudioSender,
     private val scope: CoroutineScope,
+    private val storageSpaceChecker: StorageSpaceChecker? = null,
+    private val onEngineActivity: () -> Unit = {},
 ) {
     private val _uiState = MutableStateFlow(KeyboardVoiceUiState())
     val uiState: StateFlow<KeyboardVoiceUiState> = _uiState.asStateFlow()
@@ -210,8 +217,28 @@ class KeyboardVoiceController(
             return
         }
 
+        storageSpaceChecker?.let { checker ->
+            val available = checker.getAvailableBytes()
+            if (available < StorageRequirements.AUDIO_GENERATION_BYTES) {
+                val mapped = StoodErrorMapper.mapThrowable(
+                    InsufficientStorageException(StorageRequirements.AUDIO_GENERATION_BYTES, available),
+                )
+                _uiState.update {
+                    it.copy(
+                        panelMode = KeyboardPanelMode.KEYBOARD,
+                        pipelineStatus = VoicePipelineUiStatus.Error(
+                            message = mapped.message,
+                            canOpenApp = false,
+                        ),
+                    )
+                }
+                return
+            }
+        }
+
         audioFilePlayer.stop()
         generationJob?.cancel()
+        onEngineActivity()
 
         val sourceLanguage = current.sourceLanguage
         val targetLanguage = current.targetLanguage
@@ -405,38 +432,27 @@ class KeyboardVoiceController(
         audioFilePlayer.stop()
     }
 
-    private fun mapEngineStateError(state: TtsEngineState): Pair<String, Boolean> = when (state) {
-        is TtsEngineState.MissingAssets -> {
-            "Faltan los pesos del motor de voz. Abre Stood para configurarlos." to true
-        }
-        is TtsEngineState.Error -> {
-            (state.message.ifBlank { "No se pudo iniciar el motor de voz." }) to true
-        }
-        else -> {
-            "El motor de voz aún no está listo." to true
-        }
+    private fun mapEngineStateError(state: TtsEngineState): Pair<String, Boolean> {
+        val mapped = StoodErrorMapper.mapEngineState(state)
+        val openApp = mapped.action == ErrorRecoveryAction.OPEN_APP ||
+            mapped.action == ErrorRecoveryAction.REPAIR_MODEL ||
+            mapped.action == ErrorRecoveryAction.OPEN_LANGUAGES
+        return mapped.message to openApp
     }
 
-    private fun mapPipelineError(error: Throwable): Pair<String, Boolean> = when (error) {
-        is TranslationException.ModelsNotDownloaded -> {
+    private fun mapPipelineError(error: Throwable): Pair<String, Boolean> {
+        if (error is TranslationException.ModelsNotDownloaded) {
             val names = error.missingLanguages.joinToString(", ") { it.displayNameEs }
-            "Falta descargar el idioma ($names). Ábrelo en Stood." to true
+            return "Falta descargar el idioma ($names). Ábrelo en Stood." to true
         }
-        is TranslationException.EmptyText -> {
-            "Escribe un texto antes de generar el audio." to false
-        }
-        is TranslationException.LanguageNotDetected -> {
-            "No se pudo detectar el idioma. Selecciona uno manualmente." to false
-        }
-        is TranslationException.UnsupportedDetectedLanguage -> {
-            "Idioma detectado no soportado (${error.languageTag})." to false
-        }
-        is IllegalStateException -> {
-            (error.message ?: "El motor de voz no está listo.") to true
-        }
-        else -> {
-            (error.message ?: "No se pudo generar el audio.") to false
-        }
+        val mapped = StoodErrorMapper.mapThrowable(
+            error = error,
+            defaultMessage = "No se pudo generar el audio.",
+        )
+        val openApp = mapped.action == ErrorRecoveryAction.OPEN_LANGUAGES ||
+            mapped.action == ErrorRecoveryAction.OPEN_APP ||
+            mapped.action == ErrorRecoveryAction.REPAIR_MODEL
+        return mapped.message to openApp
     }
 
     private companion object {

@@ -229,4 +229,61 @@
     <string name="settings_keyboard_status_disabled">Desactivado</string>
     <string name="settings_keyboard_enable_button">Activar en Ajustes</string>
     <string name="settings_keyboard_select_button">Seleccionar teclado</string>
+
+    <!-- Configuración y mantenimiento en Ajustes (Fase 8) -->
+    <string name="settings_maintenance_section">Configuración y mantenimiento</string>
+    <string name="settings_maintenance_description">Vuelve a ejecutar el asistente inicial o verifica la integridad SHA-256 de los archivos locales del modelo.</string>
+    <string name="settings_rerun_onboarding">Repetir asistente de configuración</string>
+    <string name="settings_verify_model">Verificar archivos del modelo</string>
+    <string name="settings_verify_model_checking">Verificando integridad SHA-256…</string>
+    <string name="settings_verify_model_ok">Integridad correcta (%1$d archivos comprobados).</string>
+    <string name="settings_verify_model_repaired">Integridad restaurada: se repararon %1$d archivos.</string>
+    <string name="settings_verify_model_error">Error al verificar el modelo: %1$s</string>
+
+    <!-- Onboarding guiado (Fase 8) -->
+    <string name="onboarding_step_indicator">Paso %1$d de %2$d</string>
+    <string name="onboarding_next">Continuar</string>
+    <string name="onboarding_back">Atrás</string>
+    <string name="onboarding_skip">Omitir por ahora</string>
+    <string name="onboarding_finish">Empezar a usar Stood</string>
+    <string name="onboarding_retry">Reintentar</string>
+
+    <string name="onboarding_welcome_title">Bienvenido a Stood Keyboard</string>
+    <string name="onboarding_welcome_subtitle">Escribe en tu idioma, traduce sin conexión y envía audios con tu propia voz clonada directamente desde el teclado.</string>
+    <string name="onboarding_welcome_bullet_privacy">100 % local y privado: tus audios y textos no salen del dispositivo.</string>
+    <string name="onboarding_welcome_bullet_voice">Clonación vocal rápida en CPU con neutts-mini-1.</string>
+    <string name="onboarding_welcome_bullet_translate">Traducción offline en 9 idiomas con paquetes ML Kit.</string>
+
+    <string name="onboarding_model_title">Modelo de voz y almacenamiento</string>
+    <string name="onboarding_model_subtitle">Comprobamos el espacio disponible y preparamos los archivos locales de neutts-mini-1 verificando su integridad SHA-256.</string>
+    <string name="onboarding_model_checking">Verificando espacio y archivos del modelo…</string>
+    <string name="onboarding_model_ready">Modelo listo para usar (%1$d archivos verificados).</string>
+    <string name="onboarding_model_ready_repaired">Modelo listo (se repararon %1$d archivos dañados).</string>
+    <string name="onboarding_model_insufficient_space">Espacio insuficiente: se necesitan %1$s MB y hay %2$s MB libres. Libera espacio e inténtalo de nuevo.</string>
+    <string name="onboarding_model_storage_available">Espacio libre disponible: %1$s MB</string>
+
+    <string name="onboarding_voice_title">Permiso de micrófono y tu voz</string>
+    <string name="onboarding_voice_subtitle">Concede acceso al micrófono para grabar tu primer perfil de voz o importa un audio existente. También puedes usar una voz incluida por ahora.</string>
+    <string name="onboarding_voice_mic_granted">Permiso de micrófono concedido.</string>
+    <string name="onboarding_voice_mic_denied">No se concedió el permiso de micrófono. Puedes concederlo para grabar tu voz o continuar usando una voz integrada.</string>
+    <string name="onboarding_voice_request_mic">Conceder permiso de micrófono</string>
+    <string name="onboarding_voice_open_app_settings">Abrir ajustes de la app</string>
+    <string name="onboarding_voice_record_action">Grabar mi voz</string>
+    <string name="onboarding_voice_import_action">Importar audio</string>
+    <string name="onboarding_voice_existing_count">Perfiles de voz creados: %1$d</string>
+    <string name="onboarding_voice_use_builtin">Usar voz incluida por ahora</string>
+
+    <string name="onboarding_languages_title">Idiomas de traducción offline</string>
+    <string name="onboarding_languages_subtitle">Descarga los idiomas que vayas a traducir sin conexión. Recomendamos empezar por Español e Inglés.</string>
+    <string name="onboarding_languages_recommended">Recomendados</string>
+    <string name="onboarding_languages_others">Otros idiomas soportados</string>
+    <string name="onboarding_languages_downloaded">Descargado</string>
+    <string name="onboarding_languages_downloading">Descargando…</string>
+    <string name="onboarding_languages_download">Descargar</string>
+
+    <string name="onboarding_keyboard_title">Activa Stood Keyboard</string>
+    <string name="onboarding_keyboard_subtitle">Habilita el teclado en los ajustes del sistema y selecciónalo para empezar a enviar audios traducidos desde WhatsApp, Telegram y cualquier app.</string>
+    <string name="onboarding_keyboard_step1">1. Activa Stood Keyboard en Ajustes del sistema</string>
+    <string name="onboarding_keyboard_step2">2. Selecciona Stood Keyboard como teclado activo</string>
+    <string name="onboarding_keyboard_all_set">¡Todo listo! Stood Keyboard ya está activo y seleccionado.</string>
 </resources>

@@ -72,14 +72,14 @@ Development is divided into **two sequential products**, organized into small, c
 - **Verification criteria:**
   - [x] Inside a WhatsApp or Telegram chat, type a Spanish sentence with Stood Keyboard, tap the translated voice button, and send the cloned-voice audio smoothly. *(On WhatsApp for Android, `ACTION_SEND` opens its chat picker `ExternalShareAlias` because it does not declare audio support in `commitContent`.)*
 
-### Phase 8: Onboarding, Model Management & Stability
+### ✅ Phase 8: Onboarding, Model Management & Stability *(Completed)*
 **Goal:** Ensure a clear first-run experience and rock-solid daily behavior.
 - **Deliverables:**
-  - Guided onboarding flow: microphone permission, enabling the keyboard in settings, initial `neutts-mini-1` check/download, and creating the first voice profile.
-  - Native engine memory management (background release, OOM prevention, clean cancellation of in-flight synthesis).
-  - Clear error messages and recovery when storage is low or a language pack is missing.
+  - [x] Guided onboarding flow: microphone permission, enabling the keyboard in settings, initial `neutts-mini-1` verification/extraction (`SHA256SUMS` + free space), and creating the first voice profile.
+  - [x] Native engine memory management (background release after 2 min idle or `onTrimMemory`/`onLowMemory`, OOM prevention, clean cancellation of in-flight synthesis).
+  - [x] Clear error messages and recovery when storage is low or a language pack is missing.
 - **Verification criteria:**
-  - A new user can complete first-time setup step by step without external docs, and the app withstands rapid app/keyboard switching without crashes.
+  - [x] A new user can complete first-time setup step by step without external docs, and the app withstands rapid app/keyboard switching without crashes.
 
 ### Phase 9: Internationalization (i18n) & UI Localization
 **Goal:** Translate the entire Stood Keyboard interface (app, onboarding, and keyboard) into the 8 target languages, using **English** as the default fallback when the device language is unsupported.

@@ -11,4 +11,5 @@ interface SettingsRepository {
     suspend fun setAllowMobileDataForModels(allow: Boolean)
     suspend fun setSourceLanguageCode(code: String?)
     suspend fun setTargetLanguageCode(code: String)
+    suspend fun setOnboardingCompleted(completed: Boolean)
 }

@@ -72,14 +72,14 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - [x] Desde una conversación en WhatsApp y Telegram, escribir una frase en español en Stood Keyboard, pulsar el botón de voz traducida y enviar el audio con la voz clonada sin fricción. *(En WhatsApp Android, `ACTION_SEND` abre su selector de chats `ExternalShareAlias` porque no declara soporte de audio en `commitContent`.)*
 
-### Fase 8: Onboarding, gestión del modelo y estabilidad
+### ✅ Fase 8: Onboarding, gestión del modelo y estabilidad *(Completada)*
 **Objetivo:** Garantizar una primera experiencia clara y un comportamiento robusto en uso diario.
 - **Entregables:**
-  - Flujo de onboarding guiado: permisos de micrófono, activación del teclado en ajustes, verificación/descarga inicial de `neutts-mini-1` y creación del primer perfil de voz.
-  - Gestión de memoria del motor nativo (liberación en segundo plano, prevención de OOM y cancelación limpia de síntesis en curso).
-  - Mensajes de error claros y recuperación ante falta de espacio o idioma no descargado.
+  - [x] Flujo de onboarding guiado: permisos de micrófono, activación del teclado en ajustes, verificación/extracción inicial de `neutts-mini-1` (`SHA256SUMS` + espacio libre) y creación del primer perfil de voz.
+  - [x] Gestión de memoria del motor nativo (liberación en segundo plano tras 2 min o `onTrimMemory`/`onLowMemory`, prevención de OOM y cancelación limpia de síntesis en curso).
+  - [x] Mensajes de error claros y recuperación ante falta de espacio o idioma no descargado.
 - **Criterios de verificación:**
-  - Un usuario nuevo puede completar la configuración inicial paso a paso sin consultar documentación externa, y la app resiste cambios rápidos de app/teclado sin crashes.
+  - [x] Un usuario nuevo puede completar la configuración inicial paso a paso sin consultar documentación externa, y la app resiste cambios rápidos de app/teclado sin crashes.
 
 ### Fase 9: Internacionalización (i18n) y localización de la interfaz
 **Objetivo:** Traducir toda la interfaz de Stood Keyboard (app, onboarding y teclado) a los 8 idiomas objetivo, usando **inglés** como idioma por defecto si el del dispositivo no está disponible.

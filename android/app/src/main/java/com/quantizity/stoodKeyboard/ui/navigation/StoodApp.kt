@@ -1,14 +1,20 @@
 package com.quantizity.stoodKeyboard.ui.navigation
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -19,10 +25,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.quantizity.stoodKeyboard.di.AppContainer
+import com.quantizity.stoodKeyboard.ime.ImeStatusChecker
 import com.quantizity.stoodKeyboard.ui.screens.home.HomeScreen
 import com.quantizity.stoodKeyboard.ui.screens.home.HomeViewModel
 import com.quantizity.stoodKeyboard.ui.screens.languages.LanguagesScreen
 import com.quantizity.stoodKeyboard.ui.screens.languages.LanguagesViewModel
+import com.quantizity.stoodKeyboard.ui.screens.onboarding.OnboardingScreen
+import com.quantizity.stoodKeyboard.ui.screens.onboarding.OnboardingViewModel
 import com.quantizity.stoodKeyboard.ui.screens.profiles.VoiceProfilesScreen
 import com.quantizity.stoodKeyboard.ui.screens.profiles.VoiceProfilesViewModel
 import com.quantizity.stoodKeyboard.ui.screens.settings.SettingsScreen
@@ -33,24 +42,18 @@ fun StoodApp(
     appContainer: AppContainer,
     modifier: Modifier = Modifier,
 ) {
-    val navController = rememberNavController()
-    val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentDestination = navBackStackEntry?.destination
-    val settingsViewModel: SettingsViewModel = viewModel(
-        factory = SettingsViewModel.factory(appContainer.settingsRepository),
+    val context = LocalContext.current
+    val loadedSettings by appContainer.settingsRepository.settings.collectAsStateWithLifecycle(
+        initialValue = null,
     )
-    val settings by settingsViewModel.uiState.collectAsStateWithLifecycle()
-    val homeViewModel: HomeViewModel = viewModel(
-        factory = HomeViewModel.factory(
-            ttsEngine = appContainer.ttsEngine,
-            audioFilePlayer = appContainer.audioFilePlayer,
-            voiceTranslationPipeline = appContainer.voiceTranslationPipeline,
-            voiceProfileRepository = appContainer.voiceProfileRepository,
-            settingsRepository = appContainer.settingsRepository,
-            builtInProfilesProvider = appContainer::loadBuiltInVoiceProfiles,
-        ),
-    )
-    val homeUiState by homeViewModel.uiState.collectAsStateWithLifecycle()
+    var showOnboardingManually by remember { mutableStateOf(false) }
+
+    val settingsSnapshot = loadedSettings
+    if (settingsSnapshot == null) {
+        Surface(modifier = modifier.fillMaxSize()) {}
+        return
+    }
+
     val voiceProfilesViewModel: VoiceProfilesViewModel = viewModel(
         factory = VoiceProfilesViewModel.factory(
             voiceProfileRepository = appContainer.voiceProfileRepository,
@@ -60,14 +63,98 @@ fun StoodApp(
             audioRecorder = appContainer.audioRecorder,
             audioFileDecoder = appContainer.audioFileDecoder,
             builtInProfilesProvider = appContainer::loadBuiltInVoiceProfiles,
+            storageSpaceChecker = appContainer.storageSpaceChecker,
+            onEngineActivity = appContainer.ttsEngineMemoryManager::notifyEngineActivity,
         ),
     )
     val voiceProfilesUiState by voiceProfilesViewModel.uiState.collectAsStateWithLifecycle()
+
+    val shouldShowOnboarding = !settingsSnapshot.onboardingCompleted || showOnboardingManually
+    if (shouldShowOnboarding) {
+        val onboardingViewModel: OnboardingViewModel = viewModel(
+            factory = OnboardingViewModel.factory(
+                settingsRepository = appContainer.settingsRepository,
+                modelStorage = appContainer.modelStorage,
+                storageSpaceChecker = appContainer.storageSpaceChecker,
+                voiceProfileRepository = appContainer.voiceProfileRepository,
+                builtInProfilesProvider = appContainer::loadBuiltInVoiceProfiles,
+                languageModelManager = appContainer.languageModelManager,
+                ttsEngine = appContainer.ttsEngine,
+                onCompletedCallback = {
+                    showOnboardingManually = false
+                },
+            ),
+        )
+        val onboardingUiState by onboardingViewModel.uiState.collectAsStateWithLifecycle()
+
+        OnboardingScreen(
+            uiState = onboardingUiState,
+            voiceProfilesUiState = voiceProfilesUiState,
+            onNextStep = onboardingViewModel::nextStep,
+            onPreviousStep = onboardingViewModel::previousStep,
+            onSkipStep = onboardingViewModel::skipCurrentStep,
+            onVerifyModel = onboardingViewModel::verifyAndPrepareModel,
+            onMicrophonePermissionResult = onboardingViewModel::onMicrophonePermissionResult,
+            onOpenRecorder = voiceProfilesViewModel::openRecorder,
+            onDismissRecorder = voiceProfilesViewModel::dismissRecorder,
+            onRecordingLanguageSelected = voiceProfilesViewModel::onRecordingLanguageSelected,
+            onRecordingTranscriptChanged = voiceProfilesViewModel::onRecordingTranscriptChanged,
+            onRecordingNameChanged = voiceProfilesViewModel::onRecordingNameChanged,
+            onStartRecording = voiceProfilesViewModel::startRecording,
+            onStopRecording = voiceProfilesViewModel::stopRecording,
+            onPreviewRecordedAudio = voiceProfilesViewModel::previewRecordedAudio,
+            onSaveRecordedProfile = voiceProfilesViewModel::saveRecordedProfile,
+            onImportFileSelected = voiceProfilesViewModel::onImportFileSelected,
+            onDismissImportDialog = voiceProfilesViewModel::dismissImportDialog,
+            onImportLanguageSelected = voiceProfilesViewModel::onImportLanguageSelected,
+            onImportTranscriptChanged = voiceProfilesViewModel::onImportTranscriptChanged,
+            onImportNameChanged = voiceProfilesViewModel::onImportNameChanged,
+            onPreviewImportedAudio = voiceProfilesViewModel::previewImportedAudio,
+            onSaveImportedProfile = voiceProfilesViewModel::saveImportedProfile,
+            onStopPlayback = voiceProfilesViewModel::stopPlayback,
+            onDownloadLanguage = onboardingViewModel::downloadLanguage,
+            onSetAllowMobileData = onboardingViewModel::setAllowMobileData,
+            onClearLanguageError = onboardingViewModel::clearLanguageError,
+            onRefreshImeStatus = {
+                onboardingViewModel.refreshImeStatus(ImeStatusChecker.getStatus(context))
+            },
+            onFinish = onboardingViewModel::completeOnboarding,
+            modifier = modifier,
+        )
+        return
+    }
+
+    val navController = rememberNavController()
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = navBackStackEntry?.destination
+    val settingsViewModel: SettingsViewModel = viewModel(
+        factory = SettingsViewModel.factory(
+            settingsRepository = appContainer.settingsRepository,
+            modelStorage = appContainer.modelStorage,
+            ttsEngine = appContainer.ttsEngine,
+        ),
+    )
+    val settings by settingsViewModel.uiState.collectAsStateWithLifecycle()
+    val modelCheckState by settingsViewModel.modelCheckState.collectAsStateWithLifecycle()
+    val homeViewModel: HomeViewModel = viewModel(
+        factory = HomeViewModel.factory(
+            ttsEngine = appContainer.ttsEngine,
+            audioFilePlayer = appContainer.audioFilePlayer,
+            voiceTranslationPipeline = appContainer.voiceTranslationPipeline,
+            voiceProfileRepository = appContainer.voiceProfileRepository,
+            settingsRepository = appContainer.settingsRepository,
+            builtInProfilesProvider = appContainer::loadBuiltInVoiceProfiles,
+            storageSpaceChecker = appContainer.storageSpaceChecker,
+            onEngineActivity = appContainer.ttsEngineMemoryManager::notifyEngineActivity,
+        ),
+    )
+    val homeUiState by homeViewModel.uiState.collectAsStateWithLifecycle()
     val languagesViewModel: LanguagesViewModel = viewModel(
         factory = LanguagesViewModel.factory(
             languageModelManager = appContainer.languageModelManager,
             translationService = appContainer.translationService,
             settingsRepository = appContainer.settingsRepository,
+            storageSpaceChecker = appContainer.storageSpaceChecker,
         ),
     )
     val languagesUiState by languagesViewModel.uiState.collectAsStateWithLifecycle()
@@ -186,6 +273,9 @@ fun StoodApp(
                 SettingsScreen(
                     settings = settings,
                     onThemeModeSelected = settingsViewModel::setThemeMode,
+                    modelCheckState = modelCheckState,
+                    onRerunOnboarding = { showOnboardingManually = true },
+                    onVerifyModel = settingsViewModel::verifyModelIntegrity,
                 )
             }
         }

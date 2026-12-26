@@ -88,4 +88,16 @@ class DataStoreSettingsRepositoryTest {
         repository.setSourceLanguageCode(null)
         assertEquals(null, repository.settings.first().sourceLanguageCode)
     }
+
+    @Test
+    fun `persists onboardingCompleted preference defaulting to false`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = createRepository(backgroundScope)
+
+        assertEquals(false, repository.settings.first().onboardingCompleted)
+        repository.setOnboardingCompleted(true)
+        assertEquals(true, repository.settings.first().onboardingCompleted)
+
+        repository.setOnboardingCompleted(false)
+        assertEquals(false, repository.settings.first().onboardingCompleted)
+    }
 }

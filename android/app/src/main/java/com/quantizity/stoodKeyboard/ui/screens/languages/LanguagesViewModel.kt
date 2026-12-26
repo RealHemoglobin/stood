@@ -3,8 +3,12 @@ package com.quantizity.stoodKeyboard.ui.screens.languages
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.quantizity.stoodKeyboard.domain.error.StoodErrorMapper
 import com.quantizity.stoodKeyboard.domain.model.SupportedLanguage
 import com.quantizity.stoodKeyboard.domain.repository.SettingsRepository
+import com.quantizity.stoodKeyboard.domain.storage.InsufficientStorageException
+import com.quantizity.stoodKeyboard.domain.storage.StorageRequirements
+import com.quantizity.stoodKeyboard.domain.storage.StorageSpaceChecker
 import com.quantizity.stoodKeyboard.domain.translation.LanguageModelManager
 import com.quantizity.stoodKeyboard.domain.translation.LanguagePackInfo
 import com.quantizity.stoodKeyboard.domain.translation.LanguagePackStatus
@@ -61,6 +65,7 @@ class LanguagesViewModel(
     private val languageModelManager: LanguageModelManager,
     private val translationService: TranslationService,
     private val settingsRepository: SettingsRepository,
+    private val storageSpaceChecker: StorageSpaceChecker? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -100,6 +105,16 @@ class LanguagesViewModel(
 
     fun downloadLanguage(language: SupportedLanguage) {
         val requireWifi = !_uiState.value.allowMobileDataForModels
+        storageSpaceChecker?.let { checker ->
+            val available = checker.getAvailableBytes()
+            if (available < StorageRequirements.LANGUAGE_MODEL_DOWNLOAD_BYTES) {
+                val mapped = StoodErrorMapper.mapThrowable(
+                    InsufficientStorageException(StorageRequirements.LANGUAGE_MODEL_DOWNLOAD_BYTES, available),
+                )
+                _uiState.update { it.copy(modelActionError = mapped.message, modelActionSuccess = null) }
+                return
+            }
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(modelActionError = null, modelActionSuccess = null) }
             val result = languageModelManager.downloadModel(
@@ -113,13 +128,17 @@ class LanguagesViewModel(
                     }
                 },
                 onFailure = { error ->
-                    val detail = error.message?.takeIf { it.isNotBlank() }
-                        ?: if (requireWifi) {
-                            "No se pudo descargar ${language.displayNameEs}. Comprueba tu conexión Wi-Fi o activa la descarga con datos móviles."
-                        } else {
-                            "No se pudo descargar ${language.displayNameEs}. Comprueba tu conexión a internet."
-                        }
-                    _uiState.update { it.copy(modelActionError = detail) }
+                    val defaultMsg = if (requireWifi) {
+                        "No se pudo descargar ${language.displayNameEs}. Comprueba tu conexión Wi-Fi o activa la descarga con datos móviles."
+                    } else {
+                        "No se pudo descargar ${language.displayNameEs}. Comprueba tu conexión a internet."
+                    }
+                    val mapped = StoodErrorMapper.mapThrowable(
+                        error = error,
+                        requireWifi = requireWifi,
+                        defaultMessage = defaultMsg,
+                    )
+                    _uiState.update { it.copy(modelActionError = mapped.message) }
                 },
             )
         }
@@ -296,6 +315,7 @@ class LanguagesViewModel(
             languageModelManager: LanguageModelManager,
             translationService: TranslationService,
             settingsRepository: SettingsRepository,
+            storageSpaceChecker: StorageSpaceChecker? = null,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -303,6 +323,7 @@ class LanguagesViewModel(
                     languageModelManager = languageModelManager,
                     translationService = translationService,
                     settingsRepository = settingsRepository,
+                    storageSpaceChecker = storageSpaceChecker,
                 ) as T
             }
         }

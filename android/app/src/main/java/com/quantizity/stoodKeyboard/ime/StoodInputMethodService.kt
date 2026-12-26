@@ -90,6 +90,8 @@ class StoodInputMethodService :
             imeConnection = imeConnection,
             keyboardAudioSender = audioSender,
             scope = serviceScope,
+            storageSpaceChecker = container.storageSpaceChecker,
+            onEngineActivity = container.ttsEngineMemoryManager::notifyEngineActivity,
         )
     }
 
@@ -148,6 +150,7 @@ class StoodInputMethodService :
 
     override fun onWindowShown() {
         super.onWindowShown()
+        (application as StoodApplication).container.ttsEngineMemoryManager.setImeVisible(true)
         window?.window?.decorView?.let(::attachViewTreeOwners)
         if (lifecycleRegistry.currentState < Lifecycle.State.STARTED) {
             lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
@@ -159,6 +162,7 @@ class StoodInputMethodService :
 
     override fun onWindowHidden() {
         super.onWindowHidden()
+        (application as StoodApplication).container.ttsEngineMemoryManager.setImeVisible(false)
         voiceController.onWindowHidden()
         if (lifecycleRegistry.currentState == Lifecycle.State.RESUMED) {
             lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
@@ -206,6 +210,7 @@ class StoodInputMethodService :
     }
 
     override fun onDestroy() {
+        (application as StoodApplication).container.ttsEngineMemoryManager.setImeVisible(false)
         voiceController.onDestroy()
         super.onDestroy()
         if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.CREATED)) {
@@ -213,6 +218,16 @@ class StoodInputMethodService :
         }
         store.clear()
         serviceScope.cancel()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        (application as StoodApplication).container.ttsEngineMemoryManager.onTrimMemory(level)
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        (application as StoodApplication).container.ttsEngineMemoryManager.onLowMemory()
     }
 
     private fun sendGeneratedAudio() {

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.quantizity.stoodKeyboard.audio.AudioFilePlayer
 import com.quantizity.stoodKeyboard.audio.AudioPlaybackState
+import com.quantizity.stoodKeyboard.domain.error.StoodErrorMapper
 import com.quantizity.stoodKeyboard.domain.model.SupportedLanguage
 import com.quantizity.stoodKeyboard.domain.model.VoiceProfile
 import com.quantizity.stoodKeyboard.domain.pipeline.GeneratedVoiceAudio
@@ -12,9 +13,13 @@ import com.quantizity.stoodKeyboard.domain.pipeline.PipelineStage
 import com.quantizity.stoodKeyboard.domain.pipeline.VoiceTranslationPipeline
 import com.quantizity.stoodKeyboard.domain.repository.SettingsRepository
 import com.quantizity.stoodKeyboard.domain.repository.VoiceProfileRepository
+import com.quantizity.stoodKeyboard.domain.storage.InsufficientStorageException
+import com.quantizity.stoodKeyboard.domain.storage.StorageRequirements
+import com.quantizity.stoodKeyboard.domain.storage.StorageSpaceChecker
 import com.quantizity.stoodKeyboard.domain.translation.TranslationException
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngine
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngineState
+import com.quantizity.stoodKeyboard.domain.tts.TtsErrorKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,7 +52,11 @@ data class HomeUiState(
         get() = sourceLanguage != null && sourceLanguage != targetLanguage && !isGenerating
 
     val canGenerate: Boolean
-        get() = engineState is TtsEngineState.Ready && inputText.isNotBlank() && !isGenerating
+        get() = (
+            engineState is TtsEngineState.Ready ||
+                engineState is TtsEngineState.Uninitialized ||
+                (engineState is TtsEngineState.Error && engineState.kind == TtsErrorKind.OUT_OF_MEMORY)
+            ) && inputText.isNotBlank() && !isGenerating
 
     val isCurrentAudioPlaying: Boolean
         get() {
@@ -67,6 +76,8 @@ class HomeViewModel(
     private val voiceProfileRepository: VoiceProfileRepository? = null,
     private val settingsRepository: SettingsRepository? = null,
     private val builtInProfilesProvider: () -> List<VoiceProfile> = { emptyList() },
+    private val storageSpaceChecker: StorageSpaceChecker? = null,
+    private val onEngineActivity: () -> Unit = {},
     autoInitialize: Boolean = true,
 ) : ViewModel() {
 
@@ -220,12 +231,31 @@ class HomeViewModel(
             }
             return
         }
-        if (current.engineState !is TtsEngineState.Ready || current.isGenerating) {
+        val canAutoReload = current.engineState is TtsEngineState.Uninitialized ||
+            (current.engineState is TtsEngineState.Error && current.engineState.kind == TtsErrorKind.OUT_OF_MEMORY)
+        if ((current.engineState !is TtsEngineState.Ready && !canAutoReload) || current.isGenerating) {
             return
+        }
+
+        storageSpaceChecker?.let { checker ->
+            val available = checker.getAvailableBytes()
+            if (available < StorageRequirements.AUDIO_GENERATION_BYTES) {
+                val mapped = StoodErrorMapper.mapThrowable(
+                    InsufficientStorageException(StorageRequirements.AUDIO_GENERATION_BYTES, available),
+                )
+                _uiState.update {
+                    it.copy(
+                        errorMessage = mapped.message,
+                        missingLanguagePacks = emptySet(),
+                    )
+                }
+                return
+            }
         }
 
         audioFilePlayer.stop()
         activeGenerationJob?.cancel()
+        onEngineActivity()
 
         val initialStage = if (current.requiresTranslation) {
             PipelineStage.TRANSLATING
@@ -243,6 +273,21 @@ class HomeViewModel(
                 )
             }
             try {
+                if (ttsEngine.state.value !is TtsEngineState.Ready) {
+                    ttsEngine.initialize()
+                    val postInit = ttsEngine.state.value
+                    if (postInit !is TtsEngineState.Ready) {
+                        val mapped = StoodErrorMapper.mapEngineState(postInit)
+                        _uiState.update {
+                            it.copy(
+                                currentStage = null,
+                                errorMessage = mapped.message,
+                                missingLanguagePacks = emptySet(),
+                            )
+                        }
+                        return@launch
+                    }
+                }
                 voiceTranslationPipeline.execute(
                     text = text,
                     sourceLanguage = current.sourceLanguage,
@@ -268,10 +313,14 @@ class HomeViewModel(
                         } else {
                             emptySet()
                         }
+                        val mapped = StoodErrorMapper.mapThrowable(
+                            error = error,
+                            defaultMessage = "No se pudo generar el audio.",
+                        )
                         _uiState.update {
                             it.copy(
                                 currentStage = null,
-                                errorMessage = error.message ?: "No se pudo generar el audio.",
+                                errorMessage = mapped.message,
                                 missingLanguagePacks = missingPacks,
                             )
                         }
@@ -331,6 +380,8 @@ class HomeViewModel(
             voiceProfileRepository: VoiceProfileRepository? = null,
             settingsRepository: SettingsRepository? = null,
             builtInProfilesProvider: () -> List<VoiceProfile> = { emptyList() },
+            storageSpaceChecker: StorageSpaceChecker? = null,
+            onEngineActivity: () -> Unit = {},
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -344,6 +395,8 @@ class HomeViewModel(
                     voiceProfileRepository = voiceProfileRepository,
                     settingsRepository = settingsRepository,
                     builtInProfilesProvider = builtInProfilesProvider,
+                    storageSpaceChecker = storageSpaceChecker,
+                    onEngineActivity = onEngineActivity,
                 ) as T
             }
         }

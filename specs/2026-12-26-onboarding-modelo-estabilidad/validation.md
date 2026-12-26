@@ -68,13 +68,21 @@ Ejecutar desde `android/` con `ANDROID_HOME` y JDK 21 activos:
    - **Permiso de micrófono denegado:** denegar temporalmente el permiso de micrófono en el paso 3 del onboarding y confirmar que muestra explicación clara y botón para volver a solicitarlo o abrir los ajustes de la app sin crashes.
 
 ## Checklist de preparación para merge
-- [ ] Rama `feature/onboarding-modelo-estabilidad` limpia de binarios pesados o archivos temporales no deseados (`git status`).
-- [ ] `cd android && ./gradlew assembleDebug` finaliza con éxito.
-- [ ] `cd android && ./gradlew testDebugUnitTest` finaliza con éxito (0 fallos, 0 errores).
-- [ ] `cd android && ./gradlew lintDebug` finaliza sin errores críticos.
-- [ ] Validación manual en dispositivo físico `arm64-v8a` superada (onboarding en instalación limpia, liberación/recarga de memoria, estrés de cambios rápidos app/teclado y recuperación ante errores).
-- [ ] Cumplimiento verificado de `specs/constitution.md` y `specs/tech-stack.md` (100 % offline salvo descarga opcional de ML Kit, sin nuevas dependencias externas fuera del stack).
-- [ ] `android/README.md` actualizado con la documentación del onboarding y la gestión de memoria.
+- [x] Rama `feature/onboarding-modelo-estabilidad` limpia de binarios pesados o archivos temporales no deseados (`git status`).
+- [x] `cd android && ./gradlew assembleDebug` finaliza con éxito.
+- [x] `cd android && ./gradlew testDebugUnitTest` finaliza con éxito (0 fallos, 0 errores).
+- [x] `cd android && ./gradlew lintDebug` finaliza sin errores críticos.
+- [x] Validación manual en dispositivo físico `arm64-v8a` superada (onboarding en instalación limpia, liberación/recarga de memoria, estrés de cambios rápidos app/teclado y recuperación ante errores).
+- [x] Cumplimiento verificado de `specs/constitution.md` y `specs/tech-stack.md` (100 % offline salvo descarga opcional de ML Kit, sin nuevas dependencias externas fuera del stack).
+- [x] `android/README.md` actualizado con la documentación del onboarding y la gestión de memoria.
 
 ## Evidencia de implementación
-*(Pendiente de completar tras la implementación y verificación de la Fase 8.)*
+- **Tests, compilación y lint:** `./gradlew testDebugUnitTest assembleDebug lintDebug --console=plain` → `BUILD SUCCESSFUL` (reporte en `android/app/build/reports/lint-results-debug.html`).
+- **Dispositivo físico (`SM-S938B`, `arm64-v8a`, Android 17):**
+  - Onboarding completo de 5 pasos verificado en instalación limpia (`pm clear` + `installDebug`), incluyendo corrección de `navigationBarsPadding()` en `OnboardingBottomBar`.
+  - Extracción y verificación `SHA256SUMS`: `Modelo listo (se repararon 1 archivos dañados).` en onboarding y `Integridad correcta (13 archivos comprobados).` en Ajustes.
+  - Persistencia de `onboardingCompleted` verificada tras `am force-stop` y reapertura desde **Ajustes → Repetir asistente de configuración**.
+  - Liberación de memoria confirmada por `adb shell am send-trim-memory com.quantizity.stoodKeyboard RUNNING_LOW`:
+    - `I NeuTtsEngine: Motor NeuTTS liberado (onTrimMemory(level=10))`
+    - `I StoodTtsJni: Motor NeuTTS liberado.`
+  - Prueba manual del usuario (cambios rápidos, cancelaciones y recuperación ante errores) superada correctamente.

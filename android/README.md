@@ -2,7 +2,7 @@
 
 > 🌐 **Idioma:** Español | [English](README.en.md)
 
-Proyecto Android de **Stood Keyboard** (Fase 7: voz traducida y envío directo desde el teclado `InputMethodService` + pipeline completo 100 % offline `Texto → Traducción ML Kit → Voz clonada NeuTTS Mini 1 → .m4a AAC-LC`).
+Proyecto Android de **Stood Keyboard** (Fase 8: onboarding guiado, verificación de integridad `SHA256SUMS` del modelo, gestión de memoria del motor nativo y recuperación ante errores).
 
 ## Requisitos
 - JDK 21 (`JAVA_HOME` apuntando a Java 21)
@@ -97,6 +97,22 @@ Desde la barra superior de **Stood Keyboard** puedes traducir el texto escrito e
      - `Intent.createChooser` como último fallback universal.
   5. Solo cuando el envío se lanza con éxito se limpia automáticamente el texto del campo de entrada; si cancelas, descartas o falla el envío, el texto escrito se conserva intacto.
 - **Ciclo de vida y privacidad:** en campos de contraseña el botón permanece deshabilitado y no se lee el contenido. Al ocultar o destruir el teclado se detiene cualquier reproducción de preescucha y se cancelan trabajos pendientes.
+
+## 7. Onboarding guiado, verificación del modelo y gestión de memoria (Fase 8)
+- **Asistente inicial de 5 pasos (`OnboardingScreen` / `OnboardingViewModel`):**
+  1. **Bienvenida y privacidad:** resumen 100 % local.
+  2. **Modelo y espacio:** comprobación de espacio libre (`StatFs` vía `StorageSpaceChecker`), extracción segura de `neutts-mini-1` y validación de integridad `SHA256SUMS` con reparación automática de archivos corruptos (sin dejar `.tmp` residuales).
+  3. **Micrófono y primer perfil (opcional):** solicitud guiada de `RECORD_AUDIO` (con enlace a Ajustes si se deniega permanentemente) y creación rápida de perfil o uso de voz integrada.
+  4. **Idiomas ML Kit (opcional):** descarga en 1 toque de idiomas recomendados (`ES`, `EN`) y resto de soportados.
+  5. **Activación del teclado:** estado en tiempo real con `ImeStatusChecker` (`ON_RESUME`) y accesos directos a Ajustes / selector de teclado.
+  - Se persiste mediante `onboardingCompleted` en `SettingsRepository` (DataStore) y puede volver a lanzarse desde **Ajustes → Configuración y mantenimiento → Repetir asistente de configuración**.
+- **Verificación de integridad desde Ajustes:** el botón **Verificar archivos del modelo** ejecuta la validación `SHA256SUMS` y repara archivos dañados automáticamente.
+- **Estabilidad y memoria del motor nativo (`NeuTtsEngine` + `TtsEngineMemoryManager`):**
+  - `release()` usa exclusión mutua segura y liberación diferida (`pendingRelease`): nunca destruye `nativeHandle` mientras una llamada JNI esté activa.
+  - Las operaciones soportan cancelación cooperativa sin bloquear `TtsEngineState` y capturan `OutOfMemoryError` liberando recursos de forma recuperable.
+  - `TtsEngineMemoryManager` coordina la visibilidad de `MainActivity` y `StoodInputMethodService`: libera automáticamente el motor tras **2 minutos** de inactividad con ambas superficies en segundo plano y ante eventos `onTrimMemory` / `onLowMemory` (limpiando también `.m4a` temporales antiguos).
+  - La siguiente síntesis en la app o en el teclado recarga `NeuTtsEngine` de forma transparente bajo demanda.
+- **Validaciones de espacio y errores unificados:** `StorageSpaceChecker` y `StoodErrorMapper` ofrecen mensajes claros y acciones directas de recuperación ante falta de espacio, memoria insuficiente, idioma no descargado o archivos del modelo faltantes.
 
 ## Estructura de paquetes
 Bajo `app/src/main/java/com/quantizity/stoodKeyboard/`:

@@ -30,4 +30,8 @@ class DataStoreSettingsRepository(
     override suspend fun setTargetLanguageCode(code: String) {
         preferencesDataSource.setTargetLanguageCode(code)
     }
+
+    override suspend fun setOnboardingCompleted(completed: Boolean) {
+        preferencesDataSource.setOnboardingCompleted(completed)
+    }
 }

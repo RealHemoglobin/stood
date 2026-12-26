@@ -28,6 +28,7 @@ class AppPreferencesDataSource(
             sourceLanguageCode = preferences[SOURCE_LANGUAGE_CODE_KEY],
             targetLanguageCode = preferences[TARGET_LANGUAGE_CODE_KEY]
                 ?: SupportedLanguage.EN.code,
+            onboardingCompleted = preferences[ONBOARDING_COMPLETED_KEY] ?: false,
         )
     }
 
@@ -69,11 +70,18 @@ class AppPreferencesDataSource(
         }
     }
 
+    suspend fun setOnboardingCompleted(completed: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[ONBOARDING_COMPLETED_KEY] = completed
+        }
+    }
+
     private companion object {
         val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
         val ACTIVE_VOICE_PROFILE_ID_KEY = stringPreferencesKey("active_voice_profile_id")
         val ALLOW_MOBILE_DATA_FOR_MODELS_KEY = booleanPreferencesKey("allow_mobile_data_for_models")
         val SOURCE_LANGUAGE_CODE_KEY = stringPreferencesKey("source_language_code")
         val TARGET_LANGUAGE_CODE_KEY = stringPreferencesKey("target_language_code")
+        val ONBOARDING_COMPLETED_KEY = booleanPreferencesKey("onboarding_completed")
     }
 }
