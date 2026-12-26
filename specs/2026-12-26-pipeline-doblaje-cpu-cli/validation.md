@@ -61,12 +61,42 @@
    - Una vez descargados los modelos en la caché local, repetir una ejecución sin acceso a red (o en modo offline de Hugging Face) para confirmar que el pipeline corre 100 % local sin peticiones externas.
 
 ## Checklist de preparación para merge
-- [ ] Rama `feature/pipeline-doblaje-cpu-cli` limpia de archivos temporales, `.venv` y pesos de modelos (`git status`).
-- [ ] `cd server && uv sync` finaliza sin errores.
-- [ ] `cd server && uv run pytest -v` pasa al 100 % (0 fallos).
-- [ ] Prueba E2E real en CPU (`en → es`) ejecutada con audio doblado audible y métricas por etapa/segmento registradas en la evidencia.
-- [ ] `server/README.md` actualizado con instrucciones claras de instalación, uso CLI y tests.
-- [ ] Cumplimiento verificado de `specs/constitution.md` (100 % local, CPU estándar) y `specs/tech-stack.md` (sin dependencias no aprobadas).
+- [x] Rama `feature/pipeline-doblaje-cpu-cli` limpia de archivos temporales, `.venv` y pesos de modelos (`git status`).
+- [x] `cd server && uv sync` finaliza sin errores.
+- [x] `cd server && uv run pytest -v` pasa al 100 % (0 fallos).
+- [x] Prueba E2E real en CPU (`en → es`) ejecutada con audio doblado generado y métricas por etapa/segmento registradas en la evidencia.
+- [x] `server/README.md` actualizado con instrucciones claras de instalación, uso CLI y tests.
+- [x] Cumplimiento verificado de `specs/constitution.md` (100 % local, CPU estándar) y `specs/tech-stack.md` (actualizado con `sentencepiece` y Silero VAD vía ONNX Runtime sin PyTorch/CUDA).
 
 ## Evidencia de implementación
-*(Pendiente de completar tras la implementación de la Fase 13.)*
+
+### 1. Entorno `uv` (CPU puro, sin PyTorch ni CUDA)
+- `cd server && uv sync` → **OK** (`CPython 3.12.16`, 33 paquetes instalados en 1.78 s).
+- `specs/tech-stack.md` actualizado tras validación del usuario para documentar `sentencepiece` (tokenizador ligero C++ para `ct2fast-opus-mt-*`) y Silero VAD ejecutado directamente sobre `silero_vad_v6.onnx` con `onnxruntime` + `numpy` (reutilizando el asset de `faster-whisper`).
+
+### 2. Tests unitarios y CLI
+- `cd server && uv run pytest -v` → **21 passed in 3.03s** (0 fallos, 0 warnings), cubriendo `audio`, `vad` (incluyendo *smoke test* real de `silero_vad_v6.onnx`), `translator`, `pipeline` y `cli`.
+- `cd server && uv run stood-dub --help` → **exit code 0**, todas las opciones documentadas presentes.
+
+### 3. Prueba E2E real en CPU (`en → es`)
+- Comando inicial (con descarga de modelos a caché local):
+  ```bash
+  cd server && uv run stood-dub ../android/.neutts-build/neutts/samples/jo.wav \
+    --source-lang en --target-lang es --whisper-model base \
+    --output out/dub_es.wav --report-json out/report.json
+  ```
+  - Resultado: **exit code 0**, `out/dub_es.wav` (14.77 s @ 24 kHz), referencia automática `[5.03s - 13.06s]`, `total = 15.640s` (incluyendo descarga inicial), latencia media por segmento = **2.821 s** (p95/max = 4.480 s).
+- Segunda ejecución **100 % offline** (`HF_HUB_OFFLINE=1`):
+  ```bash
+  cd server && HF_HUB_OFFLINE=1 uv run stood-dub ../android/.neutts-build/neutts/samples/jo.wav \
+    --source-lang en --target-lang es --whisper-model base \
+    --output out/dub_es_offline.wav --report-json out/report_offline.json
+  ```
+  - Resultado: **exit code 0**, `out/dub_es_offline.wav` (15.01 s @ 24 kHz).
+  - Tiempos por etapa: `decode=0.109s`, `vad=0.267s`, `ref_extract=3.985s`, `stt=1.600s`, `translate=1.354s`, `tts=1.648s`, `assemble=0.022s`, `total=8.983s`.
+  - Latencia por segmento: `seg 0 = 1.118s`, `seg 1 = 3.484s`, **media = 2.301s** (p95/max = 3.484s), dentro del objetivo de ~2–4 s en CPU estándar.
+
+### 4. Higiene de repositorio y observaciones
+- `git status --short`: únicamente `.gitignore`, `specs/tech-stack.md`, `specs/2026-12-26-pipeline-doblaje-cpu-cli/validation.md` y `server/` (sin `.venv`, sin cachés ni `server/out/`).
+- **Observación para Fase 14:** en el segmento 0 de `jo.wav` (`"So I just tried nophonic and I'm genuinely impressed. It's super responsive, it sounds clean."`), `ct2fast-opus-mt-en-es` tradujo solo la primera oración (`"Así que acabo de intentar nofónico y estoy realmente impresionado."`). Conviene dividir por oración antes de llamar a `translate()` en la siguiente fase.
+- **Validación manual:** confirmada en verde por el usuario (calidad vocal/traducción, prueba con entrada de vídeo y `--ref-audio`). Fase 13 marcada como completada en `specs/roadmap.md` y `specs/roadmap.en.md`.

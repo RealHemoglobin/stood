@@ -124,14 +124,14 @@ Development is divided into **two sequential products**, organized into small, c
 
 ## Block B — Product 2: Stood Dub (Chromium Extension + Local PC Server)
 
-### Phase 13: Local CPU Dubbing Pipeline (CLI/Offline)
+### ✅ Phase 13: Local CPU Dubbing Pipeline (CLI/Offline) *(Completed)*
 **Goal:** Validate quality and latency of the full CPU dubbing pipeline before building the networked server.
 - **Deliverables:**
-  - Python project managed with `uv`.
-  - Modular CPU pipeline: `silero-vad` (voice segmentation) → `faster-whisper` (STT) → local translation (`CTranslate2`/Opus-MT) → automatic speaker voice reference extraction → `neutts-mini-1` (cloned TTS).
-  - CLI script that processes a test audio/video file and reports per-stage timings.
+  - [x] Python project managed with `uv` (`server/`, Python 3.12, no PyTorch or CUDA).
+  - [x] Modular CPU pipeline: `PyAV` → Silero VAD ONNX (`silero_vad_v6.onnx`) → automatic speaker voice reference extraction (5–10 s) → `faster-whisper` (`int8`) → local translation (`CTranslate2` + `ct2fast-opus-mt-*` + `sentencepiece`) → `neutts-mini-1` (cloned TTS).
+  - [x] CLI script (`stood-dub`) processing audio/video files and reporting per-stage timings (console and `--report-json`).
 - **Verification criteria:**
-  - Processing an English clip on a standard CPU outputs Spanish dubbed audio preserving the original speaker's timbre with measured per-segment latency (~2–4 s).
+  - [x] Processing an English clip (`jo.wav`, 13.06 s) on a standard CPU in 100% offline mode (`HF_HUB_OFFLINE=1`) outputs Spanish dubbed audio preserving the original speaker's timbre with **2.301 s mean** per-segment latency (`seg 0 = 1.118 s`, `seg 1 = 3.484 s`). *(21/21 `pytest` tests green; manual checks confirmed by user.)*
 
 ### Phase 14: Local FastAPI Server + Streaming WebSocket
 **Goal:** Expose the local pipeline as a low-latency service ready to receive live browser audio.

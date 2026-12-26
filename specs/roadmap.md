@@ -124,14 +124,14 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 
 ## Bloque B — Producto 2: Stood Dub (Extensión Chromium + Servidor Local PC)
 
-### Fase 13: Pipeline local de doblaje en CPU (CLI/Offline)
+### ✅ Fase 13: Pipeline local de doblaje en CPU (CLI/Offline) *(Completada)*
 **Objetivo:** Validar la calidad y latencia del pipeline completo de doblaje en CPU antes de construir el servidor en red.
 - **Entregables:**
-  - Proyecto Python gestionado con `uv`.
-  - Pipeline modular en CPU: `silero-vad` (segmentación de voz) → `faster-whisper` (STT) → traducción local (`CTranslate2`/Opus-MT) → extracción automática de muestra de voz del locutor → `neutts-mini-1` (TTS clonado).
-  - Script CLI que procesa un archivo de audio/vídeo de prueba y reporta tiempos por etapa.
+  - [x] Proyecto Python gestionado con `uv` (`server/`, Python 3.12, sin PyTorch ni CUDA).
+  - [x] Pipeline modular en CPU: `PyAV` → Silero VAD ONNX (`silero_vad_v6.onnx`) → extracción automática de muestra de voz del locutor (5–10 s) → `faster-whisper` (`int8`) → traducción local (`CTranslate2` + `ct2fast-opus-mt-*` + `sentencepiece`) → `neutts-mini-1` (TTS clonado).
+  - [x] Script CLI (`stood-dub`) que procesa archivos de audio/vídeo y reporta tiempos por etapa (consola y `--report-json`).
 - **Criterios de verificación:**
-  - Al procesar un clip en inglés en CPU estándar, genera un audio doblado en español manteniendo el timbre del locutor original y con latencia total por segmento medida (~2–4 s).
+  - [x] Al procesar un clip en inglés (`jo.wav`, 13,06 s) en CPU estándar en modo 100 % offline (`HF_HUB_OFFLINE=1`), genera audio doblado en español manteniendo el timbre del locutor original y con latencia total por segmento medida de **2,301 s de media** (`seg 0 = 1,118 s`, `seg 1 = 3,484 s`). *(21/21 tests `pytest` en verde; pruebas manuales validadas por el usuario.)*
 
 ### Fase 14: Servidor local FastAPI + WebSocket en streaming
 **Objetivo:** Exponer el pipeline local como un servicio de baja latencia listo para recibir audio en vivo desde el navegador.

@@ -39,3 +39,13 @@ android/.neutts-build/
 *.gguf
 *.mtv
 *.wav
+
+# Python / Stood Dub server
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+server/out/
+server/models/
+server/.cache/

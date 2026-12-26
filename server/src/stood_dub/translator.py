@@ -1,0 +1,216 @@
+"""Extensible local CPU translation using CTranslate2 + Opus-MT (ct2fast) + SentencePiece."""
+
+from __future__ import annotations
+
+import os
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable
+
+SUPPORTED_LANGUAGES: tuple[str, ...] = (
+    "en",
+    "es",
+    "fr",
+    "de",
+    "pt",
+    "it",
+    "zh",
+    "ja",
+    "ko",
+)
+
+# Direct preconverted CTranslate2 Opus-MT repositories for the 9 NeuTTS Mini languages.
+# Pairs not directly listed pivot automatically through English ("en") when possible.
+DEFAULT_MODEL_REGISTRY: dict[tuple[str, str], str] = {
+    ("en", "es"): "michaelfeil/ct2fast-opus-mt-en-es",
+    ("es", "en"): "michaelfeil/ct2fast-opus-mt-es-en",
+    ("en", "fr"): "michaelfeil/ct2fast-opus-mt-en-fr",
+    ("fr", "en"): "michaelfeil/ct2fast-opus-mt-fr-en",
+    ("en", "de"): "michaelfeil/ct2fast-opus-mt-en-de",
+    ("de", "en"): "michaelfeil/ct2fast-opus-mt-de-en",
+    ("en", "it"): "michaelfeil/ct2fast-opus-mt-en-it",
+    ("it", "en"): "michaelfeil/ct2fast-opus-mt-it-en",
+    ("en", "zh"): "michaelfeil/ct2fast-opus-mt-en-zh",
+    ("zh", "en"): "michaelfeil/ct2fast-opus-mt-zh-en",
+    ("en", "ja"): "michaelfeil/ct2fast-opus-mt-en-jap",
+    ("ja", "en"): "michaelfeil/ct2fast-opus-mt-jap-en",
+    ("en", "pt"): "michaelfeil/ct2fast-opus-mt-tc-big-en-pt",
+    ("pt", "en"): "michaelfeil/ct2fast-opus-mt-mul-en",
+    ("en", "ko"): "michaelfeil/ct2fast-opus-mt-tc-big-en-ko",
+    ("ko", "en"): "michaelfeil/ct2fast-opus-mt-ko-en",
+    ("es", "fr"): "michaelfeil/ct2fast-opus-mt-es-fr",
+    ("fr", "es"): "michaelfeil/ct2fast-opus-mt-fr-es",
+    ("es", "de"): "michaelfeil/ct2fast-opus-mt-es-de",
+    ("de", "es"): "michaelfeil/ct2fast-opus-mt-de-es",
+    ("es", "it"): "michaelfeil/ct2fast-opus-mt-es-it",
+    ("it", "es"): "michaelfeil/ct2fast-opus-mt-it-es",
+}
+
+
+class UnsupportedLanguagePairError(ValueError):
+    """Raised when a translation pair cannot be routed directly or via English pivot."""
+
+
+@dataclass(frozen=True, slots=True)
+class TranslationPlan:
+    """Sequence of model hops required to translate from source to target."""
+
+    hops: tuple[tuple[str, str], ...]
+
+    @property
+    def is_passthrough(self) -> bool:
+        return len(self.hops) == 0
+
+
+def normalize_lang(code: str) -> str:
+    """Normalize a BCP-47 tag (e.g. 'en-US') to its 2-letter base code."""
+    return code.strip().lower().split("-", 1)[0].split("_", 1)[0]
+
+
+def resolve_route(
+    source_lang: str,
+    target_lang: str,
+    registry: dict[tuple[str, str], str] | None = None,
+) -> TranslationPlan:
+    """Resolve a direct, passthrough, or English-pivoted translation plan."""
+    reg = DEFAULT_MODEL_REGISTRY if registry is None else registry
+    src = normalize_lang(source_lang)
+    tgt = normalize_lang(target_lang)
+
+    if src == tgt:
+        return TranslationPlan(hops=())
+    if (src, tgt) in reg:
+        return TranslationPlan(hops=((src, tgt),))
+    if src != "en" and tgt != "en" and (src, "en") in reg and ("en", tgt) in reg:
+        return TranslationPlan(hops=((src, "en"), ("en", tgt)))
+
+    raise UnsupportedLanguagePairError(
+        f"No local Opus-MT route found for '{src}' -> '{tgt}'."
+    )
+
+
+class _CT2PairModel:
+    """Native CTranslate2 + SentencePiece runner for a single Opus-MT pair."""
+
+    def __init__(
+        self,
+        model_dir: Path,
+        *,
+        cpu_threads: int = 0,
+        compute_type: str = "int8",
+        beam_size: int = 2,
+    ) -> None:
+        import ctranslate2
+        import sentencepiece as spm
+
+        self._beam_size = beam_size
+        self._translator = ctranslate2.Translator(
+            str(model_dir),
+            device="cpu",
+            compute_type=compute_type,
+            intra_threads=cpu_threads,
+        )
+        self._sp_src = spm.SentencePieceProcessor(model_file=str(model_dir / "source.spm"))
+        self._sp_tgt = spm.SentencePieceProcessor(model_file=str(model_dir / "target.spm"))
+
+    def translate(self, text: str) -> str:
+        tokens = self._sp_src.encode(text, out_type=str) + ["</s>"]
+        result = self._translator.translate_batch(
+            [tokens],
+            beam_size=self._beam_size,
+            max_decoding_length=256,
+        )[0]
+        out_tokens = result.hypotheses[0]
+        if "</s>" in out_tokens:
+            out_tokens = out_tokens[: out_tokens.index("</s>")]
+        return self._sp_tgt.decode(out_tokens).strip()
+
+
+ModelLoader = Callable[[tuple[str, str], str], object]
+
+
+class LocalTranslator:
+    """Extensible CTranslate2 + Opus-MT translator with on-demand local caching."""
+
+    def __init__(
+        self,
+        *,
+        models_dir: str | Path | None = None,
+        cpu_threads: int = 0,
+        compute_type: str = "int8",
+        beam_size: int = 2,
+        registry: dict[tuple[str, str], str] | None = None,
+        model_loader: ModelLoader | None = None,
+    ) -> None:
+        self.models_dir = Path(models_dir) if models_dir is not None else None
+        self.cpu_threads = cpu_threads
+        self.compute_type = compute_type
+        self.beam_size = beam_size
+        self.registry = dict(DEFAULT_MODEL_REGISTRY if registry is None else registry)
+        self._model_loader = model_loader
+        self._loaded: dict[tuple[str, str], object] = {}
+
+    def plan(self, source_lang: str, target_lang: str) -> TranslationPlan:
+        return resolve_route(source_lang, target_lang, self.registry)
+
+    def _download_model(self, repo_id: str) -> Path:
+        from huggingface_hub import snapshot_download
+
+        kwargs: dict[str, object] = {
+            "repo_id": repo_id,
+            "allow_patterns": [
+                "model.bin",
+                "config.json",
+                "shared_vocabulary.txt",
+                "source.spm",
+                "target.spm",
+                "vocab.json",
+            ],
+        }
+        if self.models_dir is not None:
+            cache_dir = self.models_dir / "translation"
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            kwargs["cache_dir"] = str(cache_dir)
+        if os.environ.get("HF_HUB_OFFLINE") in ("1", "true", "True"):
+            kwargs["local_files_only"] = True
+
+        return Path(snapshot_download(**kwargs))
+
+    def _get_pair_model(self, pair: tuple[str, str]):
+        if pair not in self._loaded:
+            repo_id = self.registry[pair]
+            if self._model_loader is not None:
+                self._loaded[pair] = self._model_loader(pair, repo_id)
+            else:
+                model_dir = self._download_model(repo_id)
+                self._loaded[pair] = _CT2PairModel(
+                    model_dir,
+                    cpu_threads=self.cpu_threads,
+                    compute_type=self.compute_type,
+                    beam_size=self.beam_size,
+                )
+        return self._loaded[pair]
+
+    def translate(self, text: str, source_lang: str, target_lang: str) -> str:
+        """Translate text from source_lang to target_lang using local CTranslate2 models."""
+        cleaned = text.strip()
+        if not cleaned:
+            return ""
+
+        route = self.plan(source_lang, target_lang)
+        if route.is_passthrough:
+            return cleaned
+
+        current = cleaned
+        for hop in route.hops:
+            model = self._get_pair_model(hop)
+            current = model.translate(current)
+        return current.strip()
+
+    def translate_with_timing(
+        self, text: str, source_lang: str, target_lang: str
+    ) -> tuple[str, float]:
+        t0 = time.perf_counter()
+        translated = self.translate(text, source_lang, target_lang)
+        return translated, time.perf_counter() - t0

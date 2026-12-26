@@ -53,9 +53,9 @@
 ### Servidor Local PC (Windows y Linux)
 - **Lenguaje y gestión de entorno:** **Python 3.11+** gestionado con **`uv`** (instalación rápida y reproducible en Windows y Linux).
 - **Servidor y transporte:** **FastAPI** + **Uvicorn** (endpoints REST de estado/configuración + WebSocket bidireccional).
-- **Detección de voz (VAD):** **Silero VAD** (ONNX Runtime en CPU) para segmentar frases de forma natural sin cortar palabras.
+- **Detección de voz (VAD):** **Silero VAD** (`silero_vad.onnx` ejecutado directamente con **ONNX Runtime** en CPU + `numpy`, reutilizando el asset ONNX empaquetado con `faster-whisper` para evitar PyTorch/CUDA) para segmentar frases de forma natural sin cortar palabras.
 - **Transcripción (STT) en CPU:** **`faster-whisper`** (motor CTranslate2 en CPU con modelos cuantizados `int8`, ej. `tiny` / `base` / `small` según equipo).
-- **Traducción local en CPU:** **CTranslate2 + modelos MarianMT / Opus-MT** (o wrapper equivalente sobre CTranslate2, compartiendo runtime ligero en CPU).
+- **Traducción local en CPU:** **CTranslate2 + modelos MarianMT / Opus-MT** (modelos preconvertidos `ct2fast-opus-mt-*` en `int8` con **`sentencepiece`** ligero para tokenización/destokenización, sin PyTorch ni `transformers`).
 - **Síntesis y Clonación (TTS) en CPU:** librería oficial **`neutts`** (`NeuTTSMini` sobre `neutts-mini-1`).
 - **Utilidades de audio:** `numpy` y `soundfile` / `av` (PyAV) para remuestreo y codificación de chunks.
 
