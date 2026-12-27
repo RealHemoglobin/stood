@@ -15,9 +15,8 @@ param(
 $ErrorActionPreference = "Stop"
 
 # ID oficial de Chrome Web Store (32 caracteres a-p).
-# Dejalo vacio hasta crear el borrador en CWS o sobrescribelo via la variable de entorno
-# STOOD_DUB_CWS_EXTENSION_ID.
-$DefaultCwsExtensionId = ""
+# Puede sobrescribirse via la variable de entorno STOOD_DUB_CWS_EXTENSION_ID.
+$DefaultCwsExtensionId = "hagifkhmcbjidpbpakoakenodaedcpkb"
 $CwsExtensionId = if ($env:STOOD_DUB_CWS_EXTENSION_ID) { $env:STOOD_DUB_CWS_EXTENSION_ID.Trim() } else { $DefaultCwsExtensionId }
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path

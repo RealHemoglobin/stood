@@ -186,9 +186,9 @@ else:
 # Optionally bake the Chrome Web Store ID into the release packages without touching git files.
 if cws_id:
     replacements = [
-        (dst_dir / "src" / "stood_dub" / "native_host_register.py", r'DEFAULT_CWS_EXTENSION_ID = ""', f'DEFAULT_CWS_EXTENSION_ID = "{cws_id}"'),
-        (dst_dir / "scripts" / "install.sh", r'DEFAULT_CWS_EXTENSION_ID=""', f'DEFAULT_CWS_EXTENSION_ID="{cws_id}"'),
-        (dst_dir / "scripts" / "install.ps1", r'\$DefaultCwsExtensionId = ""', f'$DefaultCwsExtensionId = "{cws_id}"'),
+        (dst_dir / "src" / "stood_dub" / "native_host_register.py", r'DEFAULT_CWS_EXTENSION_ID = "[^"]*"', f'DEFAULT_CWS_EXTENSION_ID = "{cws_id}"'),
+        (dst_dir / "scripts" / "install.sh", r'DEFAULT_CWS_EXTENSION_ID="[^"]*"', f'DEFAULT_CWS_EXTENSION_ID="{cws_id}"'),
+        (dst_dir / "scripts" / "install.ps1", r'\$DefaultCwsExtensionId = "[^"]*"', f'$DefaultCwsExtensionId = "{cws_id}"'),
     ]
     for path, pattern, repl in replacements:
         if path.is_file():
@@ -233,8 +233,12 @@ elif [[ -d "${INSTALLER_DIR}/cmd/stood-dub-installer" ]]; then
   COMMON_LDFLAGS="-s -w"
   COMMON_LDFLAGS+=" -X github.com/RealHemoglobin/stood/installer/internal/config.AppVersion=${VERSION}"
   COMMON_LDFLAGS+=" -X github.com/RealHemoglobin/stood/installer/internal/config.DefaultRepo=${REPO}"
-  COMMON_LDFLAGS+=" -X github.com/RealHemoglobin/stood/installer/internal/config.DefaultCWSExtensionID=${CWS_EXT_ID}"
-  COMMON_LDFLAGS+=" -X github.com/RealHemoglobin/stood/installer/internal/config.DefaultCWSURL=${CWS_URL}"
+  if [[ -n "${CWS_EXT_ID}" ]]; then
+    COMMON_LDFLAGS+=" -X github.com/RealHemoglobin/stood/installer/internal/config.DefaultCWSExtensionID=${CWS_EXT_ID}"
+  fi
+  if [[ -n "${CWS_URL}" ]]; then
+    COMMON_LDFLAGS+=" -X github.com/RealHemoglobin/stood/installer/internal/config.DefaultCWSURL=${CWS_URL}"
+  fi
 
   echo "[3/4] Validando y compilando instalador gráfico Linux (${INSTALLER_LINUX_BIN})..."
   (

@@ -8,9 +8,8 @@ UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 UNIT_FILE="${UNIT_DIR}/stood-dub.service"
 
 # ID oficial de Chrome Web Store (32 caracteres a-p).
-# Déjalo vacío hasta publicar el borrador en CWS o sobrescríbelo mediante la variable de entorno
-# STOOD_DUB_CWS_EXTENSION_ID.
-DEFAULT_CWS_EXTENSION_ID=""
+# Puede sobrescribirse mediante la variable de entorno STOOD_DUB_CWS_EXTENSION_ID.
+DEFAULT_CWS_EXTENSION_ID="hagifkhmcbjidpbpakoakenodaedcpkb"
 STOOD_DUB_CWS_EXTENSION_ID="${STOOD_DUB_CWS_EXTENSION_ID:-$DEFAULT_CWS_EXTENSION_ID}"
 
 SKIP_MODELS=0

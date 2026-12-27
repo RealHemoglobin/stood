@@ -21,10 +21,9 @@ HOST_DESCRIPTION = "Stood Dub local server lifecycle controller"
 MANIFEST_FILENAME = f"{HOST_NAME}.json"
 EXTENSION_ID_RE = re.compile(r"^[a-p]{32}$")
 
-# Paste the 32-character Chrome Web Store extension ID here once the draft listing
-# is created in the Chrome Web Store Developer Dashboard (e.g. "abcdefghijklmnopabcdefghijklmnop").
-# It can also be supplied via the STOOD_DUB_CWS_EXTENSION_ID environment variable.
-DEFAULT_CWS_EXTENSION_ID = ""
+# Official 32-character Chrome Web Store extension ID for Stood Dub.
+# Can be overridden via the STOOD_DUB_CWS_EXTENSION_ID environment variable.
+DEFAULT_CWS_EXTENSION_ID = "hagifkhmcbjidpbpakoakenodaedcpkb"
 
 
 def get_default_cws_extension_id() -> str | None:

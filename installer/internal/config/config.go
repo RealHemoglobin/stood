@@ -12,7 +12,7 @@ import (
 var (
 	AppVersion            = "1.0.0"
 	DefaultRepo           = "RealHemoglobin/stood"
-	DefaultCWSExtensionID = ""
+	DefaultCWSExtensionID = "hagifkhmcbjidpbpakoakenodaedcpkb"
 	DefaultCWSURL         = ""
 )
 

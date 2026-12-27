@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * Audit Manifest V3 compliance of extension/dist/ and package a clean
  * Chrome Web Store production zip in extension/release/.

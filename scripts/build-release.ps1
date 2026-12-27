@@ -200,9 +200,9 @@ else:
 # Optionally bake the Chrome Web Store ID into the release packages without touching git files.
 if cws_id:
     replacements = [
-        (dst_dir / "src" / "stood_dub" / "native_host_register.py", r'DEFAULT_CWS_EXTENSION_ID = ""', f'DEFAULT_CWS_EXTENSION_ID = "{cws_id}"'),
-        (dst_dir / "scripts" / "install.sh", r'DEFAULT_CWS_EXTENSION_ID=""', f'DEFAULT_CWS_EXTENSION_ID="{cws_id}"'),
-        (dst_dir / "scripts" / "install.ps1", r'\$DefaultCwsExtensionId = ""', f'$DefaultCwsExtensionId = "{cws_id}"'),
+        (dst_dir / "src" / "stood_dub" / "native_host_register.py", r'DEFAULT_CWS_EXTENSION_ID = "[^"]*"', f'DEFAULT_CWS_EXTENSION_ID = "{cws_id}"'),
+        (dst_dir / "scripts" / "install.sh", r'DEFAULT_CWS_EXTENSION_ID="[^"]*"', f'DEFAULT_CWS_EXTENSION_ID="{cws_id}"'),
+        (dst_dir / "scripts" / "install.ps1", r'\$DefaultCwsExtensionId = "[^"]*"', f'$DefaultCwsExtensionId = "{cws_id}"'),
     ]
     for path, pattern, repl in replacements:
         if path.is_file():
@@ -277,9 +277,13 @@ with zipfile.ZipFile(windows_zip_path, "w", compression=zipfile.ZIP_DEFLATED, co
             Write-Host "[3/4] Compilando instalador gráfico Windows ($WinInstallerName)..." -ForegroundColor Yellow
             $ldflags = "-H=windowsgui -s -w" +
                 " -X github.com/RealHemoglobin/stood/installer/internal/config.AppVersion=$Version" +
-                " -X github.com/RealHemoglobin/stood/installer/internal/config.DefaultRepo=$Repo" +
-                " -X github.com/RealHemoglobin/stood/installer/internal/config.DefaultCWSExtensionID=$CwsExtensionId" +
-                " -X github.com/RealHemoglobin/stood/installer/internal/config.DefaultCWSURL=$CwsUrl"
+                " -X github.com/RealHemoglobin/stood/installer/internal/config.DefaultRepo=$Repo"
+            if ($CwsExtensionId) {
+                $ldflags += " -X github.com/RealHemoglobin/stood/installer/internal/config.DefaultCWSExtensionID=$CwsExtensionId"
+            }
+            if ($CwsUrl) {
+                $ldflags += " -X github.com/RealHemoglobin/stood/installer/internal/config.DefaultCWSURL=$CwsUrl"
+            }
 
             Push-Location $InstallerDir
             $prevCgo = $env:CGO_ENABLED
@@ -333,9 +337,13 @@ fi
                 $wslOutFile = (& wsl @wslBaseArgs -- wslpath -a ((Join-Path $OutDir $LinuxInstallerName) -replace '\\', '/')).Trim()
                 $wslLdflags = "-s -w" +
                     " -X github.com/RealHemoglobin/stood/installer/internal/config.AppVersion=$Version" +
-                    " -X github.com/RealHemoglobin/stood/installer/internal/config.DefaultRepo=$Repo" +
-                    " -X github.com/RealHemoglobin/stood/installer/internal/config.DefaultCWSExtensionID=$CwsExtensionId" +
-                    " -X github.com/RealHemoglobin/stood/installer/internal/config.DefaultCWSURL=$CwsUrl"
+                    " -X github.com/RealHemoglobin/stood/installer/internal/config.DefaultRepo=$Repo"
+                if ($CwsExtensionId) {
+                    $wslLdflags += " -X github.com/RealHemoglobin/stood/installer/internal/config.DefaultCWSExtensionID=$CwsExtensionId"
+                }
+                if ($CwsUrl) {
+                    $wslLdflags += " -X github.com/RealHemoglobin/stood/installer/internal/config.DefaultCWSURL=$CwsUrl"
+                }
 
                 $wslScriptWin = Join-Path $TempRoot "build_linux_installer.sh"
                 $wslScriptContent = @"
