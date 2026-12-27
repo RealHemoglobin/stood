@@ -578,6 +578,46 @@ h1 {
   color: var(--text-muted);
 }
 
+.btn-link-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  background: transparent;
+  border-color: currentColor;
+  color: inherit;
+}
+
+.btn-link-outline:hover {
+  background: rgba(185, 28, 28, 0.08);
+}
+
+.server-download-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.settings-link {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--teal-700);
+  text-decoration: none;
+}
+
+.settings-link:hover {
+  text-decoration: underline;
+}
+
+.version-badge {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
 .footer {
   text-align: center;
   font-size: 10.5px;

@@ -7,6 +7,12 @@ STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/stood-dub"
 UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 UNIT_FILE="${UNIT_DIR}/stood-dub.service"
 
+# ID oficial de Chrome Web Store (32 caracteres a-p).
+# Déjalo vacío hasta publicar el borrador en CWS o sobrescríbelo mediante la variable de entorno
+# STOOD_DUB_CWS_EXTENSION_ID.
+DEFAULT_CWS_EXTENSION_ID=""
+STOOD_DUB_CWS_EXTENSION_ID="${STOOD_DUB_CWS_EXTENSION_ID:-$DEFAULT_CWS_EXTENSION_ID}"
+
 SKIP_MODELS=0
 NO_SERVICE=0
 NO_TRANSLATION_PAIR=0
@@ -246,6 +252,10 @@ else
   echo "            Para iniciarlo manualmente: ${SCRIPT_DIR}/start.sh"
 fi
 
+if [[ -n "${STOOD_DUB_CWS_EXTENSION_ID}" ]]; then
+  EXTENSION_IDS=("${STOOD_DUB_CWS_EXTENSION_ID}" "${EXTENSION_IDS[@]}")
+fi
+
 if [[ ${#EXTENSION_IDS[@]} -gt 0 ]]; then
   REGISTER_ARGS=()
   for ext_id in "${EXTENSION_IDS[@]}"; do
@@ -256,7 +266,8 @@ if [[ ${#EXTENSION_IDS[@]} -gt 0 ]]; then
     echo "[Stood Dub] Aviso: no se pudo registrar el Native Messaging Host. Puedes reintentar con: ${SCRIPT_DIR}/register-native-host.sh <EXTENSION_ID>" >&2
 else
   echo ""
-  echo "[Stood Dub] Nota: no se indicó --extension-id; el control de arranque/parada desde la extensión aún no está registrado."
+  echo "[Stood Dub] Nota: no se indicó --extension-id ni hay STOOD_DUB_CWS_EXTENSION_ID configurado."
+  echo "            El control de arranque/parada desde la extensión aún no está registrado."
   echo "            Cuando cargues la extensión en Chrome/Brave/Edge, copia su ID desde chrome://extensions (o Ajustes del popup) y ejecuta:"
   echo "            ${SCRIPT_DIR}/register-native-host.sh <EXTENSION_ID>"
 fi

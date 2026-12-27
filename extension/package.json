@@ -1,6 +1,6 @@
 {
   "name": "stood-dub-extension",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Chromium Manifest V3 extension for local real-time video dubbing with Stood Dub Server.",
@@ -9,7 +9,9 @@
     "build": "vite build && vite build --config vite.content.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "audit:manifest": "node scripts/package-extension.mjs --audit-only",
+    "package": "npm run typecheck && npm run test && npm run build && node scripts/package-extension.mjs"
   },
   "devDependencies": {
     "@types/chrome": "^0.0.312",

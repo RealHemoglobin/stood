@@ -2,6 +2,7 @@ import {
   clampSyncOffsetMs,
   loadSettings,
   saveSettings,
+  SERVER_RELEASES_URL,
   validateLocalServerUrl,
   type ExtensionSettings,
   type SyncMode,
@@ -67,6 +68,11 @@ const serverMeta = document.getElementById("serverMeta") as HTMLElement;
 const extensionIdCode = document.getElementById("extensionIdCode") as HTMLElement;
 const copyExtIdBtn = document.getElementById("copyExtIdBtn") as HTMLButtonElement;
 const nativeHostStatusText = document.getElementById("nativeHostStatusText") as HTMLElement;
+const downloadServerLink = document.getElementById("downloadServerLink") as HTMLAnchorElement;
+const downloadServerSettingsLink = document.getElementById(
+  "downloadServerSettingsLink",
+) as HTMLAnchorElement;
+const extensionVersionLabel = document.getElementById("extensionVersionLabel") as HTMLSpanElement;
 
 let currentTab: chrome.tabs.Tab | null = null;
 let currentSettings: ExtensionSettings | null = null;
@@ -626,6 +632,10 @@ async function init(): Promise<void> {
   serverUrlInput.value = settings.serverUrl;
   autoStartToggle.checked = settings.autoStartServer;
   extensionIdCode.textContent = chrome.runtime.id || "(sin ID)";
+  downloadServerLink.href = SERVER_RELEASES_URL;
+  downloadServerSettingsLink.href = SERVER_RELEASES_URL;
+  const manifestVersion = chrome.runtime.getManifest?.().version;
+  extensionVersionLabel.textContent = manifestVersion ? `v${manifestVersion}` : "";
 
   renderServerControlUI();
   renderSessionState();

@@ -21,6 +21,19 @@ HOST_DESCRIPTION = "Stood Dub local server lifecycle controller"
 MANIFEST_FILENAME = f"{HOST_NAME}.json"
 EXTENSION_ID_RE = re.compile(r"^[a-p]{32}$")
 
+# Paste the 32-character Chrome Web Store extension ID here once the draft listing
+# is created in the Chrome Web Store Developer Dashboard (e.g. "abcdefghijklmnopabcdefghijklmnop").
+# It can also be supplied via the STOOD_DUB_CWS_EXTENSION_ID environment variable.
+DEFAULT_CWS_EXTENSION_ID = ""
+
+
+def get_default_cws_extension_id() -> str | None:
+    """Return the configured Chrome Web Store extension ID if present and valid."""
+    raw = os.environ.get("STOOD_DUB_CWS_EXTENSION_ID", DEFAULT_CWS_EXTENSION_ID).strip()
+    if not raw:
+        return None
+    return validate_extension_id(raw)
+
 
 def validate_extension_id(raw: str) -> str:
     """Normalize and validate a 32-character Chromium extension ID."""
@@ -469,10 +482,14 @@ def main(argv: list[str] | None = None) -> int:
             mode = "register"
             raw_ids = list(args.positional_ids) + list(args.extension_ids)
             ext_ids = parse_extension_ids(raw_ids)
+            default_cws_id = get_default_cws_extension_id()
+            if default_cws_id and default_cws_id not in ext_ids:
+                ext_ids.insert(0, default_cws_id)
             if not ext_ids:
                 raise ValueError(
-                    "Debes indicar al menos un ID de extensión (--extension-id <ID> o posicional). "
-                    "Puedes copiarlo desde chrome://extensions o desde Ajustes del popup de Stood Dub."
+                    "Debes indicar al menos un ID de extensión (--extension-id <ID> o posicional), "
+                    "o configurar STOOD_DUB_CWS_EXTENSION_ID. Puedes copiar el ID desde "
+                    "chrome://extensions o desde Ajustes del popup de Stood Dub."
                 )
             if is_windows:
                 result = register_windows(ext_ids, merge=not args.replace)

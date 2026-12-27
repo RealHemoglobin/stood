@@ -17,6 +17,7 @@ export interface ExtensionSettings {
 }
 
 export const DEFAULT_SERVER_URL = "http://127.0.0.1:8765";
+export const SERVER_RELEASES_URL = "https://github.com/RealHemoglobin/stood/releases/latest";
 
 export const DEFAULT_SETTINGS: Readonly<ExtensionSettings> = {
   serverUrl: DEFAULT_SERVER_URL,

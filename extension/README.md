@@ -11,7 +11,7 @@ Extensión **Manifest V3** para navegadores basados en Chromium (Chrome, Brave, 
 - Node.js 20+ y `npm`.
 - El servidor local de `../server/` en ejecución (`stood-dub-server`).
 
-## Instalación, validación y build
+## Instalación, validación y empaquetado (Chrome Web Store)
 
 ```bash
 cd extension
@@ -19,9 +19,27 @@ npm install
 npm run typecheck
 npm run test
 npm run build
+npm run audit:manifest   # Audita Manifest V3, permisos y ausencia de archivos de desarrollo
+npm run package          # typecheck + test + build + auditoría + zip de producción
 ```
 
-El resultado de producción se genera en `extension/dist/` listo para cargar como extensión descomprimida.
+El resultado de producción se genera en:
+- `extension/dist/` — listo para cargar como extensión descomprimida.
+- `extension/release/stood-dub-extension-v1.0.0.zip` — paquete limpio con `manifest.json` en la raíz, listo para subir al **Chrome Web Store Developer Dashboard**.
+
+Para generar de una vez el `.zip` de la extensión, los paquetes Linux (`.tar.gz`) y Windows (`.zip`) del servidor y `SHA256SUMS.txt`:
+```bash
+./scripts/build-release.sh
+```
+
+### Publicación en Chrome Web Store y fijado del ID
+1. Sube `extension/release/stood-dub-extension-v1.0.0.zip` como borrador en el panel de desarrolladores de Chrome Web Store.
+2. Usa los textos y gráficos preparados en `specs/chrome-web-store-assets/`:
+   - `chrome-web-store-listing.md` (ficha ES/EN y notas para revisores).
+   - `permission-justifications.md` (propósito único y justificaciones por permiso).
+   - `PRIVACY_POLICY.md` / [`docs/privacy-stood-dub.md`](../docs/privacy-stood-dub.md).
+   - `icon-128x128.png`, `promo-small-440x280-{es,en}.png` y `screenshots/` (`1280x800`).
+3. Copia el ID de 32 caracteres (`a-p`) que Google asigne al borrador y pégalo en `DEFAULT_CWS_EXTENSION_ID` (en `server/src/stood_dub/native_host_register.py`, `server/scripts/install.sh` y `server/scripts/install.ps1`) o en la variable de repositorio de GitHub `STOOD_DUB_CWS_EXTENSION_ID` antes de crear el tag `v1.0.0`.
 
 ## Cargar en Chrome, Brave o Edge
 

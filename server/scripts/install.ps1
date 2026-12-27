@@ -14,6 +14,12 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# ID oficial de Chrome Web Store (32 caracteres a-p).
+# Dejalo vacio hasta crear el borrador en CWS o sobrescribelo via la variable de entorno
+# STOOD_DUB_CWS_EXTENSION_ID.
+$DefaultCwsExtensionId = ""
+$CwsExtensionId = if ($env:STOOD_DUB_CWS_EXTENSION_ID) { $env:STOOD_DUB_CWS_EXTENSION_ID.Trim() } else { $DefaultCwsExtensionId }
+
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ServerDir = Split-Path -Parent $ScriptDir
 $StateDir = Join-Path $env:LOCALAPPDATA "StoodDub"
@@ -173,16 +179,27 @@ if ($installService) {
     Write-Host "            Para iniciarlo manualmente: `"$ScriptDir\start.bat`""
 }
 
-if ($ExtensionId.Count -gt 0) {
+$EffectiveExtensionIds = @()
+if (-not [string]::IsNullOrWhiteSpace($CwsExtensionId)) {
+    $EffectiveExtensionIds += $CwsExtensionId
+}
+foreach ($extId in $ExtensionId) {
+    if (-not [string]::IsNullOrWhiteSpace($extId) -and $EffectiveExtensionIds -notcontains $extId) {
+        $EffectiveExtensionIds += $extId
+    }
+}
+
+if ($EffectiveExtensionIds.Count -gt 0) {
     Write-Host "[Stood Dub] Registrando Native Messaging Host para control desde la extension..."
     try {
-        & (Join-Path $ScriptDir "register-native-host.ps1") -ExtensionId $ExtensionId
+        & (Join-Path $ScriptDir "register-native-host.ps1") -ExtensionId $EffectiveExtensionIds
     } catch {
         Write-Warning "No se pudo registrar el Native Messaging Host ($($_.Exception.Message)). Reintenta con: `"$ScriptDir\register-native-host.bat`" <EXTENSION_ID>"
     }
 } else {
     Write-Host ""
-    Write-Host "[Stood Dub] Nota: no se indico -ExtensionId; el control de arranque/parada desde la extension aun no esta registrado."
+    Write-Host "[Stood Dub] Nota: no se indico -ExtensionId ni hay STOOD_DUB_CWS_EXTENSION_ID configurado."
+    Write-Host "            El control de arranque/parada desde la extension aun no esta registrado."
     Write-Host "            Cuando cargues la extension en Chrome/Brave/Edge, copia su ID desde chrome://extensions (o Ajustes del popup) y ejecuta:"
     Write-Host "            `"$ScriptDir\register-native-host.bat`" <EXTENSION_ID>"
 }

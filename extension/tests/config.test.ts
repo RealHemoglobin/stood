@@ -4,6 +4,7 @@ import {
   clampVolume,
   isValidSyncMode,
   sanitizeSettings,
+  SERVER_RELEASES_URL,
   toWebSocketDubUrl,
   validateLocalServerUrl,
 } from "../src/shared/config";
@@ -80,5 +81,9 @@ describe("sanitizeSettings & clampVolume", () => {
     expect(clampSyncOffsetMs(240)).toBe(200);
     expect(clampSyncOffsetMs(-260)).toBe(-300);
     expect(clampSyncOffsetMs(Number.NaN)).toBe(0);
+  });
+
+  it("exposes the official GitHub Releases URL for downloading the local server", () => {
+    expect(SERVER_RELEASES_URL).toBe("https://github.com/RealHemoglobin/stood/releases/latest");
   });
 });

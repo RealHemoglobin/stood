@@ -27,6 +27,14 @@ No requiere PyTorch, CUDA, GPU dedicada ni APIs en la nube. Escucha exclusivamen
 
 ## Instalación en 1 paso
 
+### Desde GitHub Releases (recomendado para usuarios)
+Descarga el paquete correspondiente desde **[GitHub Releases](https://github.com/RealHemoglobin/stood/releases/latest)**:
+- **Linux:** descomprime `stood-dub-server-v1.0.0-linux.tar.gz` y ejecuta `./scripts/install.sh`.
+- **Windows:** descomprime `stood-dub-server-v1.0.0-windows.zip` y haz doble clic en `scripts\install.bat`.
+- Verifica la integridad con `sha256sum -c SHA256SUMS.txt`.
+
+> **ID fijo de Chrome Web Store:** `native_host_register.py`, `install.sh` e `install.ps1` incluyen la constante configurable `DEFAULT_CWS_EXTENSION_ID` / variable de entorno `STOOD_DUB_CWS_EXTENSION_ID`. Cuando se publique el borrador en Chrome Web Store y se asigne el ID de 32 caracteres (`a-p`), los instaladores registrarán automáticamente el Native Messaging Host en 1 clic sin pasar `--extension-id` (manteniendo compatibilidad con `--extension-id` para desarrollo unpacked).
+
 ### Linux (`bash` + `systemd --user`)
 
 ```bash

@@ -138,3 +138,83 @@ def test_register_and_unregister_windows_mocked_winreg(tmp_path: Path) -> None:
     assert len(removed["removed_keys"]) == 3
     assert len(removed["removed_files"]) == 2
     assert store == {}
+
+
+def test_cws_extension_id_env_registers_without_cli_arg(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    cws_id = "c" * 32
+    monkeypatch.setenv("STOOD_DUB_CWS_EXTENSION_ID", cws_id)
+    captured: dict[str, object] = {}
+
+    def fake_register_linux(ids: list[str], *, merge: bool, all_browsers: bool) -> dict[str, object]:
+        captured["ids"] = ids
+        captured["merge"] = merge
+        return {
+            "ok": True,
+            "platform": "linux",
+            "host_name": reg.HOST_NAME,
+            "wrapper_path": str(tmp_path / "wrapper.sh"),
+            "extension_ids": ids,
+            "allowed_origins": [f"chrome-extension://{i}/" for i in ids],
+            "browsers": {"chrome": str(tmp_path / "manifest.json")},
+        }
+
+    monkeypatch.setattr(reg, "register_linux", fake_register_linux)
+    monkeypatch.setattr(reg.sys, "platform", "linux")
+
+    exit_code = reg.main(["--json"])
+    assert exit_code == 0
+    assert captured["ids"] == [cws_id]
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["extension_ids"] == [cws_id]
+
+
+def test_cws_extension_id_combines_with_unpacked_id(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    cws_id = "d" * 32
+    monkeypatch.setenv("STOOD_DUB_CWS_EXTENSION_ID", cws_id)
+    captured: dict[str, object] = {}
+
+    def fake_register_linux(ids: list[str], *, merge: bool, all_browsers: bool) -> dict[str, object]:
+        captured["ids"] = ids
+        return {
+            "ok": True,
+            "platform": "linux",
+            "host_name": reg.HOST_NAME,
+            "wrapper_path": str(tmp_path / "wrapper.sh"),
+            "extension_ids": ids,
+            "allowed_origins": [f"chrome-extension://{i}/" for i in ids],
+            "browsers": {"chrome": str(tmp_path / "manifest.json")},
+        }
+
+    monkeypatch.setattr(reg, "register_linux", fake_register_linux)
+    monkeypatch.setattr(reg.sys, "platform", "linux")
+
+    exit_code = reg.main(["--extension-id", ID_A, "--json"])
+    assert exit_code == 0
+    assert captured["ids"] == [cws_id, ID_A]
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["allowed_origins"] == [
+        f"chrome-extension://{cws_id}/",
+        f"chrome-extension://{ID_A}/",
+    ]
+
+
+def test_empty_cws_id_without_cli_arg_fails_with_helpful_message(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.delenv("STOOD_DUB_CWS_EXTENSION_ID", raising=False)
+    monkeypatch.setattr(reg, "DEFAULT_CWS_EXTENSION_ID", "")
+
+    exit_code = reg.main(["--json"])
+    assert exit_code == 2
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["ok"] is False
+    assert "STOOD_DUB_CWS_EXTENSION_ID" in payload["error"]

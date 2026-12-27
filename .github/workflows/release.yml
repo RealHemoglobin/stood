@@ -1,0 +1,94 @@
+name: Stood Dub Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publicar GitHub Release (desmarcar para dry-run)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    env:
+      STOOD_DUB_CWS_EXTENSION_ID: ${{ vars.STOOD_DUB_CWS_EXTENSION_ID }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: "server/uv.lock"
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: "extension/package-lock.json"
+
+      - name: Validate shell scripts syntax
+        run: bash -n server/scripts/*.sh scripts/*.sh
+
+      - name: Test Stood Dub Server
+        working-directory: server
+        run: |
+          uv sync --frozen --dev || uv sync --dev
+          uv run pytest -v
+
+      - name: Install extension dependencies
+        working-directory: extension
+        run: npm ci
+
+      - name: Build release artifacts
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [[ "${GITHUB_REF_TYPE}" != "tag" ]]; then
+            VERSION="$(python3 -c 'import json; print(json.load(open("extension/public/manifest.json"))["version"])')"
+          fi
+          ./scripts/build-release.sh "${VERSION}"
+          echo "RELEASE_VERSION=${VERSION}" >> "${GITHUB_ENV}"
+          (cd dist-release && sha256sum -c SHA256SUMS.txt)
+
+      - name: Upload release artifacts as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: stood-dub-release-v${{ env.RELEASE_VERSION }}
+          path: dist-release/*
+
+      - name: Publish GitHub Release
+        if: github.event_name == 'push' || inputs.publish_release == true
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist-release/stood-dub-extension-v${{ env.RELEASE_VERSION }}.zip
+            dist-release/stood-dub-server-v${{ env.RELEASE_VERSION }}-linux.tar.gz
+            dist-release/stood-dub-server-v${{ env.RELEASE_VERSION }}-windows.zip
+            dist-release/SHA256SUMS.txt
+          generate_release_notes: true
+          body: |
+            ## Instalación rápida en 1 clic — Stood Dub v${{ env.RELEASE_VERSION }}
+
+            1. **Extensión Chromium:** instala Stood Dub desde Chrome Web Store (o descomprime `stood-dub-extension-v${{ env.RELEASE_VERSION }}.zip` y cárgalo en `chrome://extensions`).
+            2. **Servidor local en CPU:**
+               - **Windows:** descarga `stood-dub-server-v${{ env.RELEASE_VERSION }}-windows.zip`, descomprime y haz doble clic en `scripts\install.bat`.
+               - **Linux:** descarga `stood-dub-server-v${{ env.RELEASE_VERSION }}-linux.tar.gz`, descomprime y ejecuta `./scripts/install.sh`.
+
+            Verifica la integridad de los archivos con `sha256sum -c SHA256SUMS.txt`.
+            Política de privacidad: [docs/privacy-stood-dub.md](https://github.com/RealHemoglobin/stood/blob/main/docs/privacy-stood-dub.md).

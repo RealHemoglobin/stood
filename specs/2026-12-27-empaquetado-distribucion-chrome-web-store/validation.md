@@ -91,4 +91,23 @@
 - [ ] `README.md`, `README.en.md`, `extension/README.md` y `server/README.md` actualizados.
 
 ## Evidencias de implementación
-*(A rellenar durante la implementación y validación de la Fase 19.)*
+- **Tests servidor (`cd server && uv run pytest -v`):** **65 passed** en 35.52 s (incluyendo los 3 nuevos tests de `STOOD_DUB_CWS_EXTENSION_ID` en `test_native_host_register.py`).
+- **Sintaxis y permisos de scripts shell (`bash -n server/scripts/*.sh scripts/*.sh`):** código de salida `0`; todos los scripts (`scripts/build-release.sh`, `server/scripts/install.sh`, `register-native-host.sh`, `start.sh`, `stop.sh`, `uninstall.sh`) tienen permiso `+x`.
+- **Extensión (`cd extension && npm run typecheck && npm run test && npm run package`):**
+  - `tsc --noEmit`: 0 errores.
+  - `vitest run`: **9 archivos, 50 tests passed** (incluyendo `tests/manifest-audit.test.ts` y test de `SERVER_RELEASES_URL`).
+  - Auditoría MV3: `[OK] Manifest V3 audit passed: Stood Dub v1.0.0 (16 files in dist/)`.
+  - Paquete generado: `extension/release/stood-dub-extension-v1.0.0.zip` (`45.5 KB`, 19 entradas con `manifest.json` en raíz, sin `.map` ni tests).
+- **Release unificado (`./scripts/build-release.sh`):**
+  - `stood-dub-extension-v1.0.0.zip` (`46K`)
+  - `stood-dub-server-v1.0.0-linux.tar.gz` (`123K`) — sin `.venv`, `__pycache__` ni caches.
+  - `stood-dub-server-v1.0.0-windows.zip` (`143K`)
+  - `SHA256SUMS.txt`: los 3 artefactos verificados `OK` con `sha256sum -c`.
+- **Activos gráficos Chrome Web Store (`scripts/generate-cws-assets.py`):**
+  - `specs/chrome-web-store-assets/icon-128x128.png`: `128x128`
+  - `specs/chrome-web-store-assets/promo-small-440x280-es.png`: `440x280`
+  - `specs/chrome-web-store-assets/promo-small-440x280-en.png`: `440x280`
+  - `specs/chrome-web-store-assets/screenshots/screenshot-{1-popup,2-sync,3-privacy}-1280x800.png`: `1280x800`
+- **Workflow GitHub Actions (`.github/workflows/release.yml`):** YAML validado (`YAML OK` con `yaml.safe_load`).
+- **Higiene Git (`git status --short`):** sin artefactos de `dist-release/` ni `extension/release/` rastreados.
+- **No verificado en esta sesión (requiere entorno interactivo/manual del usuario):** carga manual del `.zip` descomprimido en Chromium Linux (`chrome://extensions`), pruebas manuales en Brave/Edge/Windows y subida del borrador al Chrome Web Store Developer Dashboard.

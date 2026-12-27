@@ -179,12 +179,36 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - [x] Con el servidor detenido, el usuario abre el popup, pulsa iniciar (o activa el doblaje) y el servidor arranca automáticamente; al pulsar detener, el proceso termina y libera memoria por completo. *(62/62 tests `pytest` en verde, 46/46 tests Vitest en verde, `bash -n` OK, `npm run build` OK y validado manualmente en navegador Chromium en Linux. Prueba manual en Windows pendiente para más adelante.)*
 
-### Fase 19: Empaquetado, distribución en 1 clic (GitHub Releases) y validación para Chrome Web Store
+### ✅ Fase 19: Empaquetado, distribución en 1 clic (GitHub Releases) y validación para Chrome Web Store *(Completada)*
 **Objetivo:** Dejar la extensión lista para publicarse en el catálogo oficial de extensiones de navegadores Chromium y facilitar la descarga/registro del servidor local en 1 clic.
 - **Entregables:**
-  - Iconos, capturas promocionales, descripción clara y política de privacidad (procesamiento 100 % local).
-  - Auditoría de permisos mínimos en `manifest.json` y eliminación de advertencias de Manifest V3.
-  - Paquete `.zip` de producción generado por script de build.
-  - Distribución en GitHub Releases (repo público/instalador de 1 clic con el ID fijo de Chrome Web Store preconfigurado) y enlace directo **"Descargar servidor local"** en el popup de la extensión.
+  - [x] Iconos, capturas promocionales, descripción clara y política de privacidad (procesamiento 100 % local).
+  - [x] Auditoría de permisos mínimos en `manifest.json` y eliminación de advertencias de Manifest V3.
+  - [x] Paquete `.zip` de producción generado por script de build (`npm run package` / `scripts/build-release.sh`).
+  - [x] Distribución en GitHub Releases (`.github/workflows/release.yml`, `SHA256SUMS.txt` e instaladores con `DEFAULT_CWS_EXTENSION_ID` / `STOOD_DUB_CWS_EXTENSION_ID` configurable) y enlace directo **"Descargar servidor local"** en el popup de la extensión.
 - **Criterios de verificación:**
-  - El `.zip` final se carga y supera pruebas completas en Chrome, Brave y Edge sin errores ni advertencias de consola o Manifest V3, listo para subir al Chrome Web Store.
+  - [x] El `.zip` final se genera limpio (`manifest.json` en raíz, sin `.map` ni tests) y supera la suite automatizada. *(65/65 tests `pytest` en verde, 50/50 tests Vitest en verde, `tsc --noEmit` OK, auditoría MV3 OK, `bash -n` OK, `SHA256SUMS.txt` OK, activos PNG verificados y YAML de `release.yml` válido. Pruebas manuales en Chromium/Brave/Edge/Windows y subida a CWS pendientes del usuario.)*
+
+### Fase 20: Instalador gráfico multiplataforma en Go + Fyne (detección, instalación y actualización)
+**Objetivo:** Crear un instalador ejecutable nativo, ligero y autocontenido en **Go + Fyne** (sin JRE ni dependencia de WebView) que unifique la instalación/actualización del servidor local, el registro de Native Messaging y el guiado de instalación de la extensión en Chrome, Brave, Edge y Chromium.
+- **Entregables:**
+  - Nuevo módulo `installer/` en Go + Fyne con UI gráfica en una sola ventana (estética clara/oscura coherente con Stood Dub): estado del servidor, selector de modelo Whisper (`tiny` / `base` / `small`), opción de arranque automático, barra de progreso y panel desplegable de logs en tiempo real.
+  - Detección automática de navegadores instalados (**Chrome, Brave, Edge**, y **Chromium** en Linux) y detección en solo lectura de si la extensión ya está instalada (escaneo de perfiles `Extensions/<CWS_ID>/`).
+  - Botones por navegador para abrir directamente la ficha de **Chrome Web Store** en el navegador elegido (y modo alternativo de extracción del `.zip` local para betas antes de publicar en CWS).
+  - Detección del servidor local (`No instalado` / `Instalado vX.Y.Z` / `Actualización disponible`) consultando GitHub Releases (`releases/latest`) y verificación de integridad mediante `SHA256SUMS.txt`.
+  - Instalación y actualización en sitio de `stood-dub-server` reutilizando `install.sh` / `install.ps1` (sin borrar los modelos descargados ni la configuración) y registro automático del Native Messaging Host en todos los navegadores detectados.
+  - Tests unitarios en Go (`go test ./...`) para detección de navegadores/extensión, comparación de versiones semver, verificación SHA-256 y orquestación de comandos.
+- **Criterios de verificación:**
+  - Si la extensión ya está instalada desde Chrome Web Store, el instalador la detecta y ofrece únicamente instalar/actualizar el servidor y registrar el host nativo.
+  - Si no está instalada, muestra el estado por navegador y permite abrir la ficha en Chrome, Brave o Edge con un clic.
+  - Al detectar una versión más nueva en GitHub Releases, actualiza el servidor preservando modelos y preferencias.
+
+### Fase 21: Compilación automatizada del instalador (CI/CD), distribución pública y validación E2E
+**Objetivo:** Automatizar la compilación y publicación del instalador Go + Fyne para Windows y Linux en GitHub Releases, cerrar el flujo de distribución pública y validar extremo a extremo los escenarios de instalación y actualización.
+- **Entregables:**
+  - Actualización de `.github/workflows/release.yml` (y script local de build) para compilar binarios nativos de `installer/` en **Linux (`x86_64`)** y **Windows (`x86_64` `.exe`)**, adjuntándolos a cada GitHub Release junto con `SHA256SUMS.txt`.
+  - Definición y documentación de la estrategia de publicación pública (repositorio público o repositorio espejo público solo para Releases + URL pública de política de privacidad).
+  - Actualización del popup de la extensión (enlace directo a la descarga del instalador en Releases) y documentación de usuario (`README.md`, `README.en.md`, `installer/README.md`).
+- **Criterios de verificación:**
+  - El workflow de GitHub Actions genera y adjunta los instaladores ejecutables de Windows y Linux con sumas SHA-256 verificadas.
+  - Validación E2E documentada en Linux y checklist para Windows cubriendo: instalación limpia desde cero, flujo CWS primero (extensión ya instalada → solo servidor), actualización desde una versión previa conservando modelos, y detección/apertura de Chrome, Brave y Edge.

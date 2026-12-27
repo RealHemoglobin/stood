@@ -53,3 +53,7 @@ server/.cache/
 # Chromium extension build outputs & dependencies
 extension/node_modules/
 extension/dist/
+extension/release/
+
+# Unified release artifacts
+dist-release/
