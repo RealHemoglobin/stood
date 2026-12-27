@@ -212,3 +212,50 @@ Development is divided into **two sequential products**, organized into small, c
 - **Verification criteria:**
   - GitHub Actions builds and attaches Windows and Linux installer binaries with verified SHA-256 checksums.
   - Documented E2E validation on Linux and Windows checklist covering clean install, CWS-first flow (extension already detected → server only), in-place update preserving models, and Chrome/Brave/Edge detection and launch.
+
+---
+
+### Exploration & Evolution — High-Quality GPU Profiles (Adaptive Server)
+
+> The following phases extend **Stood Dub** while keeping the extension workflow unchanged and the lightweight CPU profile as the baseline option, adding hardware detection on the server side to offer higher-quality open-source GPU models (downloadable with no tokens or gated approvals), trading slightly higher latency (10–20 s) for substantially better audio fidelity compensated via video synchronization.
+
+### Phase 22: Research, Benchmark & Selection of High-Quality Open-Source GPU Models (No Tokens)
+**Goal:** Evaluate anonymously downloadable open-source models (no `HF_TOKEN`, no gated access forms, permissive licenses) for GPU transcription (STT), AI translation, and zero-shot voice-cloning TTS, validating quality gains and defining hardware tiers before server integration.
+- **Deliverables:**
+  - Comparative matrix and reproducible CLI proofs of concept on shared reference clips measuring audio quality, voice-cloning fidelity, translation naturalness, VRAM/RAM usage, disk footprint, permissive licensing (MIT / Apache 2.0), and 100% anonymous downloads for:
+    - **GPU STT:** `faster-whisper` (`large-v3-turbo` / `large-v3` in `float16` / `int8_float16`).
+    - **Local AI Translation:** non-gated GGUF / CTranslate2 open models (e.g. `Qwen3` / `Qwen2.5-Instruct`, `TranslateGemma`, `HY-MT`, or `NLLB-200-distilled-1.3B`), evaluating rolling context from previous sentences for idioms and conversational coherence.
+    - **Zero-Shot Voice-Cloning GPU TTS:** multilingual open-weight candidates requiring no token (e.g. `Qwen3-TTS`, `Chatterbox Multilingual`, `Fun-CosyVoice 3` / `CosyVoice 2`, `ZONOS3-Mini`).
+  - Formal server hardware tiers (e.g. **Lightweight CPU** no GPU / `< 6 GB VRAM`, **Balanced GPU** `6–8 GB VRAM`, and **High-Quality GPU** `≥ 12 GB VRAM`) and acceleration strategy (NVIDIA CUDA plus evaluation of Vulkan/ROCm).
+  - Approved update proposal for `specs/tech-stack.md` (and `specs/tech-stack.en.md`) with the selected runtimes and models.
+- **Verification criteria:**
+  - Benchmark report with A/B audio comparisons (current CPU profile vs. GPU candidates), per-stage timings within the target budget (≤ 10–20 s total latency), measured VRAM footprint, and verified clean downloads without Hugging Face credentials or tokens.
+
+### Phase 23: Automatic Hardware Detection & Multi-Profile Server Architecture (`server/`)
+**Goal:** Add automatic hardware detection to the local server and decouple STT, translation, and TTS engines into pluggable backends supporting both the lightweight CPU profile and the new High-Quality GPU profiles.
+- **Deliverables:**
+  - Hardware detection module (`CPU`, `RAM`, `GPU`, and available `VRAM`) that classifies the host machine and proposes a recommended profile (`cpu-fast`, `gpu-balanced`, `gpu-quality`) with requirements and estimated latency.
+  - Modular refactoring of `server/` with engine interfaces (`STTBackend`, `TranslatorBackend`, `TTSBackend`) keeping the existing **Lightweight CPU** profile intact and 100% backwards-compatible by default.
+  - Implementation of the **High-Quality GPU** backends selected in Phase 22 (GPU STT, context-aware AI translation, and high-fidelity cloned TTS) with strict VRAM management, anonymous downloads in `stood-dub-models`, and automatic GPU memory release on idle (*idle unload*).
+  - Backwards-compatible extensions to existing REST endpoints (`/health`, `/models`, capabilities) to advertise the active profile and expected latency without breaking the current extension contract.
+- **Verification criteria:**
+  - The server accurately detects host hardware and runs in both **Lightweight CPU** mode (no regressions or heavy dependencies) and **High-Quality GPU** mode, delivering clear improvements in transcription, translation, and voice cloning with stable 10–20 s latency and full VRAM release when idle.
+
+### Phase 24: Hardware-Aware Installation in the GUI Installer & Scripts (`installer/` & `server/scripts/`)
+**Goal:** Let users choose between the simple/fast (CPU) server installation and the high-quality (GPU) server installation guided by automatic hardware detection, without modifying the extension.
+- **Deliverables:**
+  - Integration of hardware detection into the Go + Fyne GUI installer (`installer/`) and `install.sh` / `install.ps1`, displaying detected hardware (CPU, RAM, GPU/VRAM) and automatically recommending the best profile while allowing manual override.
+  - Conditional Python dependency installation inside `.venv` (separate lightweight CPU extras without PyTorch vs. GPU extras with acceleration runtimes) so modest machines keep a small, fast install.
+  - Clear disk-space estimates in the installer UI, token-free model downloads for the chosen profile, and safe profile switching or in-place updates preserving existing user configuration.
+- **Verification criteria:**
+  - On a machine without a dedicated GPU, the installer recommends and installs the **Lightweight CPU** profile without downloading heavy GPU runtimes; on a compatible GPU machine, it proposes the **High-Quality GPU** profile, installs its dependencies and models without tokens, and leaves the server ready for the existing extension.
+
+### Phase 25: Long-Delay Video Synchronization (10–20 s) & Live Stream Sync Study (Twitch / YouTube Live)
+**Goal:** Transparently adapt the extension's video synchronization to handle 10–20 s delays when paired with a High-Quality GPU server, and study the technical feasibility of synchronizing live streams such as Twitch.
+- **Deliverables:**
+  - **Live-stream synchronization feasibility study (Twitch, YouTube Live, HLS/LL-HLS):** technical analysis and proofs of concept comparing compressed in-browser video buffering (`WebCodecs` / `MediaRecorder` vs. Phase 16's 5 s uncompressed `ImageBitmap` cap), player DVR/delay control where available, and DRM/CORS or non-DVR live limits (e.g. Twitch), measuring RAM usage and stability.
+  - Minimal, backwards-compatible updates in `extension/src/sync/` (preserving the existing UI and CPU-server compatibility) so `AdaptiveDelayEstimator` and the video buffer automatically scale to 10–20 s windows when the server reports a high-latency profile.
+  - Implementation of live-stream synchronization if the study confirms a stable, memory-bounded approach, or a clean fallback with documented per-platform limits.
+- **Verification criteria:**
+  - With the server in **High-Quality GPU** mode (10–20 s delay), VOD playback keeps video and dubbed audio synchronized without excessive tab memory consumption; with the **Lightweight CPU** server, existing 2–4 s behavior remains unchanged.
+  - Feasibility report and hands-on testing on Twitch and YouTube Live verifying either the implemented solution or the confirmed technical constraints.

@@ -212,3 +212,50 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - El workflow de GitHub Actions genera y adjunta los instaladores ejecutables de Windows y Linux con sumas SHA-256 verificadas.
   - Validación E2E documentada en Linux y checklist para Windows cubriendo: instalación limpia desde cero, flujo CWS primero (extensión ya instalada → solo servidor), actualización desde una versión previa conservando modelos, y detección/apertura de Chrome, Brave y Edge.
+
+---
+
+### Exploración y evolución — Perfiles de Alta Calidad en GPU (Servidor Adaptativo)
+
+> Las siguientes fases extienden **Stood Dub** manteniendo la extensión intacta en su flujo principal y el perfil ligero de CPU como opción base, añadiendo detección de hardware en el servidor para ofrecer modelos *open-source* de mayor calidad en GPU (descargables sin tokens ni permisos especiales), aceptando mayor latencia (10–20 s) compensada mediante sincronización de vídeo.
+
+### Fase 22: Investigación, benchmark y selección de modelos Open-Source de Alta Calidad (GPU, sin tokens)
+**Objetivo:** Evaluar modelos *open-source* descargables de forma anónima (sin `HF_TOKEN`, sin formularios ni licencias cerradas) para transcripción (STT), traducción por IA y TTS con clonación de voz en GPU, validando su salto de calidad y definiendo los perfiles de hardware antes de integrarlos en el servidor.
+- **Entregables:**
+  - Matriz comparativa y pruebas de concepto reproducibles (CLI sobre clips de referencia) evaluando calidad de audio, fidelidad de clonación vocal, naturalidad de traducción, consumo de VRAM/RAM, peso en disco, licencia permisiva (MIT / Apache 2.0) y descarga 100 % anónima para:
+    - **STT en GPU:** `faster-whisper` (`large-v3-turbo` / `large-v3` en `float16` / `int8_float16`).
+    - **Traducción por IA local:** modelos abiertos en formato GGUF / CTranslate2 sin token (p. ej. `Qwen3` / `Qwen2.5-Instruct`, `TranslateGemma`, `HY-MT` o `NLLB-200-distilled-1.3B`), evaluando el uso de contexto de frases previas para mejorar coherencia y modismos.
+    - **TTS con clonación de voz *zero-shot* en GPU:** candidatos multilingües con pesos abiertos sin token (p. ej. `Qwen3-TTS`, `Chatterbox Multilingual`, `Fun-CosyVoice 3` / `CosyVoice 2`, `ZONOS3-Mini`).
+  - Definición de perfiles de servidor por capacidad de hardware (p. ej. **Ligero CPU** sin GPU / `< 6 GB VRAM`, **Equilibrado GPU** `6–8 GB VRAM` y **Alta Calidad GPU** `≥ 12 GB VRAM`) y estrategia de aceleración (NVIDIA CUDA y valoración de Vulkan/ROCm).
+  - Propuesta y actualización aprobada de `specs/tech-stack.md` (y `specs/tech-stack.en.md`) con los runtimes y modelos seleccionados.
+- **Criterios de verificación:**
+  - Informe de benchmark con comparativa A/B (perfil CPU actual vs. candidatos GPU), tiempos por etapa dentro del presupuesto objetivo (≤ 10–20 s de latencia total), consumo medido de VRAM y comprobación de descarga limpia sin credenciales ni tokens de Hugging Face.
+
+### Fase 23: Detección automática de hardware y arquitectura multi-perfil del servidor (`server/`)
+**Objetivo:** Añadir detección automática de hardware al servidor local y desacoplar los motores de STT, traducción y TTS en backends intercambiables para ejecutar tanto el perfil ligero en CPU como los nuevos perfiles de Alta Calidad en GPU.
+- **Entregables:**
+  - Módulo de detección de hardware (`CPU`, `RAM`, `GPU` y `VRAM` disponible) capaz de clasificar el equipo y proponer un perfil recomendado (`cpu-fast`, `gpu-balanced`, `gpu-quality`) con sus requisitos y latencia estimada.
+  - Refactorización modular de `server/` mediante interfaces de motor (`STTBackend`, `TranslatorBackend`, `TTSBackend`) manteniendo el perfil actual **CPU Ligero** intacto y 100 % retrocompatible por defecto.
+  - Implementación de los backends de **Alta Calidad en GPU** seleccionados en la Fase 22 (STT GPU, traducción con IA contextual y TTS clonado de alta fidelidad), con gestión estricta de VRAM, descarga anónima en `stood-dub-models` y liberación automática de memoria GPU en reposo (*idle unload*).
+  - Ampliación retrocompatible de los endpoints REST existentes (`/health`, `/models`, capacidades) para anunciar el perfil activo y la latencia esperada sin alterar el protocolo actual con la extensión.
+- **Criterios de verificación:**
+  - El servidor detecta el hardware correctamente y arranca tanto en perfil **CPU Ligero** (sin regresiones ni dependencias pesadas) como en perfil **Alta Calidad GPU**, demostrando una mejora clara de transcripción, traducción y voz clonada con latencia estable en el rango de 10–20 s y liberación completa de VRAM en reposo.
+
+### Fase 24: Instalación diferenciada por hardware en el instalador gráfico y scripts (`installer/` y `server/scripts/`)
+**Objetivo:** Permitir que el usuario elija durante la instalación del servidor entre la instalación simple/rápida (CPU) o la potente (GPU Alta Calidad) guiado por la detección automática de su equipo, sin modificar la extensión.
+- **Entregables:**
+  - Integración de la detección de hardware en el instalador gráfico Go + Fyne (`installer/`) y en los scripts `install.sh` / `install.ps1`, mostrando el hardware detectado (CPU, RAM, GPU/VRAM) y sugiriendo automáticamente el perfil óptimo con opción de cambio manual.
+  - Instalación condicional de dependencias de Python en `.venv` (extras diferenciados CPU ligero sin PyTorch vs. GPU con runtimes de aceleración) para que los equipos modestos conserven una instalación pequeña y rápida.
+  - Indicación clara en el instalador del espacio en disco necesario, descarga sin tokens de los modelos del perfil elegido y soporte de cambio de perfil o actualización en sitio sin romper la configuración existente.
+- **Criterios de verificación:**
+  - En un equipo sin GPU dedicada, el instalador recomienda e instala el perfil **CPU Ligero** sin descargar runtimes de GPU; en un equipo con GPU compatible, propone el perfil **Alta Calidad GPU**, instala sus dependencias y modelos sin tokens y deja el servidor listo para conectar con la extensión existente.
+
+### Fase 25: Sincronización de vídeo de largo retardo (10–20 s) y estudio de sincronización en directos (Twitch / YouTube Live)
+**Objetivo:** Adaptar de forma transparente la sincronización de vídeo de la extensión para tolerar retardos de 10–20 s cuando el servidor opere en perfil Alta Calidad, y estudiar la viabilidad real de sincronizar directos como Twitch.
+- **Entregables:**
+  - **Estudio de viabilidad para directos (Twitch, YouTube Live, HLS/LL-HLS):** análisis técnico y pruebas de concepto comparando buffer de vídeo comprimido en navegador (`WebCodecs` / `MediaRecorder` frente al límite actual de `5 s` con `ImageBitmap` sin comprimir de la Fase 16), control de retardo/DVR del reproductor cuando exista y limitaciones de DRM/CORS o directos sin DVR como Twitch, midiendo consumo de RAM y estabilidad.
+  - Ajuste mínimo y retrocompatible en `extension/src/sync/` (manteniendo la UI y compatibilidad intactas con el servidor CPU) para que el estimador de retardo (`AdaptiveDelayEstimator`) y el buffer de vídeo escalen automáticamente a ventanas de 10–20 s cuando el servidor informe un perfil de alta latencia.
+  - Implementación del mecanismo de sincronización para directos si el estudio confirma una solución estable y acotada en memoria, o definición de fallback claro y documentación de límites por plataforma.
+- **Criterios de verificación:**
+  - Con el servidor en perfil **Alta Calidad GPU** (retardo 10–20 s), un vídeo VOD mantiene imagen y voz doblada sincronizadas sin desbordar la memoria de la pestaña; con el servidor en perfil **CPU Ligero**, el comportamiento previo (2–4 s) se mantiene sin cambios.
+  - Documento de viabilidad y validación práctica en Twitch y YouTube Live verificando la solución implementada o las restricciones técnicas confirmadas.
