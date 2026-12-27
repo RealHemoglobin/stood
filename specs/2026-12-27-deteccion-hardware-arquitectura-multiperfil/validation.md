@@ -36,17 +36,24 @@
    - Resultado esperado: solo se añade el entrypoint `stood-dub-hardware` en `[project.scripts]`; la lista `dependencies` no añade ningún paquete nuevo.
 
 ## Validaciones manuales requeridas
-- [ ] **Verificación en vivo de endpoints REST en la máquina local:** arrancar `cd server && uv run stood-dub-server --port 8765`, consultar `GET /health`, `GET /models` y `GET /capabilities` (con `curl`), confirmar que el perfil activo es `cpu-fast`, el perfil recomendado es `gpu-quality` (RTX 4090 detectada) y detener el servidor limpiamente.
-- [ ] **Revisión rápida de retrocompatibilidad con la extensión (opcional/smoke):** comprobar que la respuesta de `/health` conserva exactamente todas las claves esperadas por la extensión (`status`, `version`, `active_sessions`, `rss_mb`, `models_loaded`, `input_sample_rate`, `output_sample_rate`, `sample_format`, `idle_unload_seconds`, `idle_seconds`, `last_unload_at`).
+- [x] **Verificación en vivo de endpoints REST en la máquina local:** arrancado `stood-dub-server --port 18765`, consultados `GET /health`, `GET /models` y `GET /capabilities` con `curl`, confirmando `profile: "cpu-fast"`, `recommended_profile: "gpu-quality"` (RTX 4090 `24564 MiB` detectada) y cierre limpio del proceso.
+- [x] **Revisión rápida de retrocompatibilidad con la extensión:** `GET /health` conserva todas las claves previas (`status`, `version`, `active_sessions`, `rss_mb`, `models_loaded`, `input_sample_rate`, `output_sample_rate`, `sample_format`, `idle_unload_seconds`, `idle_seconds`, `last_unload_at`).
 
 ## Checklist de preparación para merge
-- [ ] `server/pyproject.toml` no añade dependencias externas pesadas (solo el script `stood-dub-hardware`).
-- [ ] `stood_dub.hardware` y `stood_dub.hardware_cli` cubren Linux y Windows con manejo seguro de errores/timeouts.
-- [ ] `stood_dub.backends` y `stood_dub.profiles` desacoplan `SharedDubbingEngine` de las clases concretas CPU y dejan el registro listo para enchufar los backends GPU en Fase 24.
-- [ ] `GET /health`, `GET /models` y `GET /capabilities` verificados por tests automatizados y prueba local.
-- [ ] `server/README.md` actualizado con la nueva superficie REST/CLI y `--profile`.
-- [ ] `cd server && uv run pytest -v` pasa al 100 %.
-- [ ] `git status --short` limpio de archivos temporales o cachés.
+- [x] `server/pyproject.toml` no añade dependencias externas pesadas (solo el script `stood-dub-hardware`).
+- [x] `stood_dub.hardware` y `stood_dub.hardware_cli` cubren Linux y Windows con manejo seguro de errores/timeouts.
+- [x] `stood_dub.backends` y `stood_dub.profiles` desacoplan `SharedDubbingEngine` de las clases concretas CPU y dejan el registro listo para enchufar los backends GPU en Fase 24.
+- [x] `GET /health`, `GET /models` y `GET /capabilities` verificados por tests automatizados y prueba local.
+- [x] `server/README.md` actualizado con la nueva superficie REST/CLI y `--profile`.
+- [x] `cd server && uv run pytest -v` pasa al 100 % (`77 passed in 1.05s`).
+- [x] `git status --short` limpio de archivos temporales o cachés.
 
 ## Evidencias de implementación
-*(A completar durante la implementación de la Fase 23 con las salidas reales de `pytest`, `stood-dub-hardware --json` y comprobación de `/health` y `/capabilities`.)*
+- **`cd server && uv run pytest -v`**: `77 passed in 1.05s` (incluye los 67 tests previos + `test_hardware.py` [6] + `test_profiles_backends.py` [4] + ampliación de `test_api.py`).
+- **`cd server && uv run stood-dub-hardware --json`**: código `0`, detecta `AMD Ryzen 9 9950X 16-Core Processor` (`32` cores), `60898 MiB` RAM (`39705 MiB` libres), `NVIDIA GeForce RTX 4090` (`24564 MiB` VRAM, driver `580.196.07`, `cuda_supported: true`), GPU integrada AMD Radeon (`cuda_supported: false`), `recommended_profile: "gpu-quality"`, `cpu-fast` con `available: true` y `gpu-balanced`/`gpu-quality` con `available: false`.
+- **`cd server && uv run stood-dub-server --profile gpu-quality`**: código `2`, mensaje claro en stderr sin traceback: `Error: Profile 'gpu-quality' is not available: GPU backends are not installed in this build yet (planned for Phase 24). Use --profile cpu-fast (or STOOD_DUB_PROFILE=cpu-fast).`
+- **`git diff main -- server/pyproject.toml`**: únicamente se añade `stood-dub-hardware = "stood_dub.hardware_cli:main"` en `[project.scripts]`.
+- **Prueba en vivo REST (`127.0.0.1:18765`)**:
+  - `GET /health`: `status="ok"`, `profile="cpu-fast"`, `recommended_profile="gpu-quality"`, `expected_latency_s={"min":2.0,"typical":2.5,"max":4.0}`, `hardware_summary={"cpu_cores":32,"ram_total_mb":60898,"cuda_available":true,"gpu_name":"NVIDIA GeForce RTX 4090","vram_total_mb":24564}`, `rss_mb=60.54`, todas las claves previas intactas.
+  - `GET /models`: incluye `profile="cpu-fast"` y `profiles_available=["cpu-fast"]` manteniendo todas las claves previas.
+  - `GET /capabilities`: expone `version`, `active_profile`, `recommended_profile`, `recommendation_reason`, `hardware` y `profiles`.

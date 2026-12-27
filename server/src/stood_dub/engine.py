@@ -16,7 +16,14 @@ from typing import Any
 
 import numpy as np
 
+from stood_dub import __version__
 from stood_dub.audio import STT_SAMPLE_RATE, TTS_SAMPLE_RATE
+from stood_dub.hardware import HardwareReport, detect_hardware
+from stood_dub.profiles import (
+    DEFAULT_PROFILE_ID,
+    ProfileRegistry,
+    get_default_profile_registry,
+)
 from stood_dub.streaming_vad import StreamingVoiceActivityDetector
 from stood_dub.stt import LocalTranscriber
 from stood_dub.translator import SUPPORTED_LANGUAGES, LocalTranslator, normalize_lang
@@ -129,6 +136,7 @@ class ServerConfig:
 
     host: str = "127.0.0.1"
     port: int = 8765
+    profile: str = DEFAULT_PROFILE_ID
     whisper_model: str = "small"
     cpu_threads: int = 0
     models_dir: str | None = None
@@ -151,6 +159,7 @@ class ServerConfig:
         return cls(
             host=os.environ.get("STOOD_DUB_HOST", "127.0.0.1").strip() or "127.0.0.1",
             port=_env_int("STOOD_DUB_PORT", 8765),
+            profile=os.environ.get("STOOD_DUB_PROFILE", DEFAULT_PROFILE_ID).strip() or DEFAULT_PROFILE_ID,
             whisper_model=os.environ.get("STOOD_DUB_WHISPER_MODEL", "small").strip() or "small",
             cpu_threads=_env_int("STOOD_DUB_CPU_THREADS", 0),
             models_dir=models_dir,
@@ -234,11 +243,14 @@ class SharedDubbingEngine:
         config: ServerConfig | None = None,
         *,
         vad: VoiceActivityDetector | None = None,
-        transcriber: LocalTranscriber | None = None,
-        translator: LocalTranslator | None = None,
-        voice_cloner: LocalVoiceCloner | None = None,
+        transcriber: Any | None = None,
+        translator: Any | None = None,
+        voice_cloner: Any | None = None,
+        profile_registry: ProfileRegistry | None = None,
     ) -> None:
         self.config = config or ServerConfig()
+        self.profile_registry = profile_registry or get_default_profile_registry()
+        self.profile_spec = self.profile_registry.validate_profile(self.config.profile)
         self._config_lock = threading.Lock()
         self._cpu_lock = asyncio.Lock()
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="stood-cpu")
@@ -254,19 +266,31 @@ class SharedDubbingEngine:
             max_segment_s=self.config.vad_max_segment_s,
             cpu_threads=max(1, self.config.cpu_threads or 1),
         )
-        self.transcriber = transcriber or LocalTranscriber(
-            model_size=self.config.whisper_model,
-            cpu_threads=self.config.cpu_threads,
-            models_dir=self.config.models_dir,
-        )
-        self.translator = translator or LocalTranslator(
-            models_dir=self.config.models_dir,
-            cpu_threads=self.config.cpu_threads,
-        )
-        self.voice_cloner = voice_cloner or LocalVoiceCloner(
-            n_threads=self.config.cpu_threads,
-            models_dir=self.config.models_dir,
-        )
+        if transcriber is None or translator is None or voice_cloner is None:
+            backends = self.profile_registry.create_backends(self.config.profile, self.config)
+            self.transcriber = transcriber if transcriber is not None else backends.stt
+            self.translator = translator if translator is not None else backends.translator
+            self.voice_cloner = voice_cloner if voice_cloner is not None else backends.tts
+        else:
+            self.transcriber = transcriber
+            self.translator = translator
+            self.voice_cloner = voice_cloner
+
+    def get_hardware_report(self, *, force_refresh: bool = False) -> HardwareReport:
+        """Return detected local hardware report (cached unless force_refresh=True)."""
+        return detect_hardware(force_refresh=force_refresh)
+
+    def get_capabilities(self, *, force_refresh: bool = False) -> dict[str, Any]:
+        """Return hardware report, active/recommended profiles, and profile catalog."""
+        hw = self.get_hardware_report(force_refresh=force_refresh)
+        return {
+            "version": __version__,
+            "active_profile": self.config.profile,
+            "recommended_profile": hw.recommended_profile,
+            "recommendation_reason": hw.recommendation_reason,
+            "hardware": hw.to_dict(),
+            "profiles": self.profile_registry.describe_all(),
+        }
 
     @property
     def sample_rate_out(self) -> int:
@@ -434,18 +458,27 @@ class SharedDubbingEngine:
             )
 
     def loaded_models(self) -> dict[str, bool]:
+        whisper_loaded = getattr(self.transcriber, "is_loaded", None)
+        if whisper_loaded is None:
+            whisper_loaded = getattr(self.transcriber, "_model", None) is not None
+        translator_loaded = getattr(self.translator, "is_loaded", None)
+        if translator_loaded is None:
+            translator_loaded = bool(getattr(self.translator, "_loaded", {}))
+        tts_loaded = getattr(self.voice_cloner, "is_loaded", None)
+        if tts_loaded is None:
+            tts_loaded = getattr(self.voice_cloner, "_model", None) is not None
         return {
             "vad": getattr(self.vad, "_session", None) is not None,
-            "whisper": getattr(self.transcriber, "_model", None) is not None,
-            "translator_pairs": bool(getattr(self.translator, "_loaded", {})),
-            "tts": getattr(self.voice_cloner, "_model", None) is not None,
+            "whisper": bool(whisper_loaded),
+            "translator_pairs": bool(translator_loaded),
+            "tts": bool(tts_loaded),
         }
 
     def any_model_loaded(self) -> bool:
         return any(self.loaded_models().values())
 
     def unload_models(self) -> dict[str, bool]:
-        """Release all loaded CPU models from memory and ask the OS to reclaim free pages."""
+        """Release all loaded models from memory and ask the OS to reclaim free pages."""
         unloaded: dict[str, bool] = {
             "vad": False,
             "whisper": False,
@@ -453,25 +486,36 @@ class SharedDubbingEngine:
             "tts": False,
         }
 
-        if getattr(self.voice_cloner, "_model", None) is not None:
+        if hasattr(self.voice_cloner, "unload"):
+            try:
+                unloaded["tts"] = bool(self.voice_cloner.unload())
+            except Exception:
+                self.voice_cloner._model = None
+                self.voice_cloner._active_speaker = None
+                unloaded["tts"] = True
+        elif getattr(self.voice_cloner, "_model", None) is not None:
             try:
                 self.voice_cloner.close()
             except Exception:
                 self.voice_cloner._model = None
                 self.voice_cloner._active_speaker = None
             unloaded["tts"] = True
-        else:
-            if hasattr(self.voice_cloner, "_active_speaker"):
-                self.voice_cloner._active_speaker = None
+        elif hasattr(self.voice_cloner, "_active_speaker"):
+            self.voice_cloner._active_speaker = None
 
-        if getattr(self.transcriber, "_model", None) is not None:
+        if hasattr(self.transcriber, "unload"):
+            unloaded["whisper"] = bool(self.transcriber.unload())
+        elif getattr(self.transcriber, "_model", None) is not None:
             self.transcriber._model = None
             unloaded["whisper"] = True
 
-        translator_loaded = getattr(self.translator, "_loaded", None)
-        if translator_loaded:
-            translator_loaded.clear()
-            unloaded["translator_pairs"] = True
+        if hasattr(self.translator, "unload"):
+            unloaded["translator_pairs"] = bool(self.translator.unload())
+        else:
+            translator_loaded = getattr(self.translator, "_loaded", None)
+            if translator_loaded:
+                translator_loaded.clear()
+                unloaded["translator_pairs"] = True
 
         if getattr(self.vad, "_session", None) is not None:
             self.vad._session = None
@@ -511,6 +555,8 @@ class SharedDubbingEngine:
             cached_repos.append(NEUTTS_DEFAULT_REPO)
 
         return {
+            "profile": self.config.profile,
+            "profiles_available": self.profile_registry.available_profile_ids(),
             "supported_languages": list(SUPPORTED_LANGUAGES),
             "whisper_models": list(AVAILABLE_WHISPER_MODELS),
             "active_whisper_model": self.config.whisper_model,
@@ -546,6 +592,9 @@ class SharedDubbingEngine:
             return
         self._closed = True
         try:
-            self.voice_cloner.close()
+            if hasattr(self.voice_cloner, "close"):
+                self.voice_cloner.close()
+            elif hasattr(self.voice_cloner, "unload"):
+                self.voice_cloner.unload()
         finally:
             self._executor.shutdown(wait=True, cancel_futures=True)

@@ -36,6 +36,21 @@ class LocalTranscriber:
         self.compute_type = compute_type
         self._model = None
 
+    @property
+    def device(self) -> str:
+        return "cpu"
+
+    @property
+    def is_loaded(self) -> bool:
+        return self._model is not None
+
+    def unload(self) -> bool:
+        """Unload the Whisper model from memory. Returns True if it was loaded."""
+        if self._model is None:
+            return False
+        self._model = None
+        return True
+
     def _ensure_model(self):
         if self._model is None:
             from faster_whisper import WhisperModel

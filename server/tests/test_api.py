@@ -114,12 +114,39 @@ def test_rest_endpoints_health_models_config_sessions() -> None:
         assert health["active_sessions"] == 0
         assert health["input_sample_rate"] == STT_SAMPLE_RATE
         assert health["output_sample_rate"] == TTS_SAMPLE_RATE
+        assert health["profile"] == "cpu-fast"
+        assert health["recommended_profile"] in {"cpu-fast", "gpu-balanced", "gpu-quality"}
+        assert set(health["expected_latency_s"].keys()) == {"min", "typical", "max"}
+        assert set(health["hardware_summary"].keys()) == {
+            "cpu_cores",
+            "ram_total_mb",
+            "cuda_available",
+            "gpu_name",
+            "vram_total_mb",
+        }
+
+        r = client.get("/capabilities")
+        assert r.status_code == 200
+        caps = r.json()
+        assert caps["active_profile"] == "cpu-fast"
+        assert caps["recommended_profile"] in {"cpu-fast", "gpu-balanced", "gpu-quality"}
+        assert "hardware" in caps
+        assert "cpu" in caps["hardware"]
+        assert "memory" in caps["hardware"]
+        assert "gpus" in caps["hardware"]
+        profile_map = {p["id"]: p for p in caps["profiles"]}
+        assert set(profile_map.keys()) == {"cpu-fast", "gpu-balanced", "gpu-quality"}
+        assert profile_map["cpu-fast"]["available"] is True
+        assert profile_map["gpu-balanced"]["available"] is False
+        assert profile_map["gpu-quality"]["available"] is False
 
         r = client.get("/models")
         assert r.status_code == 200
         models = r.json()
         assert len(models["supported_languages"]) == 9
         assert "base" in models["whisper_models"]
+        assert models["profile"] == "cpu-fast"
+        assert "cpu-fast" in models["profiles_available"]
 
         r = client.get("/config")
         assert r.status_code == 200

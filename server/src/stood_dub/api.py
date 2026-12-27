@@ -154,9 +154,14 @@ def create_app(
 
     @app.get("/health")
     async def health() -> dict[str, Any]:
+        hw = dub_engine.get_hardware_report()
         return {
             "status": "ok",
             "version": __version__,
+            "profile": dub_engine.config.profile,
+            "recommended_profile": hw.recommended_profile,
+            "expected_latency_s": dub_engine.profile_spec.expected_latency_s.to_dict(),
+            "hardware_summary": hw.summary(),
             "active_sessions": sessions.active_count,
             "rss_mb": get_process_rss_mb(),
             "models_loaded": dub_engine.loaded_models(),
@@ -167,6 +172,10 @@ def create_app(
             "idle_seconds": idle_monitor.idle_seconds,
             "last_unload_at": dub_engine.last_unload_at,
         }
+
+    @app.get("/capabilities")
+    async def capabilities() -> dict[str, Any]:
+        return dub_engine.get_capabilities()
 
     @app.get("/models")
     async def models() -> dict[str, Any]:

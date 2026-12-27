@@ -231,14 +231,14 @@ Development is divided into **two sequential products**, organized into small, c
 - **Verification criteria:**
   - [x] Benchmark report with A/B audio comparisons (current CPU profile vs. GPU candidates), per-stage timings within the target budget (≤ 10–20 s total latency), measured VRAM footprint, and verified clean downloads without Hugging Face credentials or tokens. *(8/8 repos `HTTP 200` / `gated=False` without `HF_TOKEN`; `cd server && uv run pytest -v`: `67 passed in 1.92s`; A/B listening approved by user.)*
 
-### Phase 23: Automatic Hardware Detection & Multi-Profile Server Architecture (`server/`)
+### Phase 23: Automatic Hardware Detection & Multi-Profile Server Architecture (`server/`) ✅
 **Goal:** Add automatic hardware detection to the local server and decouple STT, translation, and TTS engines into pluggable backends, keeping the lightweight CPU profile intact before introducing GPU engines.
 - **Deliverables:**
-  - Hardware detection module (`CPU`, `RAM`, `GPU`, and available `VRAM`) that classifies the host machine and proposes a recommended profile (`cpu-fast`, `gpu-balanced`, `gpu-quality`) with requirements and estimated latency.
-  - Modular refactoring of `server/` with engine interfaces (`STTBackend`, `TranslatorBackend`, `TTSBackend`) and a profile registry, migrating the existing **Lightweight CPU** profile with 100% backwards compatibility by default.
-  - Backwards-compatible extensions to existing REST endpoints (`/health`, `/models`, capabilities) to advertise detected hardware, active profile, and expected latency without breaking the current extension contract.
+  - [x] Hardware detection module (`CPU`, `RAM`, `GPU`, and available `VRAM`) that classifies the host machine and proposes a recommended profile (`cpu-fast`, `gpu-balanced`, `gpu-quality`) with requirements and estimated latency (`server/src/stood_dub/hardware.py` + `stood-dub-hardware --json` CLI).
+  - [x] Modular refactoring of `server/` with engine interfaces (`STTBackend`, `TranslatorBackend`, `TTSBackend`) and a profile registry (`backends.py`, `profiles.py`), migrating the existing **Lightweight CPU** profile with 100% backwards compatibility by default.
+  - [x] Backwards-compatible extensions to existing REST endpoints (`/health`, `/models`, new `GET /capabilities`) to advertise detected hardware, active profile, and expected latency without breaking the current extension contract.
 - **Verification criteria:**
-  - The server accurately detects host hardware, classifies the recommended profile, and runs the **Lightweight CPU** profile through the new modular architecture with zero regressions in `pytest` and no heavy extra dependencies.
+  - [x] The server accurately detects host hardware, classifies the recommended profile, and runs the **Lightweight CPU** profile through the new modular architecture with zero regressions in `pytest` and no heavy extra dependencies. *(`cd server && uv run pytest -v`: `77 passed in 1.05s`; `stood-dub-hardware --json` detects RTX 4090 `24564 MiB` → `gpu-quality`; live `GET /health`, `/models`, and `/capabilities` verified; real Windows testing deferred to the end of development.)*
 
 ### Phase 24: High-Quality GPU Backends, VRAM Management & Anonymous Downloads (`server/`)
 **Goal:** Implement the GPU STT, context-aware AI translation, and zero-shot voice-cloning TTS engines selected in Phase 22 on top of the multi-profile architecture, with strict VRAM control and token-free downloads.

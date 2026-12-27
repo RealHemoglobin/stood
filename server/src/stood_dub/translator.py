@@ -7,7 +7,7 @@ import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Sequence
 
 SUPPORTED_LANGUAGES: tuple[str, ...] = (
     "en",
@@ -187,6 +187,21 @@ class LocalTranslator:
         self._model_loader = model_loader
         self._loaded: dict[tuple[str, str], object] = {}
 
+    @property
+    def device(self) -> str:
+        return "cpu"
+
+    @property
+    def is_loaded(self) -> bool:
+        return bool(self._loaded)
+
+    def unload(self) -> bool:
+        """Release all loaded translation pair models. Returns True if any were loaded."""
+        if not self._loaded:
+            return False
+        self._loaded.clear()
+        return True
+
     def plan(self, source_lang: str, target_lang: str) -> TranslationPlan:
         return resolve_route(source_lang, target_lang, self.registry)
 
@@ -229,8 +244,16 @@ class LocalTranslator:
                 )
         return self._loaded[pair]
 
-    def translate(self, text: str, source_lang: str, target_lang: str) -> str:
+    def translate(
+        self,
+        text: str,
+        source_lang: str,
+        target_lang: str,
+        *,
+        context: Sequence[str] | None = None,
+    ) -> str:
         """Translate text from source_lang to target_lang using local CTranslate2 models."""
+        del context  # Reserved for contextual LLM translation backends.
         cleaned = text.strip()
         if not cleaned:
             return ""
@@ -256,8 +279,13 @@ class LocalTranslator:
         return joiner.join(translated_parts).strip()
 
     def translate_with_timing(
-        self, text: str, source_lang: str, target_lang: str
+        self,
+        text: str,
+        source_lang: str,
+        target_lang: str,
+        *,
+        context: Sequence[str] | None = None,
     ) -> tuple[str, float]:
         t0 = time.perf_counter()
-        translated = self.translate(text, source_lang, target_lang)
+        translated = self.translate(text, source_lang, target_lang, context=context)
         return translated, time.perf_counter() - t0

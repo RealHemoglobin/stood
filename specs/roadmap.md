@@ -231,14 +231,14 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - [x] Informe de benchmark con comparativa A/B (perfil CPU actual vs. candidatos GPU), tiempos por etapa dentro del presupuesto objetivo (≤ 10–20 s de latencia total), consumo medido de VRAM y comprobación de descarga limpia sin credenciales ni tokens de Hugging Face. *(8/8 repos `HTTP 200` / `gated=False` sin `HF_TOKEN`; `cd server && uv run pytest -v`: `67 passed in 1.92s`; escucha A/B aprobada por el usuario.)*
 
-### Fase 23: Detección automática de hardware y arquitectura multi-perfil del servidor (`server/`)
+### Fase 23: Detección automática de hardware y arquitectura multi-perfil del servidor (`server/`) ✅
 **Objetivo:** Añadir detección automática de hardware al servidor local y desacoplar los motores de STT, traducción y TTS en backends intercambiables, manteniendo intacto el perfil ligero de CPU antes de incorporar los motores GPU.
 - **Entregables:**
-  - Módulo de detección de hardware (`CPU`, `RAM`, `GPU` y `VRAM` disponible) capaz de clasificar el equipo y proponer un perfil recomendado (`cpu-fast`, `gpu-balanced`, `gpu-quality`) con sus requisitos y latencia estimada.
-  - Refactorización modular de `server/` mediante interfaces de motor (`STTBackend`, `TranslatorBackend`, `TTSBackend`) y registro de perfiles, migrando el perfil actual **CPU Ligero** de forma 100 % retrocompatible por defecto.
-  - Ampliación retrocompatible de los endpoints REST existentes (`/health`, `/models`, capacidades) para anunciar el hardware detectado, el perfil activo y la latencia esperada sin alterar el protocolo actual con la extensión.
+  - [x] Módulo de detección de hardware (`CPU`, `RAM`, `GPU` y `VRAM` disponible) capaz de clasificar el equipo y proponer un perfil recomendado (`cpu-fast`, `gpu-balanced`, `gpu-quality`) con sus requisitos y latencia estimada (`server/src/stood_dub/hardware.py` + CLI `stood-dub-hardware --json`).
+  - [x] Refactorización modular de `server/` mediante interfaces de motor (`STTBackend`, `TranslatorBackend`, `TTSBackend`) y registro de perfiles (`backends.py`, `profiles.py`), migrando el perfil actual **CPU Ligero** de forma 100 % retrocompatible por defecto.
+  - [x] Ampliación retrocompatible de los endpoints REST existentes (`/health`, `/models`, nuevo `GET /capabilities`) para anunciar el hardware detectado, el perfil activo y la latencia esperada sin alterar el protocolo actual con la extensión.
 - **Criterios de verificación:**
-  - El servidor detecta el hardware correctamente, clasifica el perfil recomendado y ejecuta el perfil **CPU Ligero** a través de la nueva arquitectura modular sin regresiones en la suite `pytest` ni dependencias pesadas adicionales.
+  - [x] El servidor detecta el hardware correctamente, clasifica el perfil recomendado y ejecuta el perfil **CPU Ligero** a través de la nueva arquitectura modular sin regresiones en la suite `pytest` ni dependencias pesadas adicionales. *(`cd server && uv run pytest -v`: `77 passed in 1.05s`; `stood-dub-hardware --json` detecta RTX 4090 `24564 MiB` → `gpu-quality`; `GET /health`, `/models` y `/capabilities` verificados en vivo; validación real en Windows aplazada al final de todo el desarrollo.)*
 
 ### Fase 24: Backends de Alta Calidad en GPU, gestión de VRAM y descarga anónima (`server/`)
 **Objetivo:** Implementar los motores de STT, traducción contextual por IA y TTS clonado en GPU seleccionados en la Fase 22 sobre la arquitectura multi-perfil, con control estricto de VRAM y descargas sin tokens.

@@ -88,6 +88,14 @@ class LocalVoiceCloner:
         self._active_speaker: str | None = None
 
     @property
+    def device(self) -> str:
+        return "cpu"
+
+    @property
+    def is_loaded(self) -> bool:
+        return self._model is not None
+
+    @property
     def sample_rate(self) -> int:
         if self._model is not None:
             return int(getattr(self._model, "sample_rate", TTS_SAMPLE_RATE))
@@ -187,6 +195,17 @@ class LocalVoiceCloner:
             sample_rate=self.sample_rate,
             duration_s=elapsed,
         )
+
+    def clone_speaker(self, ref_audio_path: str | Path, ref_text: str) -> str:
+        """Encode a speaker reference audio file and return the cached voice ID."""
+        voice_name, _ = self.prepare_reference(ref_audio_path, ref_text)
+        return voice_name
+
+    def unload(self) -> bool:
+        """Release the loaded TTS model from memory. Returns True if it was loaded."""
+        was_loaded = self._model is not None
+        self.close()
+        return was_loaded
 
     def close(self) -> None:
         if self._model is not None and hasattr(self._model, "close"):

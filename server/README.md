@@ -194,17 +194,26 @@ uv run stood-dub-models --whisper-model base --lang-pair en:es
 
 ```bash
 cd server
-HF_HUB_OFFLINE=1 uv run stood-dub-server --host 127.0.0.1 --port 8765 --whisper-model small --idle-unload-seconds 300
+HF_HUB_OFFLINE=1 uv run stood-dub-server --host 127.0.0.1 --port 8765 --profile cpu-fast --whisper-model small --idle-unload-seconds 300
 ```
 
-Variables de entorno soportadas: `STOOD_DUB_HOST`, `STOOD_DUB_PORT`, `STOOD_DUB_WHISPER_MODEL`, `STOOD_DUB_CPU_THREADS`, `STOOD_DUB_MODELS_DIR`, `STOOD_DUB_SOURCE_LANG`, `STOOD_DUB_TARGET_LANG`, `STOOD_DUB_VAD_THRESHOLD`, `STOOD_DUB_REF_MIN_SECONDS`, `STOOD_DUB_MAX_QUEUE_SEGMENTS`, `STOOD_DUB_IDLE_UNLOAD_SECONDS`.
+Variables de entorno soportadas: `STOOD_DUB_HOST`, `STOOD_DUB_PORT`, `STOOD_DUB_PROFILE`, `STOOD_DUB_WHISPER_MODEL`, `STOOD_DUB_CPU_THREADS`, `STOOD_DUB_MODELS_DIR`, `STOOD_DUB_SOURCE_LANG`, `STOOD_DUB_TARGET_LANG`, `STOOD_DUB_VAD_THRESHOLD`, `STOOD_DUB_REF_MIN_SECONDS`, `STOOD_DUB_MAX_QUEUE_SEGMENTS`, `STOOD_DUB_IDLE_UNLOAD_SECONDS`.
+
+### Diagnóstico de hardware y perfiles
+
+```bash
+cd server
+uv run stood-dub-hardware          # Resumen legible (CPU, RAM, GPU/VRAM y perfil recomendado)
+uv run stood-dub-hardware --json   # Salida JSON estable para scripts e instaladores
+```
 
 ### API REST
 
 | Método | Ruta | Descripción |
 | :--- | :--- | :--- |
-| `GET` | `/health` | Estado, versión, sesiones activas, RSS (MiB), modelos cargados, formato de audio e info de reposo (`idle_unload_seconds`, `idle_seconds`, `last_unload_at`). |
-| `GET` | `/models` | Idiomas soportados (9), tamaños Whisper disponibles, estado en RAM y repos cacheados. |
+| `GET` | `/health` | Estado, versión, perfil activo/recomendado, latencia esperada, resumen de hardware, sesiones activas, RSS (MiB), modelos cargados, formato de audio e info de reposo (`idle_unload_seconds`, `idle_seconds`, `last_unload_at`). |
+| `GET` | `/capabilities` | Informe completo de hardware detectado (CPU, RAM, GPUs), perfil activo, perfil recomendado y catálogo de perfiles (`cpu-fast`, `gpu-balanced`, `gpu-quality`) con requisitos y disponibilidad. |
+| `GET` | `/models` | Perfil activo, perfiles disponibles, idiomas soportados (9), tamaños Whisper disponibles, estado en RAM y repos cacheados. |
 | `POST` | `/models/unload` | Libera modelos de RAM si no hay sesiones activas (`200`); devuelve `409` si hay sesiones en curso. |
 | `GET` | `/config` | Configuración actual del servidor. |
 | `PATCH` | `/config` | Actualiza idiomas por defecto, Whisper, parámetros VAD, cola o `idle_unload_seconds`. |

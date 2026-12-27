@@ -27,6 +27,11 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"TCP port (default: {defaults.port}).",
     )
     parser.add_argument(
+        "--profile",
+        default=defaults.profile,
+        help=f"Dubbing profile to run (default: {defaults.profile}).",
+    )
+    parser.add_argument(
         "--whisper-model",
         choices=AVAILABLE_WHISPER_MODELS,
         default=defaults.whisper_model,
@@ -83,6 +88,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     config = ServerConfig.from_env()
     config.host = args.host
     config.port = args.port
+    config.profile = args.profile
     config.whisper_model = args.whisper_model
     config.cpu_threads = args.cpu_threads
     config.models_dir = args.models_dir
@@ -90,7 +96,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     config.target_lang = args.target_lang
     config.idle_unload_seconds = max(0, int(args.idle_unload_seconds))
 
-    engine = SharedDubbingEngine(config)
+    try:
+        engine = SharedDubbingEngine(config)
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
     if args.preload:
         print("Preloading local CPU models...", flush=True)
         engine.preload()
