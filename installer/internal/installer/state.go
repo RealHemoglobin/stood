@@ -122,3 +122,30 @@ func ExtensionExtractDir(installDir, version string) string {
 	}
 	return filepath.Join(filepath.Dir(filepath.Clean(installDir)), "extension-v"+cleanVer)
 }
+
+// RemoveInstallation deletes the server installation directory and its version.json metadata.
+// It refuses empty, root, or user home paths as a safety guard.
+func RemoveInstallation(installDir string) error {
+	trimmed := strings.TrimSpace(installDir)
+	if trimmed == "" {
+		return fmt.Errorf("install directory is empty")
+	}
+	cleanDir := filepath.Clean(trimmed)
+	if cleanDir == "." || cleanDir == string(filepath.Separator) || filepath.Dir(cleanDir) == cleanDir {
+		return fmt.Errorf("refusing to remove unsafe path: %s", cleanDir)
+	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		if filepath.Clean(home) == cleanDir {
+			return fmt.Errorf("refusing to remove user home directory: %s", cleanDir)
+		}
+	}
+
+	if err := os.RemoveAll(cleanDir); err != nil {
+		return fmt.Errorf("failed to remove install directory %s: %w", cleanDir, err)
+	}
+	metaPath := MetadataPath(cleanDir)
+	if err := os.Remove(metaPath); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("failed to remove metadata %s: %w", metaPath, err)
+	}
+	return nil
+}

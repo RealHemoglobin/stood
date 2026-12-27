@@ -23,6 +23,13 @@ type InstallOptions struct {
 	ExtraExtIDs    []string
 }
 
+// UninstallOptions configures the server uninstall script invocation.
+type UninstallOptions struct {
+	ServerDir  string
+	RemoveVenv bool
+	PurgeCache bool
+}
+
 // CommandSpec is a testable description of the command and environment to execute.
 type CommandSpec struct {
 	Program string
@@ -152,6 +159,69 @@ func RunRegisterHost(ctx context.Context, serverDir, extensionID string, onLog L
 // RunInstall executes the server install script and streams stdout/stderr lines to onLog.
 func RunInstall(ctx context.Context, opts InstallOptions, onLog LogFunc) error {
 	return runSpec(ctx, BuildInstallCommand(opts), onLog)
+}
+
+// UninstallScriptPath returns the OS-appropriate uninstall script path inside serverDir.
+func UninstallScriptPath(targetOS, serverDir string) string {
+	if targetOS == "windows" {
+		return filepath.Join(serverDir, "scripts", "uninstall.ps1")
+	}
+	return filepath.Join(serverDir, "scripts", "uninstall.sh")
+}
+
+// BuildUninstallCommandForOS builds the platform-specific uninstall command spec for "linux" or "windows".
+func BuildUninstallCommandForOS(targetOS string, opts UninstallOptions, baseEnv []string) CommandSpec {
+	env := append([]string{}, baseEnv...)
+	script := UninstallScriptPath(targetOS, opts.ServerDir)
+
+	switch targetOS {
+	case "windows":
+		args := []string{
+			"-NoProfile",
+			"-ExecutionPolicy", "Bypass",
+			"-File", script,
+			"-Yes",
+		}
+		if opts.RemoveVenv {
+			args = append(args, "-RemoveVenv")
+		}
+		if opts.PurgeCache {
+			args = append(args, "-PurgeCache")
+		}
+		return CommandSpec{
+			Program: "powershell",
+			Args:    args,
+			Dir:     opts.ServerDir,
+			Env:     env,
+		}
+	default:
+		args := []string{
+			script,
+			"--yes",
+		}
+		if opts.RemoveVenv {
+			args = append(args, "--remove-venv")
+		}
+		if opts.PurgeCache {
+			args = append(args, "--purge-cache")
+		}
+		return CommandSpec{
+			Program: "bash",
+			Args:    args,
+			Dir:     opts.ServerDir,
+			Env:     env,
+		}
+	}
+}
+
+// BuildUninstallCommand returns the uninstall CommandSpec for the current runtime OS.
+func BuildUninstallCommand(opts UninstallOptions) CommandSpec {
+	return BuildUninstallCommandForOS(runtime.GOOS, opts, os.Environ())
+}
+
+// RunUninstall executes the server uninstall script and streams stdout/stderr lines to onLog.
+func RunUninstall(ctx context.Context, opts UninstallOptions, onLog LogFunc) error {
+	return runSpec(ctx, BuildUninstallCommand(opts), onLog)
 }
 
 func runSpec(ctx context.Context, spec CommandSpec, onLog LogFunc) error {

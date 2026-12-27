@@ -129,3 +129,34 @@ func TestInstallServerFromArchivePreservesVenv(t *testing.T) {
 		t.Fatalf("expected install.sh to be executable, mode=%v", info.Mode())
 	}
 }
+
+func TestRemoveInstallation(t *testing.T) {
+	tmp := t.TempDir()
+	installDir := filepath.Join(tmp, "stood-dub", "server")
+	if err := os.MkdirAll(filepath.Join(installDir, "scripts"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(installDir, "scripts", "uninstall.sh"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteMetadata(installDir, VersionMetadata{Version: "1.0.0", WhisperModel: "small"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := RemoveInstallation(installDir); err != nil {
+		t.Fatalf("RemoveInstallation failed: %v", err)
+	}
+	if _, err := os.Stat(installDir); !os.IsNotExist(err) {
+		t.Fatalf("expected installDir to be removed, got err=%v", err)
+	}
+	if _, err := os.Stat(MetadataPath(installDir)); !os.IsNotExist(err) {
+		t.Fatalf("expected version.json to be removed, got err=%v", err)
+	}
+
+	// Safety guards
+	for _, unsafe := range []string{"", "   ", ".", string(filepath.Separator)} {
+		if err := RemoveInstallation(unsafe); err == nil {
+			t.Fatalf("expected error for unsafe path %q", unsafe)
+		}
+	}
+}

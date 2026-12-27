@@ -86,6 +86,7 @@ type controller struct {
 	browseDirBtn    *widget.Button
 	modelSelect     *widget.Select
 	actionBtn       *widget.Button
+	uninstallBtn    *widget.Button
 	cancelBtn       *widget.Button
 
 	// Browser extension card
@@ -201,6 +202,13 @@ func (c *controller) buildContent() fyne.CanvasObject {
 	c.actionBtn.Importance = widget.HighImportance
 	c.actionBtn.Disable()
 
+	c.uninstallBtn = widget.NewButton(c.tr.BtnUninstallServer, func() {
+		c.confirmUninstall()
+	})
+	c.uninstallBtn.Importance = widget.DangerImportance
+	c.uninstallBtn.Disable()
+	c.uninstallBtn.Hide()
+
 	c.cancelBtn = widget.NewButton(c.tr.BtnCancel, func() {
 		c.cancelRunning()
 	})
@@ -214,7 +222,7 @@ func (c *controller) buildContent() fyne.CanvasObject {
 		pathRow,
 		widget.NewLabel(c.tr.ModelLabel),
 		c.modelSelect,
-		container.NewHBox(c.actionBtn, c.cancelBtn),
+		container.NewHBox(c.actionBtn, c.uninstallBtn, c.cancelBtn),
 	)
 	serverCard := widget.NewCard(c.tr.ServerSectionTitle, "", serverForm)
 
@@ -299,6 +307,7 @@ func (c *controller) setRunning(active bool, indeterminate bool) {
 	fyne.Do(func() {
 		if active {
 			c.actionBtn.Disable()
+			c.uninstallBtn.Disable()
 			c.refreshBtn.Disable()
 			c.installDirEntry.Disable()
 			c.browseDirBtn.Disable()
@@ -327,9 +336,17 @@ func (c *controller) setRunning(active bool, indeterminate bool) {
 			c.modelSelect.Enable()
 			c.mu.Lock()
 			hasRel := c.release != nil
+			isInstalled := c.serverState != installer.StateNotInstalled
 			c.mu.Unlock()
 			if hasRel {
 				c.actionBtn.Enable()
+			}
+			if isInstalled {
+				c.uninstallBtn.Show()
+				c.uninstallBtn.Enable()
+			} else {
+				c.uninstallBtn.Disable()
+				c.uninstallBtn.Hide()
 			}
 		}
 	})
@@ -445,6 +462,13 @@ func (c *controller) renderState(
 
 	// Browser Extension card: only browsers, detected/not detected, Web Store link OR Register button
 	serverInstalled := state != installer.StateNotInstalled
+	if serverInstalled {
+		c.uninstallBtn.Show()
+		c.uninstallBtn.Enable()
+	} else {
+		c.uninstallBtn.Disable()
+		c.uninstallBtn.Hide()
+	}
 	installed := browsers.InstalledOnly(browserList)
 	c.browsersBox.Objects = nil
 
@@ -640,6 +664,94 @@ func (c *controller) startInstall() {
 
 		c.appendLog("[installer] " + c.tr.StepDone)
 		c.setStep(c.tr.StepDone)
+		c.refreshState()
+	}()
+}
+
+func (c *controller) confirmUninstall() {
+	installDir := c.currentInstallDir()
+	c.mu.Lock()
+	running := c.running
+	c.mu.Unlock()
+	if running {
+		return
+	}
+
+	msg := widget.NewLabel(fmt.Sprintf(c.tr.UninstallConfirmBody, installDir))
+	msg.Wrapping = fyne.TextWrapWord
+	purgeCheck := widget.NewCheck(c.tr.UninstallPurgeModelsCheck, nil)
+
+	content := container.NewVBox(msg, purgeCheck)
+	dlg := dialog.NewCustomConfirm(
+		c.tr.UninstallConfirmTitle,
+		c.tr.BtnConfirmUninstall,
+		c.tr.BtnCancel,
+		content,
+		func(confirmed bool) {
+			if confirmed {
+				c.startUninstall(purgeCheck.Checked)
+			}
+		},
+		c.window,
+	)
+	dlg.Resize(fyne.NewSize(460, 220))
+	dlg.Show()
+}
+
+func (c *controller) startUninstall(purgeModels bool) {
+	installDir := c.currentInstallDir()
+
+	c.mu.Lock()
+	if c.running {
+		c.mu.Unlock()
+		return
+	}
+	c.installDir = installDir
+	ctx, cancel := context.WithCancel(context.Background())
+	c.cancelFn = cancel
+	c.mu.Unlock()
+
+	c.setRunning(true, true)
+	if c.cfg.Debug && c.logsAccordion != nil {
+		fyne.Do(func() {
+			c.logsAccordion.Open(0)
+		})
+	}
+
+	go func() {
+		defer func() {
+			c.mu.Lock()
+			c.cancelFn = nil
+			c.mu.Unlock()
+			c.setRunning(false, false)
+		}()
+
+		c.setStep(c.tr.StepUninstallingServer)
+		scriptPath := runner.UninstallScriptPath(runtime.GOOS, installDir)
+		if _, err := os.Stat(scriptPath); err == nil {
+			c.appendLog(fmt.Sprintf("[installer] Running uninstall script (purgeModels=%v)…", purgeModels))
+			opts := runner.UninstallOptions{
+				ServerDir:  installDir,
+				RemoveVenv: true,
+				PurgeCache: purgeModels,
+			}
+			if err := runner.RunUninstall(ctx, opts, c.appendLog); err != nil {
+				c.fail(err)
+				return
+			}
+		} else {
+			c.appendLog(fmt.Sprintf("[warn] uninstall script not found at %s; cleaning directory directly", scriptPath))
+		}
+
+		c.setStep(c.tr.StepCleaningFiles)
+		c.appendLog(fmt.Sprintf("[installer] Removing %s…", installDir))
+		if err := installer.RemoveInstallation(installDir); err != nil {
+			c.fail(err)
+			return
+		}
+
+		c.appendLog("[installer] " + c.tr.StepUninstalled)
+		c.setStep(c.tr.StepUninstalled)
 		c.refreshState()
 	}()
 }

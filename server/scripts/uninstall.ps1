@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [switch]$RemoveVenv,
+    [switch]$PurgeCache,
     [switch]$Yes
 )
 
@@ -71,5 +72,26 @@ if ($RemoveVenv -and (Test-Path $VenvDir)) {
     Write-Host "[Stood Dub] Entorno virtual eliminado: $VenvDir"
 }
 
-Write-Host "[Stood Dub] Cache de modelos conservada en %USERPROFILE%\.cache\huggingface\hub."
+if ($PurgeCache) {
+    $HfBase = if ($env:HF_HOME) { $env:HF_HOME } else { Join-Path $env:USERPROFILE ".cache\huggingface" }
+    $HfHubDir = Join-Path $HfBase "hub"
+    if (Test-Path $HfHubDir) {
+        $Patterns = @(
+            "models--neuphonic--neutts-mini-1",
+            "models--Systran--faster-whisper-*",
+            "models--michaelfeil--ct2fast-opus-mt-*",
+            "models--ooeoeo--opus-mt-*",
+            "models--craftwise--ct2-opus-mt-*",
+            "models--ilsp--opus-mt-*"
+        )
+        foreach ($pattern in $Patterns) {
+            Get-ChildItem -Path $HfHubDir -Filter $pattern -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+                Remove-Item -Path $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
+            }
+        }
+    }
+    Write-Host "[Stood Dub] Cache de modelos eliminada en $HfHubDir."
+} else {
+    Write-Host "[Stood Dub] Cache de modelos conservada en %USERPROFILE%\.cache\huggingface\hub."
+}
 Write-Host "[Stood Dub] Desinstalacion completada."

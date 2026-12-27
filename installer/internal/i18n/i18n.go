@@ -34,11 +34,16 @@ type Strings struct {
 	ModelTiny              string
 	ModelBase              string
 	ModelSmall             string
-	BtnInstallServer       string
-	BtnUpdateServer        string
-	BtnReinstallServer     string
-	BtnCancel              string
-	ServerReleaseErrorNote string
+	BtnInstallServer          string
+	BtnUpdateServer           string
+	BtnReinstallServer        string
+	BtnUninstallServer        string
+	BtnCancel                 string
+	ServerReleaseErrorNote    string
+	UninstallConfirmTitle     string
+	UninstallConfirmBody      string
+	UninstallPurgeModelsCheck string
+	BtnConfirmUninstall       string
 
 	ExtensionSectionTitle    string
 	ExtensionNotDetected     string
@@ -60,8 +65,11 @@ type Strings struct {
 	StepVerifyingChecksum string
 	StepExtractingServer  string
 	StepRunningInstaller  string
-	StepSavingMetadata    string
-	StepDone              string
+	StepSavingMetadata     string
+	StepUninstallingServer string
+	StepCleaningFiles      string
+	StepUninstalled        string
+	StepDone               string
 	StepCancelled         string
 	StepFailed            string
 	StepRegistering       string
@@ -129,11 +137,16 @@ var enStrings = Strings{
 	ModelTiny:              "Fast — lightest (~75 MB)",
 	ModelBase:              "Balanced — speed & accuracy (~145 MB)",
 	ModelSmall:             "High quality — recommended (~460 MB)",
-	BtnInstallServer:       "Install",
-	BtnUpdateServer:        "Update",
-	BtnReinstallServer:     "Reinstall",
-	BtnCancel:              "Cancel",
-	ServerReleaseErrorNote: "Could not check releases: %s",
+	BtnInstallServer:          "Install",
+	BtnUpdateServer:           "Update",
+	BtnReinstallServer:        "Reinstall",
+	BtnUninstallServer:        "Uninstall",
+	BtnCancel:                 "Cancel",
+	ServerReleaseErrorNote:    "Could not check releases: %s",
+	UninstallConfirmTitle:     "Uninstall local server",
+	UninstallConfirmBody:      "This will stop the server, remove the background service, unregister Native Messaging, and delete the install folder:\n%s",
+	UninstallPurgeModelsCheck: "Also delete downloaded AI models (~500 MB–1.5 GB)",
+	BtnConfirmUninstall:       "Uninstall",
 
 	ExtensionSectionTitle:    "Browser Extension",
 	ExtensionNotDetected:     "Not detected",
@@ -155,8 +168,11 @@ var enStrings = Strings{
 	StepVerifyingChecksum: "Verifying package integrity…",
 	StepExtractingServer:  "Extracting server files…",
 	StepRunningInstaller:  "Installing server…",
-	StepSavingMetadata:    "Saving configuration…",
-	StepDone:              "Done.",
+	StepSavingMetadata:     "Saving configuration…",
+	StepUninstallingServer: "Uninstalling server…",
+	StepCleaningFiles:      "Removing installation files…",
+	StepUninstalled:        "Server uninstalled.",
+	StepDone:               "Done.",
 	StepCancelled:         "Cancelled.",
 	StepFailed:            "Error: %s",
 	StepRegistering:       "Registering %s…",
@@ -182,11 +198,16 @@ var esStrings = Strings{
 	ModelTiny:              "Rápido — ligero (~75 MB)",
 	ModelBase:              "Equilibrado — velocidad y precisión (~145 MB)",
 	ModelSmall:             "Alta calidad — recomendado (~460 MB)",
-	BtnInstallServer:       "Instalar",
-	BtnUpdateServer:        "Actualizar",
-	BtnReinstallServer:     "Reinstalar",
-	BtnCancel:              "Cancelar",
-	ServerReleaseErrorNote: "No se pudo consultar la versión: %s",
+	BtnInstallServer:          "Instalar",
+	BtnUpdateServer:           "Actualizar",
+	BtnReinstallServer:        "Reinstalar",
+	BtnUninstallServer:        "Desinstalar",
+	BtnCancel:                 "Cancelar",
+	ServerReleaseErrorNote:    "No se pudo consultar la versión: %s",
+	UninstallConfirmTitle:     "Desinstalar servidor local",
+	UninstallConfirmBody:      "Se detendrá el servidor, se eliminará el servicio en segundo plano, se desregistrará Native Messaging y se borrará la carpeta de instalación:\n%s",
+	UninstallPurgeModelsCheck: "Eliminar también los modelos de IA descargados (~500 MB–1,5 GB)",
+	BtnConfirmUninstall:       "Desinstalar",
 
 	ExtensionSectionTitle:    "Extensión de navegador",
 	ExtensionNotDetected:     "No detectada",
@@ -208,8 +229,11 @@ var esStrings = Strings{
 	StepVerifyingChecksum: "Verificando integridad del paquete…",
 	StepExtractingServer:  "Extrayendo ficheros…",
 	StepRunningInstaller:  "Instalando servidor…",
-	StepSavingMetadata:    "Guardando configuración…",
-	StepDone:              "Completado.",
+	StepSavingMetadata:     "Guardando configuración…",
+	StepUninstallingServer: "Desinstalando servidor…",
+	StepCleaningFiles:      "Eliminando archivos de instalación…",
+	StepUninstalled:        "Servidor desinstalado.",
+	StepDone:               "Completado.",
 	StepCancelled:         "Cancelado.",
 	StepFailed:            "Error: %s",
 	StepRegistering:       "Registrando %s…",

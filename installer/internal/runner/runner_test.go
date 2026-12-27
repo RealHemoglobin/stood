@@ -64,3 +64,51 @@ func TestBuildRegisterHostCommand(t *testing.T) {
 		t.Fatalf("unexpected windows register spec: %+v", winSpec)
 	}
 }
+
+func TestBuildUninstallCommandLinux(t *testing.T) {
+	spec := BuildUninstallCommandForOS("linux", UninstallOptions{
+		ServerDir:  "/home/u/.local/share/stood-dub/server",
+		RemoveVenv: true,
+		PurgeCache: true,
+	}, []string{"PATH=/usr/bin"})
+
+	if spec.Program != "bash" {
+		t.Fatalf("expected bash, got %q", spec.Program)
+	}
+	if !slices.Contains(spec.Args, "--yes") || !slices.Contains(spec.Args, "--remove-venv") || !slices.Contains(spec.Args, "--purge-cache") {
+		t.Fatalf("missing expected uninstall flags: %v", spec.Args)
+	}
+
+	keepCache := BuildUninstallCommandForOS("linux", UninstallOptions{
+		ServerDir:  "/home/u/.local/share/stood-dub/server",
+		RemoveVenv: true,
+		PurgeCache: false,
+	}, nil)
+	if slices.Contains(keepCache.Args, "--purge-cache") {
+		t.Fatalf("did not expect --purge-cache when PurgeCache is false: %v", keepCache.Args)
+	}
+}
+
+func TestBuildUninstallCommandWindows(t *testing.T) {
+	spec := BuildUninstallCommandForOS("windows", UninstallOptions{
+		ServerDir:  `C:\Users\u\AppData\Local\StoodDub\server`,
+		RemoveVenv: true,
+		PurgeCache: true,
+	}, nil)
+
+	if spec.Program != "powershell" {
+		t.Fatalf("expected powershell, got %q", spec.Program)
+	}
+	if !slices.Contains(spec.Args, "-Yes") || !slices.Contains(spec.Args, "-RemoveVenv") || !slices.Contains(spec.Args, "-PurgeCache") {
+		t.Fatalf("missing expected Windows uninstall flags: %v", spec.Args)
+	}
+
+	keepCache := BuildUninstallCommandForOS("windows", UninstallOptions{
+		ServerDir:  `C:\Users\u\AppData\Local\StoodDub\server`,
+		RemoveVenv: false,
+		PurgeCache: false,
+	}, nil)
+	if slices.Contains(keepCache.Args, "-PurgeCache") || slices.Contains(keepCache.Args, "-RemoveVenv") {
+		t.Fatalf("unexpected flags when options are false: %v", keepCache.Args)
+	}
+}

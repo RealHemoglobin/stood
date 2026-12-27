@@ -30,7 +30,9 @@ func TestDetect(t *testing.T) {
 func TestGetReturnsPopulatedCatalogs(t *testing.T) {
 	for _, lang := range []Lang{LangEN, LangES} {
 		s := Get(lang)
-		if s.AppTitle == "" || s.BtnInstallServer == "" || s.BtnRegister == "" || s.ModelLabel == "" {
+		if s.AppTitle == "" || s.BtnInstallServer == "" || s.BtnUninstallServer == "" ||
+			s.UninstallConfirmTitle == "" || s.UninstallPurgeModelsCheck == "" ||
+			s.StepUninstallingServer == "" || s.BtnRegister == "" || s.ModelLabel == "" {
 			t.Fatalf("catalog for %q has empty required strings", lang)
 		}
 	}

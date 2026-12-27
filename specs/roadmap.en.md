@@ -232,16 +232,24 @@ Development is divided into **two sequential products**, organized into small, c
   - Benchmark report with A/B audio comparisons (current CPU profile vs. GPU candidates), per-stage timings within the target budget (≤ 10–20 s total latency), measured VRAM footprint, and verified clean downloads without Hugging Face credentials or tokens.
 
 ### Phase 23: Automatic Hardware Detection & Multi-Profile Server Architecture (`server/`)
-**Goal:** Add automatic hardware detection to the local server and decouple STT, translation, and TTS engines into pluggable backends supporting both the lightweight CPU profile and the new High-Quality GPU profiles.
+**Goal:** Add automatic hardware detection to the local server and decouple STT, translation, and TTS engines into pluggable backends, keeping the lightweight CPU profile intact before introducing GPU engines.
 - **Deliverables:**
   - Hardware detection module (`CPU`, `RAM`, `GPU`, and available `VRAM`) that classifies the host machine and proposes a recommended profile (`cpu-fast`, `gpu-balanced`, `gpu-quality`) with requirements and estimated latency.
-  - Modular refactoring of `server/` with engine interfaces (`STTBackend`, `TranslatorBackend`, `TTSBackend`) keeping the existing **Lightweight CPU** profile intact and 100% backwards-compatible by default.
-  - Implementation of the **High-Quality GPU** backends selected in Phase 22 (GPU STT, context-aware AI translation, and high-fidelity cloned TTS) with strict VRAM management, anonymous downloads in `stood-dub-models`, and automatic GPU memory release on idle (*idle unload*).
-  - Backwards-compatible extensions to existing REST endpoints (`/health`, `/models`, capabilities) to advertise the active profile and expected latency without breaking the current extension contract.
+  - Modular refactoring of `server/` with engine interfaces (`STTBackend`, `TranslatorBackend`, `TTSBackend`) and a profile registry, migrating the existing **Lightweight CPU** profile with 100% backwards compatibility by default.
+  - Backwards-compatible extensions to existing REST endpoints (`/health`, `/models`, capabilities) to advertise detected hardware, active profile, and expected latency without breaking the current extension contract.
 - **Verification criteria:**
-  - The server accurately detects host hardware and runs in both **Lightweight CPU** mode (no regressions or heavy dependencies) and **High-Quality GPU** mode, delivering clear improvements in transcription, translation, and voice cloning with stable 10–20 s latency and full VRAM release when idle.
+  - The server accurately detects host hardware, classifies the recommended profile, and runs the **Lightweight CPU** profile through the new modular architecture with zero regressions in `pytest` and no heavy extra dependencies.
 
-### Phase 24: Hardware-Aware Installation in the GUI Installer & Scripts (`installer/` & `server/scripts/`)
+### Phase 24: High-Quality GPU Backends, VRAM Management & Anonymous Downloads (`server/`)
+**Goal:** Implement the GPU STT, context-aware AI translation, and zero-shot voice-cloning TTS engines selected in Phase 22 on top of the multi-profile architecture, with strict VRAM control and token-free downloads.
+- **Deliverables:**
+  - Implementation of the **High-Quality GPU** backends selected in Phase 22 (GPU STT, context-aware AI translation, and high-fidelity zero-shot cloned TTS) wired into the profile registry (`gpu-balanced` / `gpu-quality`).
+  - 100% anonymous model downloads and verification in `stood-dub-models` (no `HF_TOKEN`), strict GPU memory management, and automatic VRAM release on idle (*idle unload* and `POST /models/unload`).
+  - Automated tests (with mocks for GPU-less CI) plus an end-to-end GPU streaming test measuring per-stage latency and full VRAM release.
+- **Verification criteria:**
+  - The server starts and streams in **High-Quality GPU** mode, delivering clear improvements in transcription, translation, and voice cloning with stable 10–20 s latency and full VRAM release when idle, without impacting the **Lightweight CPU** profile.
+
+### Phase 25: Hardware-Aware Installation in the GUI Installer & Scripts (`installer/` & `server/scripts/`)
 **Goal:** Let users choose between the simple/fast (CPU) server installation and the high-quality (GPU) server installation guided by automatic hardware detection, without modifying the extension.
 - **Deliverables:**
   - Integration of hardware detection into the Go + Fyne GUI installer (`installer/`) and `install.sh` / `install.ps1`, displaying detected hardware (CPU, RAM, GPU/VRAM) and automatically recommending the best profile while allowing manual override.
@@ -250,12 +258,19 @@ Development is divided into **two sequential products**, organized into small, c
 - **Verification criteria:**
   - On a machine without a dedicated GPU, the installer recommends and installs the **Lightweight CPU** profile without downloading heavy GPU runtimes; on a compatible GPU machine, it proposes the **High-Quality GPU** profile, installs its dependencies and models without tokens, and leaves the server ready for the existing extension.
 
-### Phase 25: Long-Delay Video Synchronization (10–20 s) & Live Stream Sync Study (Twitch / YouTube Live)
-**Goal:** Transparently adapt the extension's video synchronization to handle 10–20 s delays when paired with a High-Quality GPU server, and study the technical feasibility of synchronizing live streams such as Twitch.
+### Phase 26: Long-Delay VOD Video Synchronization (10–20 s) in the Extension (`extension/src/sync/`)
+**Goal:** Transparently adapt the extension's VOD video synchronization to tolerate 10–20 s delays when paired with a High-Quality GPU server, keeping current CPU-profile behavior untouched.
 - **Deliverables:**
-  - **Live-stream synchronization feasibility study (Twitch, YouTube Live, HLS/LL-HLS):** technical analysis and proofs of concept comparing compressed in-browser video buffering (`WebCodecs` / `MediaRecorder` vs. Phase 16's 5 s uncompressed `ImageBitmap` cap), player DVR/delay control where available, and DRM/CORS or non-DVR live limits (e.g. Twitch), measuring RAM usage and stability.
-  - Minimal, backwards-compatible updates in `extension/src/sync/` (preserving the existing UI and CPU-server compatibility) so `AdaptiveDelayEstimator` and the video buffer automatically scale to 10–20 s windows when the server reports a high-latency profile.
-  - Implementation of live-stream synchronization if the study confirms a stable, memory-bounded approach, or a clean fallback with documented per-platform limits.
+  - Minimal, backwards-compatible updates in `extension/src/sync/` (preserving the existing UI and CPU-server compatibility) to read the server-advertised profile/latency and automatically scale `AdaptiveDelayEstimator` and VOD delay control to 10–20 s windows.
+  - Safe handling of seek, pause/resume, and tab memory limits during long delays on VOD players (YouTube, Vimeo, and standard `<video>` elements).
+  - Vitest unit tests covering 10–20 s delay estimation/synchronization and 2–4 s backwards compatibility.
 - **Verification criteria:**
   - With the server in **High-Quality GPU** mode (10–20 s delay), VOD playback keeps video and dubbed audio synchronized without excessive tab memory consumption; with the **Lightweight CPU** server, existing 2–4 s behavior remains unchanged.
-  - Feasibility report and hands-on testing on Twitch and YouTube Live verifying either the implemented solution or the confirmed technical constraints.
+
+### Phase 27: Live Stream Synchronization Feasibility Study & Implementation (Twitch / YouTube Live)
+**Goal:** Investigate the real technical feasibility of synchronizing video and dubbed audio on live streams (especially Twitch and YouTube Live) under 10–20 s delays, and implement the viable approach or a clear documented fallback.
+- **Deliverables:**
+  - **Live-stream synchronization feasibility study & PoCs (Twitch, YouTube Live, HLS/LL-HLS):** technical analysis comparing compressed in-browser video buffering (`WebCodecs` / `MediaRecorder` vs. Phase 16's 5 s uncompressed `ImageBitmap` cap), player DVR/delay control where available, and DRM/CORS or non-DVR live limits (e.g. Twitch), measuring RAM usage and stability.
+  - Implementation of live-stream synchronization if the study confirms a stable, memory-bounded approach, or a clean fallback with documented per-platform limits.
+- **Verification criteria:**
+  - Feasibility report with RAM/stability measurements and hands-on testing on Twitch and YouTube Live verifying either the implemented solution or the confirmed technical constraints.

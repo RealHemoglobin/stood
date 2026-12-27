@@ -232,16 +232,24 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
   - Informe de benchmark con comparativa A/B (perfil CPU actual vs. candidatos GPU), tiempos por etapa dentro del presupuesto objetivo (≤ 10–20 s de latencia total), consumo medido de VRAM y comprobación de descarga limpia sin credenciales ni tokens de Hugging Face.
 
 ### Fase 23: Detección automática de hardware y arquitectura multi-perfil del servidor (`server/`)
-**Objetivo:** Añadir detección automática de hardware al servidor local y desacoplar los motores de STT, traducción y TTS en backends intercambiables para ejecutar tanto el perfil ligero en CPU como los nuevos perfiles de Alta Calidad en GPU.
+**Objetivo:** Añadir detección automática de hardware al servidor local y desacoplar los motores de STT, traducción y TTS en backends intercambiables, manteniendo intacto el perfil ligero de CPU antes de incorporar los motores GPU.
 - **Entregables:**
   - Módulo de detección de hardware (`CPU`, `RAM`, `GPU` y `VRAM` disponible) capaz de clasificar el equipo y proponer un perfil recomendado (`cpu-fast`, `gpu-balanced`, `gpu-quality`) con sus requisitos y latencia estimada.
-  - Refactorización modular de `server/` mediante interfaces de motor (`STTBackend`, `TranslatorBackend`, `TTSBackend`) manteniendo el perfil actual **CPU Ligero** intacto y 100 % retrocompatible por defecto.
-  - Implementación de los backends de **Alta Calidad en GPU** seleccionados en la Fase 22 (STT GPU, traducción con IA contextual y TTS clonado de alta fidelidad), con gestión estricta de VRAM, descarga anónima en `stood-dub-models` y liberación automática de memoria GPU en reposo (*idle unload*).
-  - Ampliación retrocompatible de los endpoints REST existentes (`/health`, `/models`, capacidades) para anunciar el perfil activo y la latencia esperada sin alterar el protocolo actual con la extensión.
+  - Refactorización modular de `server/` mediante interfaces de motor (`STTBackend`, `TranslatorBackend`, `TTSBackend`) y registro de perfiles, migrando el perfil actual **CPU Ligero** de forma 100 % retrocompatible por defecto.
+  - Ampliación retrocompatible de los endpoints REST existentes (`/health`, `/models`, capacidades) para anunciar el hardware detectado, el perfil activo y la latencia esperada sin alterar el protocolo actual con la extensión.
 - **Criterios de verificación:**
-  - El servidor detecta el hardware correctamente y arranca tanto en perfil **CPU Ligero** (sin regresiones ni dependencias pesadas) como en perfil **Alta Calidad GPU**, demostrando una mejora clara de transcripción, traducción y voz clonada con latencia estable en el rango de 10–20 s y liberación completa de VRAM en reposo.
+  - El servidor detecta el hardware correctamente, clasifica el perfil recomendado y ejecuta el perfil **CPU Ligero** a través de la nueva arquitectura modular sin regresiones en la suite `pytest` ni dependencias pesadas adicionales.
 
-### Fase 24: Instalación diferenciada por hardware en el instalador gráfico y scripts (`installer/` y `server/scripts/`)
+### Fase 24: Backends de Alta Calidad en GPU, gestión de VRAM y descarga anónima (`server/`)
+**Objetivo:** Implementar los motores de STT, traducción contextual por IA y TTS clonado en GPU seleccionados en la Fase 22 sobre la arquitectura multi-perfil, con control estricto de VRAM y descargas sin tokens.
+- **Entregables:**
+  - Implementación de los backends de **Alta Calidad en GPU** seleccionados en la Fase 22 (STT GPU, traducción con IA contextual y TTS clonado *zero-shot* de alta fidelidad) integrados en el registro de perfiles (`gpu-balanced` / `gpu-quality`).
+  - Descarga 100 % anónima y verificación de modelos GPU en `stood-dub-models` (sin `HF_TOKEN`), con gestión estricta de memoria GPU y liberación automática de VRAM en reposo (*idle unload* y `POST /models/unload`).
+  - Pruebas automatizadas (con mocks para CI sin GPU) y prueba de streaming E2E en GPU midiendo latencia por etapa y liberación completa de VRAM.
+- **Criterios de verificación:**
+  - El servidor arranca y procesa streaming en perfil **Alta Calidad GPU**, demostrando una mejora clara de transcripción, traducción y voz clonada con latencia estable en el rango de 10–20 s y liberación completa de VRAM en reposo, sin afectar al perfil **CPU Ligero**.
+
+### Fase 25: Instalación diferenciada por hardware en el instalador gráfico y scripts (`installer/` y `server/scripts/`)
 **Objetivo:** Permitir que el usuario elija durante la instalación del servidor entre la instalación simple/rápida (CPU) o la potente (GPU Alta Calidad) guiado por la detección automática de su equipo, sin modificar la extensión.
 - **Entregables:**
   - Integración de la detección de hardware en el instalador gráfico Go + Fyne (`installer/`) y en los scripts `install.sh` / `install.ps1`, mostrando el hardware detectado (CPU, RAM, GPU/VRAM) y sugiriendo automáticamente el perfil óptimo con opción de cambio manual.
@@ -250,12 +258,19 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - En un equipo sin GPU dedicada, el instalador recomienda e instala el perfil **CPU Ligero** sin descargar runtimes de GPU; en un equipo con GPU compatible, propone el perfil **Alta Calidad GPU**, instala sus dependencias y modelos sin tokens y deja el servidor listo para conectar con la extensión existente.
 
-### Fase 25: Sincronización de vídeo de largo retardo (10–20 s) y estudio de sincronización en directos (Twitch / YouTube Live)
-**Objetivo:** Adaptar de forma transparente la sincronización de vídeo de la extensión para tolerar retardos de 10–20 s cuando el servidor opere en perfil Alta Calidad, y estudiar la viabilidad real de sincronizar directos como Twitch.
+### Fase 26: Sincronización de vídeo VOD de largo retardo (10–20 s) en la extensión (`extension/src/sync/`)
+**Objetivo:** Adaptar de forma transparente la sincronización de vídeo VOD de la extensión para tolerar retardos de 10–20 s cuando el servidor opere en perfil Alta Calidad, manteniendo intacto el comportamiento actual en perfil CPU.
 - **Entregables:**
-  - **Estudio de viabilidad para directos (Twitch, YouTube Live, HLS/LL-HLS):** análisis técnico y pruebas de concepto comparando buffer de vídeo comprimido en navegador (`WebCodecs` / `MediaRecorder` frente al límite actual de `5 s` con `ImageBitmap` sin comprimir de la Fase 16), control de retardo/DVR del reproductor cuando exista y limitaciones de DRM/CORS o directos sin DVR como Twitch, midiendo consumo de RAM y estabilidad.
-  - Ajuste mínimo y retrocompatible en `extension/src/sync/` (manteniendo la UI y compatibilidad intactas con el servidor CPU) para que el estimador de retardo (`AdaptiveDelayEstimator`) y el buffer de vídeo escalen automáticamente a ventanas de 10–20 s cuando el servidor informe un perfil de alta latencia.
-  - Implementación del mecanismo de sincronización para directos si el estudio confirma una solución estable y acotada en memoria, o definición de fallback claro y documentación de límites por plataforma.
+  - Ajuste mínimo y retrocompatible en `extension/src/sync/` (manteniendo la UI y compatibilidad intactas con el servidor CPU) para leer la latencia/perfil anunciados por el servidor y escalar automáticamente `AdaptiveDelayEstimator` y el control de retardo VOD a ventanas de 10–20 s.
+  - Gestión segura de *seek*, pausa/reanudación y límites de memoria en la pestaña durante retardos largos en reproductores VOD (YouTube, Vimeo y `<video>` estándar).
+  - Tests unitarios en Vitest cubriendo la estimación y sincronización en rangos de 10–20 s y la retrocompatibilidad con 2–4 s.
 - **Criterios de verificación:**
   - Con el servidor en perfil **Alta Calidad GPU** (retardo 10–20 s), un vídeo VOD mantiene imagen y voz doblada sincronizadas sin desbordar la memoria de la pestaña; con el servidor en perfil **CPU Ligero**, el comportamiento previo (2–4 s) se mantiene sin cambios.
-  - Documento de viabilidad y validación práctica en Twitch y YouTube Live verificando la solución implementada o las restricciones técnicas confirmadas.
+
+### Fase 27: Estudio de viabilidad y sincronización en directos (Twitch / YouTube Live)
+**Objetivo:** Investigar la viabilidad técnica real de sincronizar vídeo y audio doblado en retransmisiones en directo (especialmente Twitch y YouTube Live) con retardos de 10–20 s e implementar la solución viable o un fallback claro documentado.
+- **Entregables:**
+  - **Estudio de viabilidad y pruebas de concepto (Twitch, YouTube Live, HLS/LL-HLS):** análisis técnico comparando buffer de vídeo comprimido en navegador (`WebCodecs` / `MediaRecorder` frente al límite actual de `5 s` con `ImageBitmap` sin comprimir de la Fase 16), control de retardo/DVR del reproductor cuando exista y limitaciones de DRM/CORS o directos sin DVR como Twitch, midiendo consumo de RAM y estabilidad.
+  - Implementación del mecanismo de sincronización para directos si el estudio confirma una solución estable y acotada en memoria, o definición de fallback claro y documentación de límites por plataforma.
+- **Criterios de verificación:**
+  - Documento de viabilidad con mediciones de RAM/estabilidad y validación práctica en Twitch y YouTube Live verificando la solución implementada o las restricciones técnicas confirmadas.
