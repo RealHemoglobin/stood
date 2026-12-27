@@ -1,0 +1,229 @@
+package runner
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+)
+
+// InstallOptions configures the server install script invocation.
+type InstallOptions struct {
+	ServerDir      string
+	WhisperModel   string
+	AutoStart      bool
+	SkipModels     bool
+	CWSExtensionID string
+	ExtraExtIDs    []string
+}
+
+// CommandSpec is a testable description of the command and environment to execute.
+type CommandSpec struct {
+	Program string
+	Args    []string
+	Dir     string
+	Env     []string
+}
+
+// LogFunc receives each stdout/stderr line in real time.
+type LogFunc func(line string)
+
+// BuildInstallCommandForOS builds the platform-specific command spec for "linux" or "windows".
+func BuildInstallCommandForOS(targetOS string, opts InstallOptions, baseEnv []string) CommandSpec {
+	model := strings.TrimSpace(opts.WhisperModel)
+	if model == "" {
+		model = "small"
+	}
+
+	env := append([]string{}, baseEnv...)
+	if cwsID := strings.TrimSpace(opts.CWSExtensionID); cwsID != "" {
+		env = setEnvVar(env, "STOOD_DUB_CWS_EXTENSION_ID", cwsID)
+	}
+
+	switch targetOS {
+	case "windows":
+		script := filepath.Join(opts.ServerDir, "scripts", "install.ps1")
+		args := []string{
+			"-NoProfile",
+			"-ExecutionPolicy", "Bypass",
+			"-File", script,
+			"-Yes",
+			"-WhisperModel", model,
+		}
+		if !opts.AutoStart {
+			args = append(args, "-NoService")
+		}
+		if opts.SkipModels {
+			args = append(args, "-SkipModels")
+		}
+		for _, id := range opts.ExtraExtIDs {
+			trimmed := strings.TrimSpace(id)
+			if trimmed != "" {
+				args = append(args, "-ExtensionId", trimmed)
+			}
+		}
+		return CommandSpec{
+			Program: "powershell",
+			Args:    args,
+			Dir:     opts.ServerDir,
+			Env:     env,
+		}
+	default:
+		script := filepath.Join(opts.ServerDir, "scripts", "install.sh")
+		args := []string{
+			script,
+			"--yes",
+			"--whisper-model", model,
+		}
+		if !opts.AutoStart {
+			args = append(args, "--no-service")
+		}
+		if opts.SkipModels {
+			args = append(args, "--skip-models")
+		}
+		for _, id := range opts.ExtraExtIDs {
+			trimmed := strings.TrimSpace(id)
+			if trimmed != "" {
+				args = append(args, "--extension-id", trimmed)
+			}
+		}
+		return CommandSpec{
+			Program: "bash",
+			Args:    args,
+			Dir:     opts.ServerDir,
+			Env:     env,
+		}
+	}
+}
+
+// BuildInstallCommand returns the CommandSpec for the current runtime OS.
+func BuildInstallCommand(opts InstallOptions) CommandSpec {
+	return BuildInstallCommandForOS(runtime.GOOS, opts, os.Environ())
+}
+
+// BuildRegisterHostCommandForOS builds the command spec to run register-native-host for an extension ID.
+func BuildRegisterHostCommandForOS(targetOS, serverDir, extensionID string, baseEnv []string) CommandSpec {
+	env := append([]string{}, baseEnv...)
+	extID := strings.TrimSpace(extensionID)
+	switch targetOS {
+	case "windows":
+		script := filepath.Join(serverDir, "scripts", "register-native-host.ps1")
+		args := []string{
+			"-NoProfile",
+			"-ExecutionPolicy", "Bypass",
+			"-File", script,
+		}
+		if extID != "" {
+			args = append(args, "-ExtensionId", extID)
+		}
+		return CommandSpec{
+			Program: "powershell",
+			Args:    args,
+			Dir:     serverDir,
+			Env:     env,
+		}
+	default:
+		script := filepath.Join(serverDir, "scripts", "register-native-host.sh")
+		args := []string{script}
+		if extID != "" {
+			args = append(args, "--extension-id", extID)
+		}
+		return CommandSpec{
+			Program: "bash",
+			Args:    args,
+			Dir:     serverDir,
+			Env:     env,
+		}
+	}
+}
+
+// RunRegisterHost runs the server's register-native-host script and streams output to onLog.
+func RunRegisterHost(ctx context.Context, serverDir, extensionID string, onLog LogFunc) error {
+	spec := BuildRegisterHostCommandForOS(runtime.GOOS, serverDir, extensionID, os.Environ())
+	return runSpec(ctx, spec, onLog)
+}
+
+// RunInstall executes the server install script and streams stdout/stderr lines to onLog.
+func RunInstall(ctx context.Context, opts InstallOptions, onLog LogFunc) error {
+	return runSpec(ctx, BuildInstallCommand(opts), onLog)
+}
+
+func runSpec(ctx context.Context, spec CommandSpec, onLog LogFunc) error {
+	cmd := exec.CommandContext(ctx, spec.Program, spec.Args...)
+	cmd.Dir = spec.Dir
+	cmd.Env = spec.Env
+
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	stderr, err := cmd.StderrPipe()
+	if err != nil {
+		return err
+	}
+
+	if onLog != nil {
+		onLog(fmt.Sprintf("$ %s %s", spec.Program, strings.Join(spec.Args, " ")))
+	}
+
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("failed to start %s: %w", spec.Program, err)
+	}
+
+	var mu sync.Mutex
+	emit := func(line string) {
+		if onLog == nil {
+			return
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		onLog(line)
+	}
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go streamLines(stdout, "", emit, &wg)
+	go streamLines(stderr, "[stderr] ", emit, &wg)
+
+	waitErr := cmd.Wait()
+	wg.Wait()
+
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return waitErr
+}
+
+func streamLines(r io.Reader, prefix string, emit func(string), wg *sync.WaitGroup) {
+	defer wg.Done()
+	scanner := bufio.NewScanner(r)
+	buf := make([]byte, 0, 64*1024)
+	scanner.Buffer(buf, 512*1024)
+	for scanner.Scan() {
+		emit(prefix + scanner.Text())
+	}
+}
+
+func setEnvVar(env []string, key, value string) []string {
+	prefix := key + "="
+	out := make([]string, 0, len(env)+1)
+	found := false
+	for _, entry := range env {
+		if strings.HasPrefix(entry, prefix) {
+			out = append(out, prefix+value)
+			found = true
+		} else {
+			out = append(out, entry)
+		}
+	}
+	if !found {
+		out = append(out, prefix+value)
+	}
+	return out
+}

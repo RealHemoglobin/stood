@@ -61,6 +61,7 @@
 
 ### Empaquetado y Distribución
 - **Repositorio público:** GitHub con scripts de instalación y arranque para **Windows** (PowerShell / `.bat`) y **Linux** (`bash`).
+- **Instalador gráfico multiplataforma (`installer/`):** **Go 1.23+** + **Fyne v2** (`fyne.io/fyne/v2`), binario nativo autocontenido sin JRE ni WebView para detectar navegadores/extensión, descargar Releases verificadas con SHA-256, instalar y actualizar `stood-dub-server` en sitio y registrar Native Messaging en Windows y Linux.
 - **Extensión:** Paquete `.zip` limpio y conforme a las políticas de **Chrome Web Store** (compatible con Chrome, Brave, Edge y otros Chromium).
 
 ---

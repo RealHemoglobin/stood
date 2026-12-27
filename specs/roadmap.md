@@ -189,19 +189,19 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - [x] El `.zip` final se genera limpio (`manifest.json` en raíz, sin `.map` ni tests) y supera la suite automatizada. *(65/65 tests `pytest` en verde, 50/50 tests Vitest en verde, `tsc --noEmit` OK, auditoría MV3 OK, `bash -n` OK, `SHA256SUMS.txt` OK, activos PNG verificados y YAML de `release.yml` válido. Pruebas manuales en Chromium/Brave/Edge/Windows y subida a CWS pendientes del usuario.)*
 
-### Fase 20: Instalador gráfico multiplataforma en Go + Fyne (detección, instalación y actualización)
+### ✅ Fase 20: Instalador gráfico multiplataforma en Go + Fyne (detección, instalación y actualización) *(Completada)*
 **Objetivo:** Crear un instalador ejecutable nativo, ligero y autocontenido en **Go + Fyne** (sin JRE ni dependencia de WebView) que unifique la instalación/actualización del servidor local, el registro de Native Messaging y el guiado de instalación de la extensión en Chrome, Brave, Edge y Chromium.
 - **Entregables:**
-  - Nuevo módulo `installer/` en Go + Fyne con UI gráfica en una sola ventana (estética clara/oscura coherente con Stood Dub): estado del servidor, selector de modelo Whisper (`tiny` / `base` / `small`), opción de arranque automático, barra de progreso y panel desplegable de logs en tiempo real.
-  - Detección automática de navegadores instalados (**Chrome, Brave, Edge**, y **Chromium** en Linux) y detección en solo lectura de si la extensión ya está instalada (escaneo de perfiles `Extensions/<CWS_ID>/`).
-  - Botones por navegador para abrir directamente la ficha de **Chrome Web Store** en el navegador elegido (y modo alternativo de extracción del `.zip` local para betas antes de publicar en CWS).
-  - Detección del servidor local (`No instalado` / `Instalado vX.Y.Z` / `Actualización disponible`) consultando GitHub Releases (`releases/latest`) y verificación de integridad mediante `SHA256SUMS.txt`.
-  - Instalación y actualización en sitio de `stood-dub-server` reutilizando `install.sh` / `install.ps1` (sin borrar los modelos descargados ni la configuración) y registro automático del Native Messaging Host en todos los navegadores detectados.
-  - Tests unitarios en Go (`go test ./...`) para detección de navegadores/extensión, comparación de versiones semver, verificación SHA-256 y orquestación de comandos.
+  - [x] Nuevo módulo `installer/` en Go + Fyne con UI gráfica simplificada en una sola ventana (estética clara/oscura coherente con Stood Dub, sin scroll vertical inicial): estado del servidor, ruta de instalación editable (`Cambiar…`), selector de modelo de transcripción (`Rápido` / `Equilibrado` / `Alta calidad`), barra de progreso y logs ocultos salvo con `--debug`.
+  - [x] Detección automática de navegadores instalados (**Chrome, Brave, Edge**, y **Chromium** en Linux) y detección en solo lectura de si la extensión ya está instalada (escaneo de perfiles `Extensions/<CWS_ID>/`).
+  - [x] Por cada navegador detectado: botón **Web Store** para abrir directamente la ficha de Chrome Web Store cuando no está instalada, o botón **Registrar** para registrar Native Messaging cuando la extensión ya está instalada y el servidor está listo (sin modo `.zip`/desarrollador ni campo manual de Extension ID en la UI).
+  - [x] Detección del servidor local (`No instalado` / `Instalado vX.Y.Z` / `Actualización disponible`) consultando GitHub Releases (`releases/latest`) o `--local-release-dir` y verificación de integridad mediante `SHA256SUMS.txt`.
+  - [x] Instalación y actualización en sitio de `stood-dub-server` reutilizando `install.sh` / `install.ps1` (preservando `.venv`, modelos descargados y configuración) y ejecución de `register-native-host` por navegador.
+  - [x] Tests unitarios en Go (`go test -v -race`) para configuración, localización ES/EN, detección de navegadores/extensión, comparación de versiones semver, verificación SHA-256, extracción segura y orquestación de comandos.
 - **Criterios de verificación:**
-  - Si la extensión ya está instalada desde Chrome Web Store, el instalador la detecta y ofrece únicamente instalar/actualizar el servidor y registrar el host nativo.
-  - Si no está instalada, muestra el estado por navegador y permite abrir la ficha en Chrome, Brave o Edge con un clic.
-  - Al detectar una versión más nueva en GitHub Releases, actualiza el servidor preservando modelos y preferencias.
+  - [x] Si la extensión ya está instalada desde Chrome Web Store, el instalador la detecta y ofrece únicamente instalar/actualizar el servidor y registrar el host nativo con un clic.
+  - [x] Si no está instalada, muestra el estado por navegador y permite abrir la ficha en Chrome, Brave o Edge con un clic.
+  - [x] Al detectar una versión más nueva en GitHub Releases, actualiza el servidor preservando modelos y preferencias. *(Go `1.24.11`, `go vet ./...` OK, `go test -v -race` 100 % PASS, binario Linux `installer/bin/stood-dub-installer` compilado (`31M`), comprobación `GOOS=windows GOARCH=amd64` OK en paquetes headless y UI simplificada validada visualmente en Linux por el usuario. Prueba manual en Windows prevista en Fase 21.)*
 
 ### Fase 21: Compilación automatizada del instalador (CI/CD), distribución pública y validación E2E
 **Objetivo:** Automatizar la compilación y publicación del instalador Go + Fyne para Windows y Linux en GitHub Releases, cerrar el flujo de distribución pública y validar extremo a extremo los escenarios de instalación y actualización.

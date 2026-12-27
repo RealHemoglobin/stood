@@ -57,3 +57,8 @@ extension/release/
 
 # Unified release artifacts
 dist-release/
+
+# Go / Fyne graphical installer build outputs
+installer/bin/
+installer/stood-dub-installer
+installer/stood-dub-installer.exe

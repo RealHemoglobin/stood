@@ -189,19 +189,19 @@ Development is divided into **two sequential products**, organized into small, c
 - **Verification criteria:**
   - [x] The final `.zip` builds cleanly (`manifest.json` at root, no `.map` or test files) and passes the automated suite. *(65/65 `pytest` tests green, 50/50 Vitest tests green, `tsc --noEmit` OK, MV3 audit OK, `bash -n` OK, `SHA256SUMS.txt` OK, PNG assets verified, and `release.yml` YAML valid. Manual Chromium/Brave/Edge/Windows tests and CWS submission deferred to the user.)*
 
-### Phase 20: Cross-Platform GUI Installer in Go + Fyne (Detection, Install & Update)
+### ✅ Phase 20: Cross-Platform GUI Installer in Go + Fyne (Detection, Install & Update) *(Completed)*
 **Goal:** Build a lightweight, self-contained native GUI installer in **Go + Fyne** (no JRE or WebView dependency) that unifies local server installation/updates, Native Messaging registration, and guided extension installation for Chrome, Brave, Edge, and Chromium.
 - **Deliverables:**
-  - New `installer/` module in Go + Fyne with a single-window GUI: server status, Whisper model selector (`tiny` / `base` / `small`), auto-start toggle, progress bar, and collapsible real-time logs panel.
-  - Automatic detection of installed browsers (**Chrome, Brave, Edge**, and **Chromium** on Linux) and read-only detection of whether the extension is already installed (scanning profile `Extensions/<CWS_ID>/` folders).
-  - Per-browser buttons to open the **Chrome Web Store** listing directly in the chosen browser (plus optional local `.zip` extraction fallback for beta/unpacked testing before CWS publication).
-  - Local server state detection (`Not installed` / `Installed vX.Y.Z` / `Update available`) using the GitHub Releases API (`releases/latest`) with `SHA256SUMS.txt` integrity verification.
-  - Automated installation and in-place updates of `stood-dub-server` reusing `install.sh` / `install.ps1` (preserving downloaded models and user configuration) and automatic Native Messaging Host registration for all detected browsers.
-  - Go unit tests (`go test ./...`) covering browser/extension detection, semver comparison, SHA-256 verification, and installer command orchestration.
+  - [x] New `installer/` module in Go + Fyne with a simplified single-window GUI (no initial vertical scrollbar): server status, editable install folder (`Change…`), transcription model selector (`Fast` / `Balanced` / `High quality`), progress bar, and debug logs hidden unless launched with `--debug`.
+  - [x] Automatic detection of installed browsers (**Chrome, Brave, Edge**, and **Chromium** on Linux) and read-only detection of whether the extension is already installed (scanning profile `Extensions/<CWS_ID>/` folders).
+  - [x] Per detected browser: **Web Store** button to open the Chrome Web Store listing directly when not installed, or **Register** button to register Native Messaging once the server is installed (no `.zip`/developer mode UI or manual Extension ID input).
+  - [x] Local server state detection (`Not installed` / `Installed vX.Y.Z` / `Update available`) using GitHub Releases (`releases/latest`) or `--local-release-dir` with `SHA256SUMS.txt` integrity verification.
+  - [x] Automated installation and in-place updates of `stood-dub-server` reusing `install.sh` / `install.ps1` (preserving `.venv`, downloaded models, and user configuration) plus per-browser `register-native-host` execution.
+  - [x] Go unit tests (`go test -v -race`) covering config, ES/EN i18n, browser/extension detection, semver comparison, SHA-256 verification, safe archive extraction, and command orchestration.
 - **Verification criteria:**
-  - When the extension is already installed from the Chrome Web Store, the installer detects it and offers only to install/update the server and register the native host.
-  - When not installed, it reports status per browser and opens the store listing in Chrome, Brave, or Edge in one click.
-  - When a newer version is available on GitHub Releases, it updates the server while preserving models and settings.
+  - [x] When the extension is already installed from the Chrome Web Store, the installer detects it and offers only to install/update the server and register the native host in one click.
+  - [x] When not installed, it reports status per browser and opens the store listing in Chrome, Brave, or Edge in one click.
+  - [x] When a newer version is available on GitHub Releases, it updates the server while preserving models and settings. *(Go `1.24.11`, `go vet ./...` OK, `go test -v -race` 100% PASS, Linux binary `installer/bin/stood-dub-installer` built (`31M`), `GOOS=windows GOARCH=amd64` compile check OK for headless packages, and simplified UI visually validated on Linux by the user. Manual Windows test deferred to Phase 21.)*
 
 ### Phase 21: Automated Installer CI/CD Builds, Public Distribution & E2E Validation
 **Goal:** Automate building and publishing the Go + Fyne installer for Windows and Linux on GitHub Releases, finalize the public distribution setup, and validate end-to-end install and update flows.

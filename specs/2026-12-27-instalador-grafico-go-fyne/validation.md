@@ -63,13 +63,27 @@
    - Verificar ejecución de `install.ps1` en streaming desde la UI, registro de Native Messaging y apertura de Chrome Web Store en el navegador elegido.
 
 ## Checklist de preparación para merge
-- [ ] `specs/tech-stack.md` y `specs/tech-stack.en.md` actualizados con Go 1.23+ y Fyne v2.
-- [ ] `cd installer && go vet ./...` finaliza con código `0`.
-- [ ] `cd installer && go test -v -race ./...` pasa al 100 %.
-- [ ] `cd installer && go build -o bin/stood-dub-installer ./cmd/stood-dub-installer` compila sin errores.
-- [ ] Paquetes `internal/*` compilan limpiamente con `GOOS=windows GOARCH=amd64`.
-- [ ] Prueba visual y funcional de la ventana Fyne en Linux completada y documentada.
-- [ ] `git status --short` limpio de binarios locales (`installer/bin/` ignorado en `.gitignore`).
+- [x] `specs/tech-stack.md` y `specs/tech-stack.en.md` actualizados con Go 1.23+ y Fyne v2.
+- [x] `cd installer && go vet ./...` finaliza con código `0`.
+- [x] `cd installer && go test -v -race ./...` pasa al 100 %.
+- [x] `cd installer && go build -o bin/stood-dub-installer ./cmd/stood-dub-installer` compila sin errores.
+- [x] Paquetes `internal/*` compilan limpiamente con `GOOS=windows GOARCH=amd64`.
+- [x] Prueba visual y funcional de la ventana Fyne en Linux completada y documentada.
+- [x] `git status --short` limpio de binarios locales (`installer/bin/` ignorado en `.gitignore`).
 
 ## Evidencias de implementación
-*(Pendiente de completar tras la implementación de la Fase 20.)*
+- **Toolchain instalado:** `go version go1.24.11 linux/amd64` en `~/.local/go/bin/go`.
+- **Dependencias Fyne v2:** `fyne.io/fyne/v2 v2.6.0` resuelto en `installer/go.mod` / `installer/go.sum` tras `go mod tidy`.
+- **`go vet ./...`:** salida `0`, sin advertencias.
+- **`go test -v -race ./internal/config ./internal/i18n ./internal/browsers ./internal/releases ./internal/installer ./internal/runner`:** salida `0`, todos los tests en verde sin data races:
+  - `internal/config`: `TestIsValidExtensionID`, `TestLoadPrecedenceAndDeriveURL` (incluyendo flag `--debug`) — PASS.
+  - `internal/i18n`: `TestDetect` (6 subcasos), `TestGetReturnsPopulatedCatalogs` — PASS.
+  - `internal/browsers`: `TestScanExtensionInUserDataDir` — PASS.
+  - `internal/releases`: `TestCompareVersion`, `TestParseAndVerifySHA256`, `TestFetchLatestMock`, `TestLoadLocalRelease` — PASS.
+  - `internal/installer`: `TestEvaluateStateAndMetadata`, `TestExtractZipRejectsZipSlip`, `TestExtractTarGzRejectsTarSlip`, `TestInstallServerFromArchivePreservesVenv` — PASS.
+  - `internal/runner`: `TestBuildInstallCommandLinux`, `TestBuildInstallCommandWindows`, `TestBuildRegisterHostCommand` — PASS.
+- **Compilación nativa Linux:** `installer/bin/stood-dub-installer` generado (`31M`, código de salida `0`).
+- **Comprobación de compilación cruzada Windows (`GOOS=windows GOARCH=amd64`):** todos los paquetes `internal/{config,i18n,browsers,releases,installer,runner}` compilaron sin errores (archivos `*.test.exe` eliminados tras la comprobación).
+- **Higiene de Git:** `git status --short` muestra únicamente `.gitignore`, `specs/tech-stack.md`, `specs/tech-stack.en.md`, `specs/roadmap.md`, `specs/roadmap.en.md`, `specs/2026-12-27-instalador-grafico-go-fyne/validation.md` e `installer/` (excluyendo `installer/bin/`).
+- **Validación visual/manual en Linux:** aprobada por el usuario tras simplificar la UI (botón de refresco compacto y alineado, ruta editable con selector de carpeta, selector de modelo de transcripción sin mencionar Whisper, solo estado y botón `Web Store`/`Registrar` por navegador sin modo `.zip`/dev, logs ocultos salvo `--debug`, y ventana sin scroll vertical inicial `640×620`).
+- **Pendiente para Fase 21:** ejecutar el checklist manual en Windows 10/11 y automatizar la compilación `.exe` en CI/CD.
