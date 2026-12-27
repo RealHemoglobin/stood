@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -10,6 +11,47 @@ from typing import Callable
 import numpy as np
 
 from stood_dub.audio import TTS_SAMPLE_RATE
+
+NEUTTS_DEFAULT_REPO = "neuphonic/neutts-mini-1"
+NEUTTS_REQUIRED_FILES: tuple[str, ...] = (
+    "neutts-backbone-q8_0.gguf",
+    "neutts-decoder-q8_0.gguf",
+    "neutts-voice-encoder-q8_0.gguf",
+)
+
+
+def is_complete_neutts_dir(path: Path) -> bool:
+    """Return True if ``path`` contains all required NeuTTS Mini 1 GGUF files."""
+    return path.is_dir() and all((path / name).is_file() for name in NEUTTS_REQUIRED_FILES)
+
+
+def default_bundled_neutts_dir() -> Path:
+    """Return the default bundled NeuTTS directory (``<server_root>/models/neutts``)."""
+    return Path(__file__).resolve().parents[2] / "models" / "neutts"
+
+
+def resolve_neutts_model_dir(models_dir: str | Path | None = None) -> Path | None:
+    """Locate a complete local NeuTTS Mini 1 directory (bundled or configured)."""
+    candidates: list[Path] = []
+    env_dir = os.environ.get("STOOD_DUB_NEUTTS_DIR", "").strip()
+    if env_dir:
+        candidates.append(Path(env_dir))
+    if models_dir is not None:
+        base = Path(models_dir)
+        candidates.append(base / "neutts")
+        candidates.append(base)
+    candidates.append(default_bundled_neutts_dir())
+    candidates.append(Path.cwd() / "models" / "neutts")
+
+    seen: set[Path] = set()
+    for candidate in candidates:
+        resolved = candidate.expanduser()
+        if resolved in seen:
+            continue
+        seen.add(resolved)
+        if is_complete_neutts_dir(resolved):
+            return resolved
+    return None
 
 
 @dataclass(slots=True)
@@ -27,11 +69,12 @@ class LocalVoiceCloner:
     def __init__(
         self,
         *,
-        backbone_repo: str = "neuphonic/neutts-mini-1",
+        backbone_repo: str = NEUTTS_DEFAULT_REPO,
         language: str = "en",
         n_threads: int = 0,
         seed: int | None = None,
         telemetry: bool = False,
+        models_dir: str | Path | None = None,
         model_factory: Callable[[], object] | None = None,
     ) -> None:
         self.backbone_repo = backbone_repo
@@ -39,6 +82,7 @@ class LocalVoiceCloner:
         self.n_threads = n_threads
         self.seed = seed
         self.telemetry = telemetry
+        self.models_dir = models_dir
         self._model_factory = model_factory
         self._model = None
         self._active_speaker: str | None = None
@@ -49,6 +93,14 @@ class LocalVoiceCloner:
             return int(getattr(self._model, "sample_rate", TTS_SAMPLE_RATE))
         return TTS_SAMPLE_RATE
 
+    def resolve_backbone_source(self) -> str:
+        """Prefer a bundled/local GGUF directory over Hugging Face when available."""
+        if self.backbone_repo == NEUTTS_DEFAULT_REPO:
+            local_dir = resolve_neutts_model_dir(self.models_dir)
+            if local_dir is not None:
+                return str(local_dir)
+        return self.backbone_repo
+
     def _ensure_model(self):
         if self._model is None:
             if self._model_factory is not None:
@@ -57,7 +109,7 @@ class LocalVoiceCloner:
                 from neutts import NeuTTSMini
 
                 self._model = NeuTTSMini(
-                    backbone_repo=self.backbone_repo,
+                    backbone_repo=self.resolve_backbone_source(),
                     language=self.language,
                     n_threads=self.n_threads,
                     seed=self.seed,

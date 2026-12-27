@@ -99,3 +99,31 @@ def test_download_error_returns_generic_error():
         download_whisper=boom,
     )
     assert code == EXIT_ERROR
+
+
+def test_bundled_neutts_dir_is_detected_and_skips_hf_download(tmp_path, monkeypatch, capsys):
+    from stood_dub.tts import LocalVoiceCloner, NEUTTS_REQUIRED_FILES, resolve_neutts_model_dir
+
+    neutts_dir = tmp_path / "models" / "neutts"
+    neutts_dir.mkdir(parents=True)
+    for fname in NEUTTS_REQUIRED_FILES:
+        (neutts_dir / fname).write_bytes(b"gguf")
+
+    monkeypatch.setenv("STOOD_DUB_NEUTTS_DIR", str(neutts_dir))
+    assert resolve_neutts_model_dir() == neutts_dir
+
+    cloner = LocalVoiceCloner()
+    assert cloner.resolve_backbone_source() == str(neutts_dir)
+
+    code = run_models_cli(["--check-only", "--json"])
+    assert code == EXIT_OK
+    report = json.loads(capsys.readouterr().out)
+    assert report["models"]["tts"]["cached"] is True
+    assert report["models"]["tts"]["bundled"] is True
+    assert report["models"]["tts"]["local_dir"] == str(neutts_dir)
+
+    code_dl = run_models_cli(["--skip-whisper", "--no-translation-pair", "--json"])
+    assert code_dl == EXIT_OK
+    dl_report = json.loads(capsys.readouterr().out)
+    assert dl_report["ok"] is True
+    assert dl_report["downloaded"]["tts"] == str(neutts_dir)

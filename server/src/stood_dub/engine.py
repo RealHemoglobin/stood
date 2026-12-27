@@ -20,7 +20,7 @@ from stood_dub.audio import STT_SAMPLE_RATE, TTS_SAMPLE_RATE
 from stood_dub.streaming_vad import StreamingVoiceActivityDetector
 from stood_dub.stt import LocalTranscriber
 from stood_dub.translator import SUPPORTED_LANGUAGES, LocalTranslator, normalize_lang
-from stood_dub.tts import LocalVoiceCloner
+from stood_dub.tts import NEUTTS_DEFAULT_REPO, LocalVoiceCloner, resolve_neutts_model_dir
 from stood_dub.vad import VoiceActivityDetector
 
 AVAILABLE_WHISPER_MODELS: tuple[str, ...] = ("tiny", "base", "small")
@@ -265,6 +265,7 @@ class SharedDubbingEngine:
         )
         self.voice_cloner = voice_cloner or LocalVoiceCloner(
             n_threads=self.config.cpu_threads,
+            models_dir=self.config.models_dir,
         )
 
     @property
@@ -505,6 +506,10 @@ class SharedDubbingEngine:
                 for entry in sorted(root.glob("models--*")):
                     cached_repos.append(entry.name.removeprefix("models--").replace("--", "/"))
 
+        bundled_tts_dir = resolve_neutts_model_dir(self.config.models_dir)
+        if bundled_tts_dir is not None:
+            cached_repos.append(NEUTTS_DEFAULT_REPO)
+
         return {
             "supported_languages": list(SUPPORTED_LANGUAGES),
             "whisper_models": list(AVAILABLE_WHISPER_MODELS),
@@ -515,6 +520,7 @@ class SharedDubbingEngine:
             },
             "cached_repos": sorted(set(cached_repos)),
             "models_dir": self.config.models_dir,
+            "bundled_tts_dir": str(bundled_tts_dir) if bundled_tts_dir is not None else None,
         }
 
     def _resolve_cache_dirs(self) -> list[Path]:

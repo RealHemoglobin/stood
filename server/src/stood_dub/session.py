@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import io
+import logging
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -24,6 +25,7 @@ from stood_dub.translator import SUPPORTED_LANGUAGES, normalize_lang
 from stood_dub.vad import SpeechSegment
 
 EventCallback = Callable[[dict[str, Any], bytes | None], Awaitable[None]]
+logger = logging.getLogger("stood_dub.session")
 
 
 def _decode_b64_reference_audio(audio_b64: str, sample_rate_hint: int = STT_SAMPLE_RATE) -> tuple[np.ndarray, int]:
@@ -403,6 +405,7 @@ class DubbingSession:
                     raise
                 except Exception as exc:
                     self.stats.errors += 1
+                    logger.exception("Session %s processing error: %s", self.session_id, exc)
                     await self._emit({
                         "type": "error",
                         "session_id": self.session_id,

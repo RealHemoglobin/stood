@@ -103,6 +103,7 @@ def test_handle_start_already_running() -> None:
 def test_handle_start_launches_and_polls_health() -> None:
     checks = [None, None, {"status": "ok", "version": "0.1.0"}]
     with (
+        patch.object(native_host.sys, "platform", "linux"),
         patch.object(native_host, "check_health", side_effect=checks),
         patch.object(native_host, "_start_linux", return_value=(True, None)) as mock_start,
         patch.object(native_host.time, "sleep", return_value=None),
@@ -116,6 +117,7 @@ def test_handle_start_launches_and_polls_health() -> None:
 
 def test_handle_start_timeout_and_failure() -> None:
     with (
+        patch.object(native_host.sys, "platform", "linux"),
         patch.object(native_host, "check_health", return_value=None),
         patch.object(native_host, "_start_linux", return_value=(False, "missing binary")),
     ):
@@ -125,6 +127,7 @@ def test_handle_start_timeout_and_failure() -> None:
         assert "missing binary" in res["error"]
 
     with (
+        patch.object(native_host.sys, "platform", "linux"),
         patch.object(native_host, "check_health", return_value=None),
         patch.object(native_host, "_start_linux", return_value=(True, None)),
         patch.object(native_host.time, "monotonic", side_effect=[0.0, 0.5, 2.0]),
@@ -149,6 +152,7 @@ def test_handle_start_windows_dispatch() -> None:
 
 def test_handle_stop_verifies_server_down() -> None:
     with (
+        patch.object(native_host.sys, "platform", "linux"),
         patch.object(native_host, "_stop_linux", return_value=(True, None)) as mock_stop,
         patch.object(native_host, "check_health", side_effect=[{"status": "ok"}, None]),
         patch.object(native_host.time, "sleep", return_value=None),
@@ -157,6 +161,19 @@ def test_handle_stop_verifies_server_down() -> None:
         assert res["ok"] is True
         assert res["running"] is False
         mock_stop.assert_called_once()
+
+
+def test_handle_stop_windows_dispatch() -> None:
+    with (
+        patch.object(native_host.sys, "platform", "win32"),
+        patch.object(native_host, "_stop_windows", return_value=(True, None)) as mock_win_stop,
+        patch.object(native_host, "check_health", side_effect=[{"status": "ok"}, None]),
+        patch.object(native_host.time, "sleep", return_value=None),
+    ):
+        res = native_host.handle_request({"action": "stop"})
+        assert res["ok"] is True
+        assert res["running"] is False
+        mock_win_stop.assert_called_once()
 
 
 def test_main_one_shot_roundtrip() -> None:

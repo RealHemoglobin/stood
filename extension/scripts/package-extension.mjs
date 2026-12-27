@@ -202,6 +202,34 @@ export function auditDistDirectory(distDir = DIST_DIR) {
   return { manifest, files, errors, warnings };
 }
 
+function findPythonCommand() {
+  const candidates =
+    process.platform === "win32"
+      ? [
+          { cmd: "python", prefix: [] },
+          { cmd: "py", prefix: ["-3"] },
+          { cmd: "python3", prefix: [] },
+        ]
+      : [
+          { cmd: "python3", prefix: [] },
+          { cmd: "python", prefix: [] },
+        ];
+
+  for (const candidate of candidates) {
+    const res = spawnSync(
+      candidate.cmd,
+      [...candidate.prefix, "-c", "import sys, zipfile; assert sys.version_info >= (3, 8)"],
+      { stdio: "ignore" },
+    );
+    if (res.status === 0) {
+      return candidate;
+    }
+  }
+  throw new Error(
+    "Python 3.8+ is required to create/verify the extension zip archive (tried python3, python, py -3).",
+  );
+}
+
 function createZipArchive(sourceDir, outputZip) {
   fs.mkdirSync(path.dirname(outputZip), { recursive: true });
   if (fs.existsSync(outputZip)) {
@@ -221,6 +249,7 @@ function createZipArchive(sourceDir, outputZip) {
     return;
   }
 
+  const py = findPythonCommand();
   const pyScript = `
 import os, sys, zipfile
 src, dst = sys.argv[1], sys.argv[2]
@@ -232,7 +261,7 @@ with zipfile.ZipFile(dst, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9
             rel = os.path.relpath(full, src).replace(os.sep, "/")
             zf.write(full, rel)
 `;
-  const pyRes = spawnSync("python3", ["-c", pyScript, sourceDir, outputZip], {
+  const pyRes = spawnSync(py.cmd, [...py.prefix, "-c", pyScript, sourceDir, outputZip], {
     stdio: "inherit",
   });
   if (pyRes.status !== 0) {
@@ -241,6 +270,7 @@ with zipfile.ZipFile(dst, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9
 }
 
 function verifyZipIntegrity(zipPath) {
+  const py = findPythonCommand();
   const pyScript = `
 import sys, zipfile
 path = sys.argv[1]
@@ -255,7 +285,7 @@ with zipfile.ZipFile(path, "r") as zf:
         sys.exit(1)
     print(f"Verified {len(names)} entries in {path}")
 `;
-  const res = spawnSync("python3", ["-c", pyScript, zipPath], { stdio: "inherit" });
+  const res = spawnSync(py.cmd, [...py.prefix, "-c", pyScript, zipPath], { stdio: "inherit" });
   if (res.status !== 0) {
     throw new Error("Zip verification failed.");
   }

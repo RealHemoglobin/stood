@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -124,7 +125,7 @@ func TestInstallServerFromArchivePreservesVenv(t *testing.T) {
 	if err != nil {
 		t.Fatalf("expected install.sh to exist: %v", err)
 	}
-	if info.Mode()&0o100 == 0 {
+	if runtime.GOOS != "windows" && info.Mode()&0o100 == 0 {
 		t.Fatalf("expected install.sh to be executable, mode=%v", info.Mode())
 	}
 }

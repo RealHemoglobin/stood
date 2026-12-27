@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import stat
 from pathlib import Path
 from types import SimpleNamespace
@@ -42,7 +43,8 @@ def test_register_status_merge_and_unregister_linux(tmp_path: Path) -> None:
 
     wrapper = Path(result["wrapper_path"])
     assert wrapper.is_file()
-    assert wrapper.stat().st_mode & stat.S_IXUSR
+    if os.name != "nt":
+        assert wrapper.stat().st_mode & stat.S_IXUSR
     assert "stood_dub.native_host" in wrapper.read_text(encoding="utf-8")
 
     chrome_manifest = home / ".config" / "google-chrome" / "NativeMessagingHosts" / reg.MANIFEST_FILENAME

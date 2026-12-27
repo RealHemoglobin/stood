@@ -13,6 +13,7 @@ from typing import Any, Callable, Sequence
 
 from stood_dub.engine import AVAILABLE_WHISPER_MODELS
 from stood_dub.translator import DEFAULT_MODEL_REGISTRY, normalize_lang, resolve_route
+from stood_dub.tts import NEUTTS_DEFAULT_REPO, resolve_neutts_model_dir
 
 EXIT_OK = 0
 EXIT_ERROR = 1
@@ -154,6 +155,7 @@ def check_environment(
                 "cached": _is_repo_cached(repo_id, cache_dirs),
             })
 
+    bundled_tts_dir = resolve_neutts_model_dir(models_dir)
     return {
         "python_version": platform.python_version(),
         "platform": sys.platform,
@@ -166,7 +168,9 @@ def check_environment(
             "tts": {
                 "repo_id": NEUTTS_REPO,
                 "enabled": include_tts,
-                "cached": _is_repo_cached(NEUTTS_REPO, cache_dirs),
+                "cached": bundled_tts_dir is not None or _is_repo_cached(NEUTTS_REPO, cache_dirs),
+                "bundled": bundled_tts_dir is not None,
+                "local_dir": str(bundled_tts_dir) if bundled_tts_dir is not None else None,
             },
             "whisper": {
                 "model_size": whisper_model,
@@ -324,27 +328,33 @@ def run_models_cli(
 
     # 1. NeuTTS Mini 1
     if not args.skip_tts:
-        if not args.as_json:
-            print(f"[1/3] Descargando modelo TTS ({NEUTTS_REPO})...", flush=True)
-        try:
-            dl_tts(NEUTTS_REPO)
-            results["downloaded"]["tts"] = NEUTTS_REPO
+        bundled_tts_dir = resolve_neutts_model_dir(models_dir) if download_tts is None else None
+        if bundled_tts_dir is not None:
+            results["downloaded"]["tts"] = str(bundled_tts_dir)
             if not args.as_json:
-                print(f"      OK: {NEUTTS_REPO}")
-        except Exception as exc:
-            if is_hf_auth_or_license_error(exc):
-                results["ok"] = False
-                results["errors"].append({"stage": "tts", "code": "hf_auth_required", "message": str(exc)})
-                exit_code = EXIT_HF_AUTH_REQUIRED
+                print(f"[1/3] Modelo TTS empaquetado localmente ({bundled_tts_dir}) — sin descarga de Hugging Face.", flush=True)
+        else:
+            if not args.as_json:
+                print(f"[1/3] Descargando modelo TTS ({NEUTTS_REPO})...", flush=True)
+            try:
+                dl_tts(NEUTTS_REPO)
+                results["downloaded"]["tts"] = NEUTTS_REPO
                 if not args.as_json:
-                    print(format_hf_auth_help(NEUTTS_REPO), file=sys.stderr)
-            else:
-                results["ok"] = False
-                results["errors"].append({"stage": "tts", "code": "download_error", "message": str(exc)})
-                if exit_code == EXIT_OK:
-                    exit_code = EXIT_ERROR
-                if not args.as_json:
-                    print(f"      ERROR descargando {NEUTTS_REPO}: {exc}", file=sys.stderr)
+                    print(f"      OK: {NEUTTS_REPO}")
+            except Exception as exc:
+                if is_hf_auth_or_license_error(exc):
+                    results["ok"] = False
+                    results["errors"].append({"stage": "tts", "code": "hf_auth_required", "message": str(exc)})
+                    exit_code = EXIT_HF_AUTH_REQUIRED
+                    if not args.as_json:
+                        print(format_hf_auth_help(NEUTTS_REPO), file=sys.stderr)
+                else:
+                    results["ok"] = False
+                    results["errors"].append({"stage": "tts", "code": "download_error", "message": str(exc)})
+                    if exit_code == EXIT_OK:
+                        exit_code = EXIT_ERROR
+                    if not args.as_json:
+                        print(f"      ERROR descargando {NEUTTS_REPO}: {exc}", file=sys.stderr)
 
     # 2. faster-whisper
     if not args.skip_whisper:
