@@ -103,11 +103,49 @@ if ($PurgeCache) {
             "models--ilsp--opus-mt-*",
             "models--Qwen--Qwen3-4B-GGUF",
             "models--Qwen--Qwen2.5-7B-Instruct-GGUF",
-            "models--Qwen--Qwen3-TTS-*"
+            "models--Qwen--Qwen3-8B-GGUF",
+            "models--Qwen--Qwen3-TTS-*",
+            "models--ResembleAI--chatterbox"
         )
         foreach ($pattern in $Patterns) {
             Get-ChildItem -Path $HfHubDir -Filter $pattern -Directory -ErrorAction SilentlyContinue | ForEach-Object {
                 Remove-Item -Path $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
+            }
+        }
+
+        # huggingface_hub >= 1.x stores weights in a shared content-addressed pool
+        # under hub\blobs\<2-hex>\<hash> with <hash>.refs listing owning models.
+        $HfBlobsDir = Join-Path $HfHubDir "blobs"
+        if (Test-Path $HfBlobsDir) {
+            Get-ChildItem -Path $HfBlobsDir -Filter "*.refs" -File -Recurse -ErrorAction SilentlyContinue | ForEach-Object {
+                $refsPath = $_.FullName
+                $lines = Get-Content -Path $refsPath -ErrorAction SilentlyContinue | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne "" }
+                if ($lines.Count -gt 0) {
+                    $allStood = $true
+                    foreach ($line in $lines) {
+                        $modelDir = ($line -split '[/\\]')[0]
+                        $matched = $false
+                        foreach ($pattern in $Patterns) {
+                            if ($modelDir -like $pattern) {
+                                $matched = $true
+                                break
+                            }
+                        }
+                        if (-not $matched) {
+                            $allStood = $false
+                            break
+                        }
+                    }
+                    if ($allStood) {
+                        $blobBase = $refsPath.Substring(0, $refsPath.Length - 5)
+                        Remove-Item -Path $blobBase, $refsPath, "$blobBase.lock" -Force -ErrorAction SilentlyContinue
+                    }
+                }
+            }
+            Get-ChildItem -Path $HfBlobsDir -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+                if ((Get-ChildItem -Path $_.FullName -Force -ErrorAction SilentlyContinue | Measure-Object).Count -eq 0) {
+                    Remove-Item -Path $_.FullName -Force -ErrorAction SilentlyContinue
+                }
             }
         }
     }

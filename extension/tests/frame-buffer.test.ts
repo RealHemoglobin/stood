@@ -163,6 +163,71 @@ describe("FrameDelayBuffer", () => {
     expect(buffer.size()).toBe(0);
     expect(buffer.getBufferedBytes()).toBe(0);
   });
+
+  it("keeps memory and frame counts strictly bounded across a 5-minute continuous live stream (20s delay)", () => {
+    const maxBytes = 40 * 1024 * 1024;
+    const buffer = new FrameDelayBuffer<ReturnType<typeof makeFrame>>({
+      maxBufferMs: 20000,
+      maxFrames: 480,
+      maxBytes,
+      maxFps: 20,
+    });
+
+    const frames: Array<ReturnType<typeof makeFrame>> = [];
+    const totalFrames = 6000; // 5 minutes at 20 fps
+    const delayMs = 15000;
+
+    for (let i = 0; i < totalFrames; i += 1) {
+      const nowMs = i * 50;
+      // Simulate ABR bitrate/resolution fluctuations between 40 KB and 140 KB per JPEG frame
+      const byteSize = i % 3 === 0 ? 140_000 : i % 3 === 1 ? 85_000 : 40_000;
+      const frame = makeFrame(i);
+      frames.push(frame);
+      buffer.push(nowMs, frame, byteSize);
+
+      if (nowMs >= delayMs) {
+        const rendered = buffer.consumeForRender(nowMs, delayMs);
+        expect(rendered).not.toBeNull();
+      }
+
+      expect(buffer.size()).toBeLessThanOrEqual(480);
+      expect(buffer.getBufferedBytes()).toBeLessThanOrEqual(maxBytes);
+    }
+
+    buffer.clear();
+    expect(buffer.size()).toBe(0);
+    expect(buffer.getBufferedBytes()).toBe(0);
+    for (const frame of frames) {
+      expect(frame.close).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("handles ABR resolution changes seamlessly within a single live buffer", () => {
+    const buffer = new FrameDelayBuffer<{ width: number; height: number; close: () => void }>({
+      maxBufferMs: 20000,
+      maxFrames: 480,
+      maxBytes: 40 * 1024 * 1024,
+      maxFps: 20,
+    });
+
+    const f1080 = { width: 1280, height: 720, close: vi.fn<() => void>() };
+    const f480 = { width: 854, height: 480, close: vi.fn<() => void>() };
+    const f720 = { width: 1280, height: 720, close: vi.fn<() => void>() };
+
+    buffer.push(0, f1080, 90_000);
+    buffer.push(5000, f480, 38_000);
+    buffer.push(10000, f720, 75_000);
+
+    expect(buffer.consumeForRender(12000, 12000)).toBe(f1080);
+    expect(buffer.consumeForRender(17000, 12000)).toBe(f480);
+    expect(f1080.close).toHaveBeenCalledTimes(1);
+    expect(buffer.consumeForRender(22000, 12000)).toBe(f720);
+    expect(f480.close).toHaveBeenCalledTimes(1);
+
+    buffer.clear();
+    expect(f720.close).toHaveBeenCalledTimes(1);
+    expect(buffer.getBufferedBytes()).toBe(0);
+  });
 });
 
 describe("PausableMediaClock", () => {
@@ -188,6 +253,35 @@ describe("PausableMediaClock", () => {
     clock.resume(46000);
     expect(clock.isPaused()).toBe(false);
     expect(clock.now(46500)).toBe(16500);
+  });
+
+  it("preserves buffered live frames across waiting/stalled rebuffering and resumes cleanly", () => {
+    const clock = new PausableMediaClock();
+    const buffer = new FrameDelayBuffer<ReturnType<typeof makeFrame>>({
+      maxBufferMs: 20000,
+      maxFrames: 480,
+      maxFps: 20,
+    });
+
+    const fEarly = makeFrame(1);
+    const fMid = makeFrame(2);
+    const fAfterStall = makeFrame(3);
+
+    buffer.push(clock.now(0), fEarly, 60_000);
+    buffer.push(clock.now(10000), fMid, 60_000);
+    buffer.push(clock.now(15000), makeFrame(99), 60_000);
+
+    // Simulate 8s network stall (waiting/stalled)
+    clock.pause(15000);
+    expect(clock.now(23000)).toBe(15000);
+    expect(buffer.size()).toBe(3);
+
+    // Playing resumes at raw 23000 -> logical 15000
+    clock.resume(23000);
+    buffer.push(clock.now(28000), fAfterStall, 60_000); // logical 20000
+
+    // Target 20000 - 10000 = 10000 -> fMid is still intact and selected
+    expect(buffer.consumeForRender(clock.now(28000), 10000)).toBe(fMid);
   });
 
   it("accumulates multiple pauses and resets cleanly on seek", () => {

@@ -37,7 +37,7 @@ describe("classifyVideo", () => {
     ).toEqual({ kind: "incompatible", reason: "drm_protected" });
   });
 
-  it("detects live streams from Infinity duration, live badge, or live URL", () => {
+  it("detects live streams from Infinity duration, live badge, HLS seekable range, or live URL", () => {
     expect(
       classifyVideo({
         duration: Number.POSITIVE_INFINITY,
@@ -62,6 +62,44 @@ describe("classifyVideo", () => {
         mediaKeysPresent: false,
       }),
     ).toEqual({ kind: "live", reason: "live_stream" });
+
+    expect(
+      classifyVideo({
+        duration: Number.NaN,
+        readyState: 1,
+        mediaKeysPresent: false,
+        seekableRangeS: 30,
+      }),
+    ).toEqual({ kind: "live", reason: "live_stream" });
+
+    expect(
+      classifyVideo({
+        duration: 0,
+        readyState: 1,
+        mediaKeysPresent: false,
+        url: "https://www.twitch.tv/somechannel",
+      }),
+    ).toEqual({ kind: "live", reason: "live_stream" });
+
+    expect(
+      classifyVideo({
+        duration: 0,
+        readyState: 1,
+        mediaKeysPresent: false,
+        url: "https://www.youtube.com/live/abc123XYZ",
+      }),
+    ).toEqual({ kind: "live", reason: "live_stream" });
+  });
+
+  it("prioritizes DRM incompatibility even when live badge is present", () => {
+    expect(
+      classifyVideo({
+        duration: Number.POSITIVE_INFINITY,
+        readyState: 4,
+        mediaKeysPresent: true,
+        hasLiveBadge: true,
+      }),
+    ).toEqual({ kind: "incompatible", reason: "drm_protected" });
   });
 });
 
@@ -69,6 +107,7 @@ describe("resolveEffectiveSyncMode", () => {
   const vod = { kind: "vod" as const, reason: "ok" as const };
   const live = { kind: "live" as const, reason: "live_stream" as const };
   const drm = { kind: "incompatible" as const, reason: "drm_protected" as const };
+  const noVideo = { kind: "incompatible" as const, reason: "no_video" as const };
 
   it("uses sync for vod in auto and sync modes", () => {
     expect(resolveEffectiveSyncMode("auto", vod)).toEqual({
@@ -83,10 +122,10 @@ describe("resolveEffectiveSyncMode", () => {
     });
   });
 
-  it("falls back to live for live stream in auto mode, allows forcing sync", () => {
+  it("enables sync automatically for compatible live streams in auto and sync modes", () => {
     expect(resolveEffectiveSyncMode("auto", live)).toEqual({
-      effectiveMode: "live",
-      reason: "live_stream",
+      effectiveMode: "sync",
+      reason: "ok",
       isLiveDetected: true,
     });
     expect(resolveEffectiveSyncMode("sync", live)).toEqual({
@@ -96,24 +135,44 @@ describe("resolveEffectiveSyncMode", () => {
     });
   });
 
-  it("respects manual live mode", () => {
+  it("respects manual live mode for both VOD and live streams", () => {
     expect(resolveEffectiveSyncMode("live", vod)).toEqual({
       effectiveMode: "live",
       reason: "user_live_mode",
       isLiveDetected: false,
     });
+    expect(resolveEffectiveSyncMode("live", live)).toEqual({
+      effectiveMode: "live",
+      reason: "user_live_mode",
+      isLiveDetected: true,
+    });
   });
 
-  it("always falls back to live on DRM or capture errors", () => {
-    expect(resolveEffectiveSyncMode("sync", drm)).toEqual({
+  it("always falls back to live on DRM, missing video, or capture/degradation errors", () => {
+    expect(resolveEffectiveSyncMode("auto", drm)).toEqual({
       effectiveMode: "live",
       reason: "drm_protected",
+      isLiveDetected: false,
+    });
+    expect(resolveEffectiveSyncMode("auto", noVideo)).toEqual({
+      effectiveMode: "live",
+      reason: "no_video",
       isLiveDetected: false,
     });
     expect(resolveEffectiveSyncMode("sync", vod, { reason: "cors_blocked" })).toEqual({
       effectiveMode: "live",
       reason: "cors_blocked",
       isLiveDetected: false,
+    });
+    expect(resolveEffectiveSyncMode("auto", live, { reason: "cors_blocked" })).toEqual({
+      effectiveMode: "live",
+      reason: "cors_blocked",
+      isLiveDetected: true,
+    });
+    expect(resolveEffectiveSyncMode("auto", live, { reason: "unsupported" })).toEqual({
+      effectiveMode: "live",
+      reason: "unsupported",
+      isLiveDetected: true,
     });
   });
 });

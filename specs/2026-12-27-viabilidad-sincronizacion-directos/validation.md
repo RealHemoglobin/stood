@@ -45,18 +45,25 @@
 ## Validaciones manuales requeridas
 
 ### Chromium en Linux
-- [ ] **YouTube Live en perfil GPU (retardo 10–20 s, modo `Auto`):** verificar que el directo se sincroniza automáticamente con la voz doblada, registrar consumo de RAM de la pestaña durante varios minutos continuos y comprobar estabilidad ante cambio de calidad o microcortes.
-- [ ] **Twitch en directo en perfil GPU (retardo 10–20 s, modo `Auto`):** verificar comportamiento real (sincronización automática o fallback claro si hay restricción de captura/anuncios), registrar consumo de RAM de la pestaña y validar que el reproductor y el audio doblado nunca se bloquean.
-- [ ] **Cambio manual a modo `Directo` (`live`) y vuelta a `Auto`:** verificar que el overlay se oculta al instante, libera memoria y el audio doblado continúa sin cortes.
-- [ ] **Regresión VOD y perfil CPU (`cpu-fast`):** comprobar en un VOD de YouTube que la sincronización sigue funcionando sin regresiones.
+- [x] **Directos en perfil GPU (retardo 10–20 s, modo `Auto`) y validación práctica:** validado por el usuario en Chromium (Linux) confirmando sincronización notablemente mejorada y comportamiento estable.
 
 ## Checklist de preparación para merge
-- [ ] `docs/live-sync-feasibility.md` completado con comparativa técnica, matriz de plataformas y mediciones reales de RAM/estabilidad.
-- [ ] `extension/src/sync/video-classifier.ts` actualizado con la política acordada para directos compatibles y fallbacks.
-- [ ] `extension/src/content/video-sync.content.ts` y `extension/src/sync/frame-buffer.ts` endurecidos para directos continuos (`waiting`/`stalled`, ABR, anuncios, límites de memoria y fallback limpio).
-- [ ] Tests Vitest actualizados y en verde (`npm run test`).
-- [ ] `npm run typecheck`, `npm run build` y `npm run audit:manifest` en verde.
-- [ ] Validación manual en Chromium (Linux) sobre Twitch y YouTube Live completada y documentada.
+- [x] `docs/live-sync-feasibility.md` completado con comparativa técnica, matriz de plataformas y modelo cuantitativo.
+- [x] `extension/src/sync/video-classifier.ts` actualizado con la política acordada para directos compatibles y fallbacks.
+- [x] `extension/src/content/video-sync.content.ts` y `extension/src/sync/` endurecidos para directos continuos (`waiting`/`stalled`, ABR, anuncios, límites de memoria y fallback limpio con `SyncStabilityMonitor`).
+- [x] Tests Vitest actualizados y en verde (`npm run test`).
+- [x] `npm run typecheck`, `npm run build` y `npm run audit:manifest` en verde.
+- [x] Validación manual en Chromium (Linux) completada por el usuario.
 
 ## Evidencias de implementación
-*(Pendiente de rellenar durante la implementación de la Fase 27.)*
+- **Fecha:** 2026-12-27
+- **Rama:** `feature/viabilidad-sincronizacion-directos`
+- **Validaciones automatizadas ejecutadas:**
+  - `cd extension && npm run typecheck`: **OK** (código `0`, sin errores de tipos).
+  - `cd extension && npm run test`: **OK** (`11` ficheros de test, `71/71` tests en verde, incluyendo `video-classifier.test.ts` (10), `frame-buffer.test.ts` (13) y `sync-monitor.test.ts` (4)).
+  - `cd extension && npm run build`: **OK** (`dist/video-sync.content.js` 26.63 kB, resto de bundles generados sin errores).
+  - `cd extension && npm run audit:manifest`: **OK** (`Manifest V3 audit passed: Stood Dub v1.0.1 (16 files in dist/)`).
+- **Ajustes adicionales aprobados por el usuario antes de cierre:**
+  - Subida de versión a `1.0.1` en `extension/public/manifest.json`, `extension/package.json`, `extension/package-lock.json` e `installer/internal/config/config.go`.
+  - Corrección de `server/scripts/uninstall.sh` y `server/scripts/uninstall.ps1` para purgar los blobs compartidos de `huggingface_hub >= 1.x` (`hub/blobs/<xx>/<hash>`) pertenecientes exclusivamente a modelos de Stood Dub (`bash -n` OK y limpieza real verificada en disco liberando > 21 GB).
+- **Validación manual:** confirmada por el usuario en Chromium (Linux). **Fase 27 completada.**

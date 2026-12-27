@@ -158,9 +158,11 @@ function renderSyncStatus(active: boolean): void {
   if (vs.effectiveMode === "sync") {
     if (vs.bufferedMs > 0) {
       const fpsSuffix = vs.fps > 0 ? ` (${vs.fps} fps)` : "";
-      syncStatusBadge.textContent = `Buffer: ${formatDelayShort(vs.targetDelayMs)}${fpsSuffix}`;
+      const prefix = vs.isLiveDetected ? "Directo" : "Buffer";
+      syncStatusBadge.textContent = `${prefix}: ${formatDelayShort(vs.targetDelayMs)}${fpsSuffix}`;
     } else {
-      syncStatusBadge.textContent = `Llenando buffer… (${formatDelayShort(vs.targetDelayMs)})`;
+      const prefix = vs.isLiveDetected ? "Directo · llenando buffer…" : "Llenando buffer…";
+      syncStatusBadge.textContent = `${prefix} (${formatDelayShort(vs.targetDelayMs)})`;
     }
     syncOffsetGroup.classList.remove("is-dimmed");
     syncHintText.classList.add("hidden");

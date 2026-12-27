@@ -10,7 +10,7 @@ import (
 
 // Variables overridable at link time via -ldflags.
 var (
-	AppVersion            = "1.0.0"
+	AppVersion            = "1.0.1"
 	DefaultRepo           = "RealHemoglobin/stood"
 	DefaultCWSExtensionID = "hagifkhmcbjidpbpakoakenodaedcpkb"
 	DefaultCWSURL         = ""

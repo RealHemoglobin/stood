@@ -65,7 +65,8 @@ if [[ -f "${UNIT_FILE}" ]]; then
   echo "[Stood Dub] Unidad eliminada: ${UNIT_FILE}"
 fi
 
-rm -f "${STATE_DIR}/server.pid"
+rm -f "${STATE_DIR}/server.pid" "${STATE_DIR}/server.log"
+rmdir "${STATE_DIR}" 2>/dev/null || true
 
 if [[ -x "${SERVER_DIR}/.venv/bin/stood-dub-register-host" ]]; then
   "${SERVER_DIR}/.venv/bin/stood-dub-register-host" --unregister >/dev/null 2>&1 || true
@@ -100,19 +101,67 @@ fi
 
 if [[ "${PURGE_CACHE}" -eq 1 ]]; then
   HF_HUB_DIR="${HF_HOME:-$HOME/.cache/huggingface}/hub"
-  for pattern in \
-    "models--neuphonic--neutts-mini-1" \
-    "models--Systran--faster-whisper-*" \
-    "models--mobiuslabsgmbh--faster-whisper-*" \
-    "models--michaelfeil--ct2fast-opus-mt-*" \
-    "models--ooeoeo--opus-mt-*" \
-    "models--craftwise--ct2-opus-mt-*" \
-    "models--ilsp--opus-mt-*" \
-    "models--Qwen--Qwen3-4B-GGUF" \
-    "models--Qwen--Qwen2.5-7B-Instruct-GGUF" \
-    "models--Qwen--Qwen3-TTS-*"; do
+  STOOD_MODEL_PATTERNS=(
+    "models--neuphonic--neutts-mini-1"
+    "models--Systran--faster-whisper-*"
+    "models--mobiuslabsgmbh--faster-whisper-*"
+    "models--michaelfeil--ct2fast-opus-mt-*"
+    "models--ooeoeo--opus-mt-*"
+    "models--craftwise--ct2-opus-mt-*"
+    "models--ilsp--opus-mt-*"
+    "models--Qwen--Qwen3-4B-GGUF"
+    "models--Qwen--Qwen2.5-7B-Instruct-GGUF"
+    "models--Qwen--Qwen3-8B-GGUF"
+    "models--Qwen--Qwen3-TTS-*"
+    "models--ResembleAI--chatterbox"
+  )
+  for pattern in "${STOOD_MODEL_PATTERNS[@]}"; do
     rm -rf "${HF_HUB_DIR}"/${pattern}
   done
+
+  # huggingface_hub >= 1.x stores weights in a shared content-addressed pool
+  # under hub/blobs/<2-hex>/<hash> with <hash>.refs listing owning models.
+  # Remove only blobs referenced exclusively by Stood Dub models.
+  HF_BLOBS_DIR="${HF_HUB_DIR}/blobs"
+  if [[ -d "${HF_BLOBS_DIR}" ]]; then
+    is_stood_blob_ref() {
+      local ref_line="$1"
+      local model_dir="${ref_line%%/*}"
+      local pat
+      for pat in "${STOOD_MODEL_PATTERNS[@]}"; do
+        # shellcheck disable=SC2053
+        if [[ "${model_dir}" == ${pat} ]]; then
+          return 0
+        fi
+      done
+      return 1
+    }
+
+    shopt -s nullglob
+    for refs_file in "${HF_BLOBS_DIR}"/*/*.refs; do
+      has_ref=0
+      all_stood=1
+      while IFS= read -r line || [[ -n "${line}" ]]; do
+        line="${line%$'\r'}"
+        [[ -z "${line}" ]] && continue
+        has_ref=1
+        if ! is_stood_blob_ref "${line}"; then
+          all_stood=0
+          break
+        fi
+      done < "${refs_file}"
+
+      if [[ "${has_ref}" -eq 1 && "${all_stood}" -eq 1 ]]; then
+        blob_base="${refs_file%.refs}"
+        rm -f "${blob_base}" "${refs_file}" "${blob_base}.lock"
+      fi
+    done
+    for sub in "${HF_BLOBS_DIR}"/*; do
+      [[ -d "${sub}" ]] && rmdir "${sub}" 2>/dev/null || true
+    done
+    shopt -u nullglob
+  fi
+
   echo "[Stood Dub] Caché de modelos eliminada en ${HF_HUB_DIR}."
 else
   echo "[Stood Dub] Caché de modelos conservada en ${HF_HOME:-$HOME/.cache/huggingface}/hub."

@@ -7,6 +7,7 @@ import {
 } from "../shared/messages";
 import { computeEffectiveDelayMs, INITIAL_DELAY_MS, MAX_BUFFER_MS } from "../sync/delay-estimator";
 import { FrameDelayBuffer, PausableMediaClock, type ClosableFrame } from "../sync/frame-buffer";
+import { SyncStabilityMonitor } from "../sync/sync-monitor";
 import {
   classifyVideo,
   computeScaledDimensions,
@@ -57,6 +58,7 @@ class VideoSyncController {
   private rescanTimer: number | null = null;
 
   private readonly mediaClock = new PausableMediaClock();
+  private readonly stabilityMonitor = new SyncStabilityMonitor();
   private readonly bitmapBuffer = new FrameDelayBuffer<ImageBitmap>({
     maxBufferMs: MAX_BUFFER_MS,
     maxFrames: CPU_MAX_FRAMES,
@@ -86,15 +88,50 @@ class VideoSyncController {
   private measuredFps = 0;
   private lastDrawnFrame: ImageBitmap | null = null;
   private ownedDecodedBitmap: ImageBitmap | null = null;
-  private consecutiveCaptureErrors = 0;
+  private isBuffering = false;
   private useScratchFallback = false;
 
+  private syncClockPauseState(rawNowMs = performance.now()): void {
+    const shouldPause = Boolean(this.video?.paused) || this.isBuffering;
+    if (shouldPause) {
+      this.mediaClock.pause(rawNowMs);
+    } else {
+      this.mediaClock.resume(rawNowMs);
+    }
+  }
+
   private readonly onPause = (): void => {
-    this.mediaClock.pause(performance.now());
+    this.syncClockPauseState();
   };
 
   private readonly onPlay = (): void => {
-    this.mediaClock.resume(performance.now());
+    if (this.video && this.video.readyState >= 3) {
+      this.isBuffering = false;
+    }
+    this.syncClockPauseState();
+  };
+
+  private readonly onWaiting = (): void => {
+    this.isBuffering = true;
+    this.syncClockPauseState();
+  };
+
+  private readonly onStalled = (): void => {
+    if (!this.video || this.video.readyState < 3) {
+      this.isBuffering = true;
+      this.syncClockPauseState();
+    }
+  };
+
+  private readonly onPlaying = (): void => {
+    const now = performance.now();
+    this.isBuffering = false;
+    this.lastFrameCapturedAtMs = now;
+    this.syncClockPauseState(now);
+  };
+
+  private readonly onVideoResize = (): void => {
+    this.updateOverlayLayout();
   };
 
   private readonly onSeeking = (): void => {
@@ -141,7 +178,8 @@ class VideoSyncController {
     this.baseDelayMs = params.baseDelayMs;
     this.configureBufferMode(params.maxBufferMs);
     this.captureError = undefined;
-    this.consecutiveCaptureErrors = 0;
+    this.isBuffering = false;
+    this.stabilityMonitor.reset(performance.now());
 
     if (!this.active) {
       this.active = true;
@@ -194,8 +232,9 @@ class VideoSyncController {
     this.detachVideo();
     this.clearBuffersAndDecodedState();
     this.mediaClock.reset(false);
+    this.isBuffering = false;
     this.captureError = undefined;
-    this.consecutiveCaptureErrors = 0;
+    this.stabilityMonitor.reset();
     this.measuredFps = 0;
     this.currentStatus = { ...INITIAL_VIDEO_SYNC_STATE };
     this.sendStatus(this.currentStatus, true);
@@ -344,11 +383,17 @@ class VideoSyncController {
 
     this.video = candidate;
     this.captureError = undefined;
-    this.consecutiveCaptureErrors = 0;
-    this.mediaClock.reset(candidate.paused, performance.now());
+    this.isBuffering = false;
+    const now = performance.now();
+    this.stabilityMonitor.reset(now);
+    this.mediaClock.reset(candidate.paused, now);
 
     candidate.addEventListener("pause", this.onPause);
     candidate.addEventListener("play", this.onPlay);
+    candidate.addEventListener("waiting", this.onWaiting);
+    candidate.addEventListener("stalled", this.onStalled);
+    candidate.addEventListener("playing", this.onPlaying);
+    candidate.addEventListener("resize", this.onVideoResize);
     candidate.addEventListener("seeking", this.onSeeking);
     candidate.addEventListener("emptied", this.onEmptied);
     candidate.addEventListener("ended", this.onEnded);
@@ -377,6 +422,10 @@ class VideoSyncController {
       }
       this.video.removeEventListener("pause", this.onPause);
       this.video.removeEventListener("play", this.onPlay);
+      this.video.removeEventListener("waiting", this.onWaiting);
+      this.video.removeEventListener("stalled", this.onStalled);
+      this.video.removeEventListener("playing", this.onPlaying);
+      this.video.removeEventListener("resize", this.onVideoResize);
       this.video.removeEventListener("seeking", this.onSeeking);
       this.video.removeEventListener("emptied", this.onEmptied);
       this.video.removeEventListener("ended", this.onEnded);
@@ -398,6 +447,8 @@ class VideoSyncController {
     this.renderGeneration += 1;
     this.clearBuffersAndDecodedState();
     this.mediaClock.reset(false);
+    this.isBuffering = false;
+    this.stabilityMonitor.reset();
     this.measuredFps = 0;
     this.capturedInWindow = 0;
     this.useScratchFallback = false;
@@ -544,7 +595,11 @@ class VideoSyncController {
     };
 
     if (resolved.effectiveMode === "live") {
-      this.setCanvasVisible(false);
+      if (this.currentStatus.effectiveMode === "sync") {
+        this.clearBufferAndHide();
+      } else {
+        this.setCanvasVisible(false);
+      }
     }
 
     const changed =
@@ -743,7 +798,11 @@ class VideoSyncController {
     if (this.useCompressedBuffer) {
       this.captureCompressedFrame(videoEl, width, height)
         .then((entry) => {
-          this.consecutiveCaptureErrors = 0;
+          this.stabilityMonitor.recordCaptureSuccess(rawNowMs);
+          if (this.isBuffering && !videoEl.paused && videoEl.readyState >= 2) {
+            this.isBuffering = false;
+            this.syncClockPauseState(rawNowMs);
+          }
           if (!this.active || generation !== this.captureGeneration || this.currentStatus.effectiveMode !== "sync") {
             return;
           }
@@ -762,7 +821,11 @@ class VideoSyncController {
 
     this.captureFrameBitmap(videoEl, width, height)
       .then((bitmap) => {
-        this.consecutiveCaptureErrors = 0;
+        this.stabilityMonitor.recordCaptureSuccess(rawNowMs);
+        if (this.isBuffering && !videoEl.paused && videoEl.readyState >= 2) {
+          this.isBuffering = false;
+          this.syncClockPauseState(rawNowMs);
+        }
         if (!this.active || generation !== this.captureGeneration || this.currentStatus.effectiveMode !== "sync") {
           bitmap.close();
           return;
@@ -805,6 +868,7 @@ class VideoSyncController {
           bitmap.close();
           return;
         }
+        this.stabilityMonitor.recordDecodeSuccess();
         this.updateOverlayLayout();
         if (this.canvas.width !== bitmap.width || this.canvas.height !== bitmap.height) {
           this.canvas.width = bitmap.width;
@@ -817,7 +881,12 @@ class VideoSyncController {
         this.setCanvasVisible(true);
       })
       .catch(() => {
-        // Ignore transient decode failure for a single frame.
+        const degraded = this.stabilityMonitor.recordDecodeError();
+        if (degraded) {
+          this.captureError = degraded;
+          this.clearBufferAndHide();
+          this.evaluateAndReport(true);
+        }
       })
       .finally(() => {
         this.decodeInFlight = false;
@@ -836,18 +905,12 @@ class VideoSyncController {
 
   private handleCaptureError(err: unknown, videoEl: HTMLVideoElement): void {
     const name = err instanceof DOMException || err instanceof Error ? err.name : "";
-    if (name === "SecurityError") {
-      this.captureError = {
-        reason: videoEl.mediaKeys ? "drm_protected" : "cors_blocked",
-      };
-      this.clearBufferAndHide();
-      this.evaluateAndReport(true);
-      return;
-    }
-
-    this.consecutiveCaptureErrors += 1;
-    if (this.consecutiveCaptureErrors >= 5) {
-      this.captureError = { reason: "unsupported" };
+    const degraded = this.stabilityMonitor.recordCaptureError(
+      name === "SecurityError",
+      Boolean(videoEl.mediaKeys),
+    );
+    if (degraded) {
+      this.captureError = degraded;
       this.clearBufferAndHide();
       this.evaluateAndReport(true);
     }
@@ -869,15 +932,35 @@ class VideoSyncController {
       return;
     }
 
+    if (this.video && !this.video.isConnected) {
+      this.attachBestVideo();
+    }
+
     const rawNowMs = performance.now();
     const logicalNowMs = this.mediaClock.now(rawNowMs);
 
+    const isActivelyPlaying = Boolean(
+      this.video &&
+        !this.video.paused &&
+        !this.video.ended &&
+        !this.video.seeking &&
+        !this.isBuffering &&
+        this.video.readyState >= 2,
+    );
+
+    if (this.currentStatus.effectiveMode === "sync") {
+      const starved = this.stabilityMonitor.checkStarvation(rawNowMs, isActivelyPlaying);
+      if (starved) {
+        this.captureError = starved;
+        this.clearBufferAndHide();
+        this.evaluateAndReport(true, logicalNowMs);
+      }
+    }
+
     // Capture fallback if requestVideoFrameCallback is unavailable or stalled while playing.
     if (
+      isActivelyPlaying &&
       this.video &&
-      !this.video.paused &&
-      !this.video.ended &&
-      this.video.readyState >= 2 &&
       (typeof this.video.requestVideoFrameCallback !== "function" ||
         rawNowMs - this.lastFrameCapturedAtMs > 500)
     ) {

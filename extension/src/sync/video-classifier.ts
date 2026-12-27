@@ -125,14 +125,6 @@ export function resolveEffectiveSyncMode(
     };
   }
 
-  if (requestedMode === "auto" && isLiveDetected) {
-    return {
-      effectiveMode: "live",
-      reason: "live_stream",
-      isLiveDetected: true,
-    };
-  }
-
   return {
     effectiveMode: "sync",
     reason: "ok",
