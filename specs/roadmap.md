@@ -63,7 +63,7 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - [x] Activar Stood Keyboard en los ajustes de Android, escribir mensajes en WhatsApp y Telegram sin lags ni cierres y volver al teclado habitual en un toque.
 
-### Fase 7: Voz traducida y envío directo desde el teclado ✅
+### ✅ Fase 7: Voz traducida y envío directo desde el teclado *(Completada)*
 **Objetivo:** Integrar traducción, síntesis clonada y envío de audio directamente en la barra superior del teclado.
 - **Entregables:**
   - [x] Barra superior en el teclado con selector rápido de idioma origen → destino, perfil de voz activo y botón "Traducir y generar audio".
@@ -111,7 +111,7 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - [x] El diseño elegido está implementado en toda la app sin listas horizontales de idiomas con scroll incómodo, con estética cuidada en modo claro y oscuro, textos bien ajustados en los 8 idiomas y toda la funcionalidad operativa y verificada en dispositivo físico. *(Verificado en dispositivo real `SM_S938B` en modo claro y oscuro, `testDebugUnitTest`, `assembleDebug` y `lintDebug` en verde.)*
 
-### Fase 12: Pulido visual, QA y build Release firmado *(Completada)*
+### ✅ Fase 12: Pulido visual, QA y build Release firmado *(Completada)*
 **Objetivo:** Dejar Stood Keyboard terminado, probado y firmado para instalación en teléfonos reales o publicación en Google Play.
 - **Entregables:**
   - [x] Icono final de la app, pulido de tema Material 3 (modo claro/oscuro) y revisión de accesibilidad.
@@ -203,15 +203,15 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
   - [x] Si no está instalada, muestra el estado por navegador y permite abrir la ficha en Chrome, Brave o Edge con un clic.
   - [x] Al detectar una versión más nueva en GitHub Releases, actualiza el servidor preservando modelos y preferencias. *(Go `1.24.11`, `go vet ./...` OK, `go test -v -race` 100 % PASS, binario Linux `installer/bin/stood-dub-installer` compilado (`31M`), comprobación `GOOS=windows GOARCH=amd64` OK en paquetes headless y UI simplificada validada visualmente en Linux por el usuario. Prueba manual en Windows prevista en Fase 21.)*
 
-### Fase 21: Compilación automatizada del instalador (CI/CD), distribución pública y validación E2E
+### ✅ Fase 21: Compilación automatizada del instalador (CI/CD), distribución pública y validación E2E *(Completada)*
 **Objetivo:** Automatizar la compilación y publicación del instalador Go + Fyne para Windows y Linux en GitHub Releases, cerrar el flujo de distribución pública y validar extremo a extremo los escenarios de instalación y actualización.
 - **Entregables:**
-  - Actualización de `.github/workflows/release.yml` (y script local de build) para compilar binarios nativos de `installer/` en **Linux (`x86_64`)** y **Windows (`x86_64` `.exe`)**, adjuntándolos a cada GitHub Release junto con `SHA256SUMS.txt`.
-  - Definición y documentación de la estrategia de publicación pública (repositorio público o repositorio espejo público solo para Releases + URL pública de política de privacidad).
-  - Actualización del popup de la extensión (enlace directo a la descarga del instalador en Releases) y documentación de usuario (`README.md`, `README.en.md`, `installer/README.md`).
+  - [x] Actualización de `.github/workflows/release.yml` (y script local de build) para compilar binarios nativos de `installer/` en **Linux (`x86_64`)** y **Windows (`x86_64` `.exe`)**, adjuntándolos a cada GitHub Release junto con `SHA256SUMS.txt`.
+  - [x] Definición y documentación de la estrategia de publicación pública (repositorio público o repositorio espejo público solo para Releases + URL pública de política de privacidad).
+  - [x] Actualización del popup de la extensión (enlace directo a la descarga del instalador en Releases) y documentación de usuario (`README.md`, `README.en.md`, `installer/README.md`).
 - **Criterios de verificación:**
-  - El workflow de GitHub Actions genera y adjunta los instaladores ejecutables de Windows y Linux con sumas SHA-256 verificadas.
-  - Validación E2E documentada en Linux y checklist para Windows cubriendo: instalación limpia desde cero, flujo CWS primero (extensión ya instalada → solo servidor), actualización desde una versión previa conservando modelos, y detección/apertura de Chrome, Brave y Edge.
+  - [x] El workflow de GitHub Actions genera y adjunta los instaladores ejecutables de Windows y Linux con sumas SHA-256 verificadas.
+  - [x] Validación E2E documentada en Linux y checklist para Windows cubriendo: instalación limpia desde cero, flujo CWS primero (extensión ya instalada → solo servidor), actualización desde una versión previa conservando modelos, y detección/apertura de Chrome, Brave y Edge.
 
 ---
 
@@ -219,7 +219,7 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 
 > Las siguientes fases extienden **Stood Dub** manteniendo la extensión intacta en su flujo principal y el perfil ligero de CPU como opción base, añadiendo detección de hardware en el servidor para ofrecer modelos *open-source* de mayor calidad en GPU (descargables sin tokens ni permisos especiales), aceptando mayor latencia (10–20 s) compensada mediante sincronización de vídeo.
 
-### Fase 22: Investigación, benchmark y selección de modelos Open-Source de Alta Calidad (GPU, sin tokens) ✅
+### ✅ Fase 22: Investigación, benchmark y selección de modelos Open-Source de Alta Calidad (GPU, sin tokens) *(Completada)*
 **Objetivo:** Evaluar modelos *open-source* descargables de forma anónima (sin `HF_TOKEN`, sin formularios ni licencias cerradas) para transcripción (STT), traducción por IA y TTS con clonación de voz en GPU, validando su salto de calidad y definiendo los perfiles de hardware antes de integrarlos en el servidor.
 - **Entregables:**
   - [x] Matriz comparativa y pruebas de concepto reproducibles (`server/benchmarks/`) evaluando calidad de audio, fidelidad de clonación vocal, naturalidad de traducción, consumo de VRAM/RAM, peso en disco, licencia permisiva (MIT / Apache 2.0) y descarga 100 % anónima para:
@@ -231,7 +231,7 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - [x] Informe de benchmark con comparativa A/B (perfil CPU actual vs. candidatos GPU), tiempos por etapa dentro del presupuesto objetivo (≤ 10–20 s de latencia total), consumo medido de VRAM y comprobación de descarga limpia sin credenciales ni tokens de Hugging Face. *(8/8 repos `HTTP 200` / `gated=False` sin `HF_TOKEN`; `cd server && uv run pytest -v`: `67 passed in 1.92s`; escucha A/B aprobada por el usuario.)*
 
-### Fase 23: Detección automática de hardware y arquitectura multi-perfil del servidor (`server/`) ✅
+### ✅ Fase 23: Detección automática de hardware y arquitectura multi-perfil del servidor (`server/`) *(Completada)*
 **Objetivo:** Añadir detección automática de hardware al servidor local y desacoplar los motores de STT, traducción y TTS en backends intercambiables, manteniendo intacto el perfil ligero de CPU antes de incorporar los motores GPU.
 - **Entregables:**
   - [x] Módulo de detección de hardware (`CPU`, `RAM`, `GPU` y `VRAM` disponible) capaz de clasificar el equipo y proponer un perfil recomendado (`cpu-fast`, `gpu-balanced`, `gpu-quality`) con sus requisitos y latencia estimada (`server/src/stood_dub/hardware.py` + CLI `stood-dub-hardware --json`).
@@ -240,7 +240,7 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - [x] El servidor detecta el hardware correctamente, clasifica el perfil recomendado y ejecuta el perfil **CPU Ligero** a través de la nueva arquitectura modular sin regresiones en la suite `pytest` ni dependencias pesadas adicionales. *(`cd server && uv run pytest -v`: `77 passed in 1.05s`; `stood-dub-hardware --json` detecta RTX 4090 `24564 MiB` → `gpu-quality`; `GET /health`, `/models` y `/capabilities` verificados en vivo; validación real en Windows aplazada al final de todo el desarrollo.)*
 
-### Fase 24: Backends de Alta Calidad en GPU, gestión de VRAM y descarga anónima (`server/`)
+### ✅ Fase 24: Backends de Alta Calidad en GPU, gestión de VRAM y descarga anónima (`server/`) *(Completada)*
 **Objetivo:** Implementar los motores de STT, traducción contextual por IA y TTS clonado en GPU seleccionados en la Fase 22 sobre la arquitectura multi-perfil, con control estricto de VRAM y descargas sin tokens.
 - **Entregables:**
   - [x] Implementación de los backends de **Alta Calidad en GPU** seleccionados en la Fase 22 (STT GPU `gpu_stt.py`, traducción con IA contextual `gpu_translator.py` y TTS clonado *zero-shot* `gpu_tts.py`) integrados en el registro de perfiles (`gpu-balanced` / `gpu-quality`) con gestión de VRAM (`vram.py`), modo *low-VRAM* (`auto`/`on`/`off`) y límite `max_new_tokens` para evitar generaciones desbocadas.
@@ -249,28 +249,28 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 - **Criterios de verificación:**
   - [x] El servidor arranca y procesa streaming en perfiles **GPU Balanced** y **GPU Quality** con buen rendimiento en RTX 4090, sin afectar al perfil **CPU Ligero**. *(`cd server && uv run pytest -v`: `88 passed`; `stood-dub-models --profile gpu-balanced|gpu-quality --check --json` con `HF_TOKEN` unset OK; E2E real validado por el usuario en RTX 4090 con ambos perfiles.)*
 
-### Fase 25: Instalación diferenciada por hardware en el instalador gráfico y scripts (`installer/` y `server/scripts/`)
+### ✅ Fase 25: Instalación diferenciada por hardware en el instalador gráfico y scripts (`installer/` y `server/scripts/`) *(Completada)*
 **Objetivo:** Permitir que el usuario elija durante la instalación del servidor entre la instalación simple/rápida (CPU) o la potente (GPU Alta Calidad) guiado por la detección automática de su equipo, sin modificar la extensión.
 - **Entregables:**
-  - Integración de la detección de hardware en el instalador gráfico Go + Fyne (`installer/`) y en los scripts `install.sh` / `install.ps1`, mostrando el hardware detectado (CPU, RAM, GPU/VRAM) y sugiriendo automáticamente el perfil óptimo con opción de cambio manual.
-  - Instalación condicional de dependencias de Python en `.venv` (extras diferenciados CPU ligero sin PyTorch vs. GPU con runtimes de aceleración) para que los equipos modestos conserven una instalación pequeña y rápida.
-  - Indicación clara en el instalador del espacio en disco necesario, descarga sin tokens de los modelos del perfil elegido y soporte de cambio de perfil o actualización en sitio sin romper la configuración existente.
+  - [x] Integración de la detección de hardware en el instalador gráfico Go + Fyne (`installer/`) y en los scripts `install.sh` / `install.ps1`, mostrando el hardware detectado (CPU, RAM, GPU/VRAM) y sugiriendo automáticamente el perfil óptimo con opción de cambio manual.
+  - [x] Instalación condicional de dependencias de Python en `.venv` (extras diferenciados CPU ligero sin PyTorch vs. GPU con runtimes de aceleración) para que los equipos modestos conserven una instalación pequeña y rápida.
+  - [x] Indicación clara en el instalador del espacio en disco necesario, descarga sin tokens de los modelos del perfil elegido y soporte de cambio de perfil o actualización en sitio sin romper la configuración existente.
 - **Criterios de verificación:**
   - [x] En un equipo sin GPU dedicada, el instalador recomienda e instala el perfil **CPU Ligero** sin descargar runtimes de GPU; en un equipo con GPU compatible, propone el perfil **Alta Calidad GPU**, instala sus dependencias y modelos (STT/traducción GPU anónimos + `NeuTTS Mini 1` en CPU) y deja el servidor listo para conectar con la extensión existente. *(Validado por el usuario en Linux y Windows; `go vet`, `go test -v -race ./...`, `bash -n` y `uv run pytest -v` (`87 passed`) en verde. Incluye toggle de tema claro/oscuro, logs legibles en ambos temas y eliminación de `gpu_tts.py`/`qwen-tts`.)*
 
-### Fase 26: Sincronización de vídeo VOD de largo retardo (10–20 s) en la extensión (`extension/src/sync/`)
+### ✅ Fase 26: Sincronización de vídeo VOD de largo retardo (10–20 s) en la extensión (`extension/src/sync/`) *(Completada)*
 **Objetivo:** Adaptar de forma transparente la sincronización de vídeo VOD de la extensión para tolerar retardos de 10–20 s cuando el servidor opere en perfil Alta Calidad, manteniendo intacto el comportamiento actual en perfil CPU.
 - **Entregables:**
-  - Ajuste mínimo y retrocompatible en `extension/src/sync/` (manteniendo la UI y compatibilidad intactas con el servidor CPU) para leer la latencia/perfil anunciados por el servidor y escalar automáticamente `AdaptiveDelayEstimator` y el control de retardo VOD a ventanas de 10–20 s.
-  - Gestión segura de *seek*, pausa/reanudación y límites de memoria en la pestaña durante retardos largos en reproductores VOD (YouTube, Vimeo y `<video>` estándar).
-  - Tests unitarios en Vitest cubriendo la estimación y sincronización en rangos de 10–20 s y la retrocompatibilidad con 2–4 s.
+  - [x] Ajuste mínimo y retrocompatible en `extension/src/sync/` (manteniendo la UI y compatibilidad intactas con el servidor CPU) para leer la latencia/perfil anunciados por el servidor y escalar automáticamente `AdaptiveDelayEstimator` y el control de retardo VOD a ventanas de 10–20 s.
+  - [x] Gestión segura de *seek*, pausa/reanudación y límites de memoria en la pestaña durante retardos largos en reproductores VOD (YouTube, Vimeo y `<video>` estándar).
+  - [x] Tests unitarios en Vitest cubriendo la estimación y sincronización en rangos de 10–20 s y la retrocompatibilidad con 2–4 s.
 - **Criterios de verificación:**
   - [x] Con el servidor en perfil **Alta Calidad GPU** (retardo 10–20 s), un vídeo VOD mantiene imagen y voz doblada sincronizadas sin desbordar la memoria de la pestaña; con el servidor en perfil **CPU Ligero**, el comportamiento previo (2–4 s) se mantiene sin cambios. *(Validado por el usuario en YouTube con perfil `gpu-quality`; `npm run typecheck`, `npm run test` (`63 passed`), `npm run build` y `npm run audit:manifest` en verde. Incluye control de volumen de salida `dubVolume` en popup y `offscreen.ts`.)*
 
-### Fase 27: Estudio de viabilidad y sincronización en directos (Twitch / YouTube Live)
+### ✅ Fase 27: Estudio de viabilidad y sincronización en directos (Twitch / YouTube Live) *(Completada)*
 **Objetivo:** Investigar la viabilidad técnica real de sincronizar vídeo y audio doblado en retransmisiones en directo (especialmente Twitch y YouTube Live) con retardos de 10–20 s e implementar la solución viable o un fallback claro documentado.
 - **Entregables:**
-  - **Estudio de viabilidad y pruebas de concepto (Twitch, YouTube Live, HLS/LL-HLS):** análisis técnico comparando buffer de vídeo comprimido en navegador (`WebCodecs` / `MediaRecorder` frente al límite actual de `5 s` con `ImageBitmap` sin comprimir de la Fase 16), control de retardo/DVR del reproductor cuando exista y limitaciones de DRM/CORS o directos sin DVR como Twitch, midiendo consumo de RAM y estabilidad.
-  - Implementación del mecanismo de sincronización para directos si el estudio confirma una solución estable y acotada en memoria, o definición de fallback claro y documentación de límites por plataforma.
+  - [x] **Estudio de viabilidad y pruebas de concepto (Twitch, YouTube Live, HLS/LL-HLS):** análisis técnico comparando buffer de vídeo comprimido en navegador (`WebCodecs` / `MediaRecorder` frente al límite actual de `5 s` con `ImageBitmap` sin comprimir de la Fase 16), control de retardo/DVR del reproductor cuando exista y limitaciones de DRM/CORS o directos sin DVR como Twitch, midiendo consumo de RAM y estabilidad.
+  - [x] Implementación del mecanismo de sincronización para directos si el estudio confirma una solución estable y acotada en memoria, o definición de fallback claro y documentación de límites por plataforma.
 - **Criterios de verificación:**
   - [x] Documento de viabilidad con mediciones de RAM/estabilidad y validación práctica en Twitch y YouTube Live verificando la solución implementada o las restricciones técnicas confirmadas. *(Validado por el usuario en directos; informe en `docs/live-sync-feasibility.md`, `npm run typecheck`, `npm run test` (`71 passed`), `npm run build` y `npm run audit:manifest` (`v1.0.1`) en verde. Incluye subida de versión a `1.0.1` y corrección de purga de blobs compartidos de `huggingface_hub >= 1.x` en `server/scripts/uninstall.{sh,ps1}`.)*

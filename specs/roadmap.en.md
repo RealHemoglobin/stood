@@ -63,7 +63,7 @@ Development is divided into **two sequential products**, organized into small, c
 - **Verification criteria:**
   - [x] Enable Stood Keyboard in Android settings, type messages in WhatsApp and Telegram without lag or crashes, and switch back to the usual keyboard in one tap.
 
-### Phase 7: Translated Voice & Direct Sending from the Keyboard ✅
+### ✅ Phase 7: Translated Voice & Direct Sending from the Keyboard *(Completed)*
 **Goal:** Integrate translation, cloned synthesis, and audio sending directly in the keyboard's top action bar.
 - **Deliverables:**
   - [x] Top bar with quick source → target language selector, active voice profile, and "Translate and generate audio" button.
@@ -111,7 +111,7 @@ Development is divided into **two sequential products**, organized into small, c
 - **Verification criteria:**
   - [x] The chosen design is implemented across the entire app with no awkward horizontal language scrolling, polished aesthetics in both light and dark modes, proper layout across all 8 locales, and all functionality verified on a physical device. *(Verified on physical device `SM_S938B` in both light and dark modes; `testDebugUnitTest`, `assembleDebug`, and `lintDebug` green.)*
 
-### Phase 12: Visual Polish, QA & Signed Release Build *(Completed)*
+### ✅ Phase 12: Visual Polish, QA & Signed Release Build *(Completed)*
 **Goal:** Leave Stood Keyboard finished, tested, and signed for real-device installation or Google Play release.
 - **Deliverables:**
   - [x] Final app icon, Material 3 polish (light/dark themes), and accessibility review.
@@ -142,14 +142,14 @@ Development is divided into **two sequential products**, organized into small, c
 - **Verification criteria:**
   - [x] The server sustains at least 10 minutes of continuous streaming without memory leaks or audio queue stalls. *(600.53 s soak completed: 88 segments, `0.517 s` mean latency, `p95 = 0.600 s`, `0` errors, `0` queue drops, RSS `627.8 → 633.0 MiB` (`+5.3 MiB`); `36/36` `pytest` tests green.)*
 
-### Phase 15: Chromium Extension MVP (Audio Capture & Replacement)
+### ✅ Phase 15: Chromium Extension MVP (Audio Capture & Replacement) *(Completed)*
 **Goal:** Connect Chromium browsers (Chrome, Brave, Edge) to the local server to dub any tab playing video.
 - **Deliverables:**
-  - Manifest V3 extension (TypeScript + Vite).
-  - Active-tab audio capture (`chrome.tabCapture` + Offscreen Document + Web Audio API), original audio muting (with optional ducking), and continuous playback of dubbed audio received over WebSocket.
-  - Control popup: server connection status, source (auto/manual) and target language selectors, original volume control, and Enable/Disable toggle.
+  - [x] Manifest V3 extension (TypeScript + Vite).
+  - [x] Active-tab audio capture (`chrome.tabCapture` + Offscreen Document + Web Audio API), original audio muting (with optional ducking), and continuous playback of dubbed audio received over WebSocket.
+  - [x] Control popup: server connection status, source (auto/manual) and target language selectors, original volume control, and Enable/Disable toggle.
 - **Verification criteria:**
-  - Open a YouTube video (or another `<video>` page) in Chrome/Brave/Edge, enable the extension, and hear continuous dubbing in the original speaker's cloned voice.
+  - [x] Open a YouTube video (or another `<video>` page) in Chrome/Brave/Edge, enable the extension, and hear continuous dubbing in the original speaker's cloned voice. *(19/19 Vitest tests green, 36/36 `pytest` tests green, 9 languages verified on Hugging Face with `en` pivot, and manual validation completed by the user.)*
 
 ### ✅ Phase 16: Video Delay Buffer Sync & Livestream Mode *(Completed)*
 **Goal:** Reduce audio/video drift via video buffering where supported, with reliable fallback for livestreams.
@@ -203,15 +203,15 @@ Development is divided into **two sequential products**, organized into small, c
   - [x] When not installed, it reports status per browser and opens the store listing in Chrome, Brave, or Edge in one click.
   - [x] When a newer version is available on GitHub Releases, it updates the server while preserving models and settings. *(Go `1.24.11`, `go vet ./...` OK, `go test -v -race` 100% PASS, Linux binary `installer/bin/stood-dub-installer` built (`31M`), `GOOS=windows GOARCH=amd64` compile check OK for headless packages, and simplified UI visually validated on Linux by the user. Manual Windows test deferred to Phase 21.)*
 
-### Phase 21: Automated Installer CI/CD Builds, Public Distribution & E2E Validation
+### ✅ Phase 21: Automated Installer CI/CD Builds, Public Distribution & E2E Validation *(Completed)*
 **Goal:** Automate building and publishing the Go + Fyne installer for Windows and Linux on GitHub Releases, finalize the public distribution setup, and validate end-to-end install and update flows.
 - **Deliverables:**
-  - Updates to `.github/workflows/release.yml` (and local build script) to compile native `installer/` binaries for **Linux (`x86_64`)** and **Windows (`x86_64` `.exe`)**, attached to every GitHub Release with `SHA256SUMS.txt`.
-  - Documented public distribution strategy (public repository or dedicated public releases mirror repo + public Privacy Policy URL).
-  - Updated extension popup guidance/link to the GUI installer release and user docs (`README.md`, `README.en.md`, `installer/README.md`).
+  - [x] Updates to `.github/workflows/release.yml` (and local build script) to compile native `installer/` binaries for **Linux (`x86_64`)** and **Windows (`x86_64` `.exe`)**, attached to every GitHub Release with `SHA256SUMS.txt`.
+  - [x] Documented public distribution strategy (public repository or dedicated public releases mirror repo + public Privacy Policy URL).
+  - [x] Updated extension popup guidance/link to the GUI installer release and user docs (`README.md`, `README.en.md`, `installer/README.md`).
 - **Verification criteria:**
-  - GitHub Actions builds and attaches Windows and Linux installer binaries with verified SHA-256 checksums.
-  - Documented E2E validation on Linux and Windows checklist covering clean install, CWS-first flow (extension already detected → server only), in-place update preserving models, and Chrome/Brave/Edge detection and launch.
+  - [x] GitHub Actions builds and attaches Windows and Linux installer binaries with verified SHA-256 checksums.
+  - [x] Documented E2E validation on Linux and Windows checklist covering clean install, CWS-first flow (extension already detected → server only), in-place update preserving models, and Chrome/Brave/Edge detection and launch.
 
 ---
 
@@ -219,7 +219,7 @@ Development is divided into **two sequential products**, organized into small, c
 
 > The following phases extend **Stood Dub** while keeping the extension workflow unchanged and the lightweight CPU profile as the baseline option, adding hardware detection on the server side to offer higher-quality open-source GPU models (downloadable with no tokens or gated approvals), trading slightly higher latency (10–20 s) for substantially better audio fidelity compensated via video synchronization.
 
-### Phase 22: Research, Benchmark & Selection of High-Quality Open-Source GPU Models (No Tokens) ✅
+### ✅ Phase 22: Research, Benchmark & Selection of High-Quality Open-Source GPU Models (No Tokens) *(Completed)*
 **Goal:** Evaluate anonymously downloadable open-source models (no `HF_TOKEN`, no gated access forms, permissive licenses) for GPU transcription (STT), AI translation, and zero-shot voice-cloning TTS, validating quality gains and defining hardware tiers before server integration.
 - **Deliverables:**
   - [x] Comparative matrix and reproducible CLI proofs of concept (`server/benchmarks/`) measuring audio quality, voice-cloning fidelity, translation naturalness, VRAM/RAM usage, disk footprint, permissive licensing (MIT / Apache 2.0), and 100% anonymous downloads for:
@@ -231,7 +231,7 @@ Development is divided into **two sequential products**, organized into small, c
 - **Verification criteria:**
   - [x] Benchmark report with A/B audio comparisons (current CPU profile vs. GPU candidates), per-stage timings within the target budget (≤ 10–20 s total latency), measured VRAM footprint, and verified clean downloads without Hugging Face credentials or tokens. *(8/8 repos `HTTP 200` / `gated=False` without `HF_TOKEN`; `cd server && uv run pytest -v`: `67 passed in 1.92s`; A/B listening approved by user.)*
 
-### Phase 23: Automatic Hardware Detection & Multi-Profile Server Architecture (`server/`) ✅
+### ✅ Phase 23: Automatic Hardware Detection & Multi-Profile Server Architecture (`server/`) *(Completed)*
 **Goal:** Add automatic hardware detection to the local server and decouple STT, translation, and TTS engines into pluggable backends, keeping the lightweight CPU profile intact before introducing GPU engines.
 - **Deliverables:**
   - [x] Hardware detection module (`CPU`, `RAM`, `GPU`, and available `VRAM`) that classifies the host machine and proposes a recommended profile (`cpu-fast`, `gpu-balanced`, `gpu-quality`) with requirements and estimated latency (`server/src/stood_dub/hardware.py` + `stood-dub-hardware --json` CLI).
@@ -240,7 +240,7 @@ Development is divided into **two sequential products**, organized into small, c
 - **Verification criteria:**
   - [x] The server accurately detects host hardware, classifies the recommended profile, and runs the **Lightweight CPU** profile through the new modular architecture with zero regressions in `pytest` and no heavy extra dependencies. *(`cd server && uv run pytest -v`: `77 passed in 1.05s`; `stood-dub-hardware --json` detects RTX 4090 `24564 MiB` → `gpu-quality`; live `GET /health`, `/models`, and `/capabilities` verified; real Windows testing deferred to the end of development.)*
 
-### Phase 24: High-Quality GPU Backends, VRAM Management & Anonymous Downloads (`server/`)
+### ✅ Phase 24: High-Quality GPU Backends, VRAM Management & Anonymous Downloads (`server/`) *(Completed)*
 **Goal:** Implement the GPU STT, context-aware AI translation, and zero-shot voice-cloning TTS engines selected in Phase 22 on top of the multi-profile architecture, with strict VRAM control and token-free downloads.
 - **Deliverables:**
   - [x] Implementation of the **High-Quality GPU** backends selected in Phase 22 (GPU STT `gpu_stt.py`, context-aware AI translation `gpu_translator.py`, and zero-shot voice-cloning TTS `gpu_tts.py`) wired into the profile registry (`gpu-balanced` / `gpu-quality`) with VRAM helpers (`vram.py`), *low-VRAM* mode (`auto`/`on`/`off`), and `max_new_tokens` cap to prevent runaway generation.
@@ -249,28 +249,28 @@ Development is divided into **two sequential products**, organized into small, c
 - **Verification criteria:**
   - [x] The server starts and streams in **GPU Balanced** and **GPU Quality** modes with good performance on RTX 4090, without impacting the **Lightweight CPU** profile. *(`cd server && uv run pytest -v`: `88 passed`; `stood-dub-models --profile gpu-balanced|gpu-quality --check --json` with `HF_TOKEN` unset OK; live E2E validated by the user on RTX 4090 across both profiles.)*
 
-### Phase 25: Hardware-Aware Installation in the GUI Installer & Scripts (`installer/` & `server/scripts/`)
+### ✅ Phase 25: Hardware-Aware Installation in the GUI Installer & Scripts (`installer/` & `server/scripts/`) *(Completed)*
 **Goal:** Let users choose between the simple/fast (CPU) server installation and the high-quality (GPU) server installation guided by automatic hardware detection, without modifying the extension.
 - **Deliverables:**
-  - Integration of hardware detection into the Go + Fyne GUI installer (`installer/`) and `install.sh` / `install.ps1`, displaying detected hardware (CPU, RAM, GPU/VRAM) and automatically recommending the best profile while allowing manual override.
-  - Conditional Python dependency installation inside `.venv` (separate lightweight CPU extras without PyTorch vs. GPU extras with acceleration runtimes) so modest machines keep a small, fast install.
-  - Clear disk-space estimates in the installer UI, token-free model downloads for the chosen profile, and safe profile switching or in-place updates preserving existing user configuration.
+  - [x] Integration of hardware detection into the Go + Fyne GUI installer (`installer/`) and `install.sh` / `install.ps1`, displaying detected hardware (CPU, RAM, GPU/VRAM) and automatically recommending the best profile while allowing manual override.
+  - [x] Conditional Python dependency installation inside `.venv` (separate lightweight CPU extras without PyTorch vs. GPU extras with acceleration runtimes) so modest machines keep a small, fast install.
+  - [x] Clear disk-space estimates in the installer UI, token-free model downloads for the chosen profile, and safe profile switching or in-place updates preserving existing user configuration.
 - **Verification criteria:**
   - [x] On a machine without a dedicated GPU, the installer recommends and installs the **Lightweight CPU** profile without downloading heavy GPU runtimes; on a compatible GPU machine, it proposes the **High-Quality GPU** profile, installs its dependencies and models (anonymous GPU STT/translation + `NeuTTS Mini 1` on CPU), and leaves the server ready for the existing extension. *(Validated by the user on Linux and Windows; `go vet`, `go test -v -race ./...`, `bash -n`, and `uv run pytest -v` (`87 passed`) passing. Includes light/dark theme toggle, readable logs in both themes, and removal of `gpu_tts.py`/`qwen-tts`.)*
 
-### Phase 26: Long-Delay VOD Video Synchronization (10–20 s) in the Extension (`extension/src/sync/`)
+### ✅ Phase 26: Long-Delay VOD Video Synchronization (10–20 s) in the Extension (`extension/src/sync/`) *(Completed)*
 **Goal:** Transparently adapt the extension's VOD video synchronization to tolerate 10–20 s delays when paired with a High-Quality GPU server, keeping current CPU-profile behavior untouched.
 - **Deliverables:**
-  - Minimal, backwards-compatible updates in `extension/src/sync/` (preserving the existing UI and CPU-server compatibility) to read the server-advertised profile/latency and automatically scale `AdaptiveDelayEstimator` and VOD delay control to 10–20 s windows.
-  - Safe handling of seek, pause/resume, and tab memory limits during long delays on VOD players (YouTube, Vimeo, and standard `<video>` elements).
-  - Vitest unit tests covering 10–20 s delay estimation/synchronization and 2–4 s backwards compatibility.
+  - [x] Minimal, backwards-compatible updates in `extension/src/sync/` (preserving the existing UI and CPU-server compatibility) to read the server-advertised profile/latency and automatically scale `AdaptiveDelayEstimator` and VOD delay control to 10–20 s windows.
+  - [x] Safe handling of seek, pause/resume, and tab memory limits during long delays on VOD players (YouTube, Vimeo, and standard `<video>` elements).
+  - [x] Vitest unit tests covering 10–20 s delay estimation/synchronization and 2–4 s backwards compatibility.
 - **Verification criteria:**
   - [x] With the server in **High-Quality GPU** mode (10–20 s delay), VOD playback keeps video and dubbed audio synchronized without excessive tab memory consumption; with the **Lightweight CPU** server, existing 2–4 s behavior remains unchanged. *(Validated by the user on YouTube with `gpu-quality`; `npm run typecheck`, `npm run test` (`63 passed`), `npm run build`, and `npm run audit:manifest` passing. Includes `dubVolume` output volume control in popup and `offscreen.ts`.)*
 
-### Phase 27: Live Stream Synchronization Feasibility Study & Implementation (Twitch / YouTube Live)
+### ✅ Phase 27: Live Stream Synchronization Feasibility Study & Implementation (Twitch / YouTube Live) *(Completed)*
 **Goal:** Investigate the real technical feasibility of synchronizing video and dubbed audio on live streams (especially Twitch and YouTube Live) under 10–20 s delays, and implement the viable approach or a clear documented fallback.
 - **Deliverables:**
-  - **Live-stream synchronization feasibility study & PoCs (Twitch, YouTube Live, HLS/LL-HLS):** technical analysis comparing compressed in-browser video buffering (`WebCodecs` / `MediaRecorder` vs. Phase 16's 5 s uncompressed `ImageBitmap` cap), player DVR/delay control where available, and DRM/CORS or non-DVR live limits (e.g. Twitch), measuring RAM usage and stability.
-  - Implementation of live-stream synchronization if the study confirms a stable, memory-bounded approach, or a clean fallback with documented per-platform limits.
+  - [x] **Live-stream synchronization feasibility study & PoCs (Twitch, YouTube Live, HLS/LL-HLS):** technical analysis comparing compressed in-browser video buffering (`WebCodecs` / `MediaRecorder` vs. Phase 16's 5 s uncompressed `ImageBitmap` cap), player DVR/delay control where available, and DRM/CORS or non-DVR live limits (e.g. Twitch), measuring RAM usage and stability.
+  - [x] Implementation of live-stream synchronization if the study confirms a stable, memory-bounded approach, or a clean fallback with documented per-platform limits.
 - **Verification criteria:**
   - [x] Feasibility report with RAM/stability measurements and hands-on testing on Twitch and YouTube Live verifying either the implemented solution or the confirmed technical constraints. *(Validated by the user on live streams; report in `docs/live-sync-feasibility.md`, `npm run typecheck`, `npm run test` (`71 passed`), `npm run build`, and `npm run audit:manifest` (`v1.0.1`) passing. Includes version bump to `1.0.1` and `huggingface_hub >= 1.x` shared-blob purge fix in `server/scripts/uninstall.{sh,ps1}`.)*
