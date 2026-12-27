@@ -6,9 +6,17 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Callable
 
 from stood_dub.backends import STTBackend, TranslatorBackend, TTSBackend
+from stood_dub.gpu_stt import GPU_STT_BALANCED_REPO, GPU_STT_QUALITY_REPO, GPUTranscriber
+from stood_dub.gpu_translator import (
+    GPU_TRANSLATOR_BALANCED_REPO,
+    GPU_TRANSLATOR_QUALITY_REPO,
+    GPUContextualTranslator,
+)
+from stood_dub.gpu_tts import GPU_TTS_BALANCED_REPO, GPU_TTS_QUALITY_REPO, GPUQwenVoiceCloner
 from stood_dub.stt import LocalTranscriber
 from stood_dub.translator import LocalTranslator
 from stood_dub.tts import LocalVoiceCloner
+from stood_dub.vram import check_gpu_runtime_availability
 
 if TYPE_CHECKING:
     from stood_dub.engine import ServerConfig
@@ -183,9 +191,17 @@ OFFICIAL_PROFILE_SPECS: tuple[ProfileSpec, ...] = (
     ),
 )
 
+GPUProbe = Callable[[], tuple[bool, str | None]]
+
 _DEFAULT_GPU_UNAVAILABLE_REASON = (
-    "GPU backends are not installed in this build yet (planned for Phase 24). "
-    "Use --profile cpu-fast (or STOOD_DUB_PROFILE=cpu-fast)."
+    "GPU runtime dependencies are not installed or CUDA is unavailable. "
+    "Install with 'uv sync --extra gpu' or use --profile cpu-fast (STOOD_DUB_PROFILE=cpu-fast)."
+)
+
+
+_DEFAULT_GPU_UNAVAILABLE_REASON = (
+    "GPU runtime dependencies are not installed or CUDA is unavailable. "
+    "Install with 'uv sync --extra gpu' or use --profile cpu-fast (STOOD_DUB_PROFILE=cpu-fast)."
 )
 
 
@@ -280,11 +296,60 @@ class ProfileRegistry:
         return [self.describe(pid) for pid in self._specs]
 
 
-def _build_default_registry() -> ProfileRegistry:
+def _gpu_factories_for(profile_id: str) -> tuple[STTFactory, TranslatorFactory, TTSFactory]:
+    if profile_id == "gpu-balanced":
+        return (
+            lambda cfg: GPUTranscriber(
+                model_repo=GPU_STT_BALANCED_REPO,
+                compute_type="int8_float16",
+                models_dir=cfg.models_dir,
+            ),
+            lambda cfg: GPUContextualTranslator(
+                model_repo=GPU_TRANSLATOR_BALANCED_REPO,
+                max_context_items=cfg.translation_context_size,
+                models_dir=cfg.models_dir,
+            ),
+            lambda cfg: GPUQwenVoiceCloner(
+                model_repo=GPU_TTS_BALANCED_REPO,
+                models_dir=cfg.models_dir,
+            ),
+        )
+    if profile_id == "gpu-quality":
+        return (
+            lambda cfg: GPUTranscriber(
+                model_repo=GPU_STT_QUALITY_REPO,
+                compute_type="int8_float16",
+                models_dir=cfg.models_dir,
+            ),
+            lambda cfg: GPUContextualTranslator(
+                model_repo=GPU_TRANSLATOR_QUALITY_REPO,
+                max_context_items=cfg.translation_context_size,
+                models_dir=cfg.models_dir,
+            ),
+            lambda cfg: GPUQwenVoiceCloner(
+                model_repo=GPU_TTS_QUALITY_REPO,
+                models_dir=cfg.models_dir,
+            ),
+        )
+    raise UnknownProfileError(f"No GPU backend factories defined for profile '{profile_id}'.")
+
+
+def build_default_profile_registry(*, gpu_probe: GPUProbe | None = None) -> ProfileRegistry:
+    """Build a ProfileRegistry registering cpu-fast and conditionally GPU profiles."""
+    probe = gpu_probe or check_gpu_runtime_availability
+    gpu_available, gpu_reason = probe()
+
     registry = ProfileRegistry()
     for spec in OFFICIAL_PROFILE_SPECS:
-        reason = None if spec.id == DEFAULT_PROFILE_ID else _DEFAULT_GPU_UNAVAILABLE_REASON
-        registry.register_spec(spec, unavailable_reason=reason)
+        if spec.id == DEFAULT_PROFILE_ID:
+            registry.register_spec(spec, unavailable_reason=None)
+        elif gpu_available:
+            registry.register_spec(spec, unavailable_reason=None)
+        else:
+            registry.register_spec(
+                spec,
+                unavailable_reason=gpu_reason or _DEFAULT_GPU_UNAVAILABLE_REASON,
+            )
 
     registry.register_factories(
         DEFAULT_PROFILE_ID,
@@ -302,7 +367,22 @@ def _build_default_registry() -> ProfileRegistry:
             models_dir=cfg.models_dir,
         ),
     )
+
+    if gpu_available:
+        for gpu_pid in ("gpu-balanced", "gpu-quality"):
+            stt_f, tr_f, tts_f = _gpu_factories_for(gpu_pid)
+            registry.register_factories(
+                gpu_pid,
+                stt_factory=stt_f,
+                translator_factory=tr_f,
+                tts_factory=tts_f,
+            )
+
     return registry
+
+
+def _build_default_registry() -> ProfileRegistry:
+    return build_default_profile_registry()
 
 
 _DEFAULT_REGISTRY = _build_default_registry()

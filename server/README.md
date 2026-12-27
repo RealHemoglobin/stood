@@ -197,7 +197,37 @@ cd server
 HF_HUB_OFFLINE=1 uv run stood-dub-server --host 127.0.0.1 --port 8765 --profile cpu-fast --whisper-model small --idle-unload-seconds 300
 ```
 
-Variables de entorno soportadas: `STOOD_DUB_HOST`, `STOOD_DUB_PORT`, `STOOD_DUB_PROFILE`, `STOOD_DUB_WHISPER_MODEL`, `STOOD_DUB_CPU_THREADS`, `STOOD_DUB_MODELS_DIR`, `STOOD_DUB_SOURCE_LANG`, `STOOD_DUB_TARGET_LANG`, `STOOD_DUB_VAD_THRESHOLD`, `STOOD_DUB_REF_MIN_SECONDS`, `STOOD_DUB_MAX_QUEUE_SEGMENTS`, `STOOD_DUB_IDLE_UNLOAD_SECONDS`.
+Variables de entorno soportadas: `STOOD_DUB_HOST`, `STOOD_DUB_PORT`, `STOOD_DUB_PROFILE`, `STOOD_DUB_WHISPER_MODEL`, `STOOD_DUB_CPU_THREADS`, `STOOD_DUB_MODELS_DIR`, `STOOD_DUB_SOURCE_LANG`, `STOOD_DUB_TARGET_LANG`, `STOOD_DUB_VAD_THRESHOLD`, `STOOD_DUB_REF_MIN_SECONDS`, `STOOD_DUB_MAX_QUEUE_SEGMENTS`, `STOOD_DUB_IDLE_UNLOAD_SECONDS`, `STOOD_DUB_LOW_VRAM`, `STOOD_DUB_CONTEXT_SEGMENTS`.
+
+### Perfiles de Alta Calidad en GPU (opcional, NVIDIA CUDA)
+
+El entorno por defecto (`uv sync`) sigue siendo 100 % CPU ligero sin PyTorch ni CUDA (`--profile cpu-fast`). Para equipos con GPU NVIDIA compatible (CUDA 12.x), los runtimes pesados se instalan mediante el extra opcional `gpu`:
+
+```bash
+cd server
+uv sync --extra gpu
+# qwen-tts fija transformers==4.57.3 (huggingface-hub<1.0), incompatible con
+# neutts>=2.0.1 (huggingface-hub>=1.0) en el lockfile universal de uv.
+# Instálalo en el venv GPU aislado con:
+uv pip install qwen-tts transformers==4.57.3
+```
+
+*(Los pesos GPU son 100 % anónimos con licencia MIT/Apache 2.0 y no requieren `HF_TOKEN`.)*
+
+```bash
+# Verificar y descargar modelos GPU sin HF_TOKEN
+env -u HF_TOKEN -u HUGGING_FACE_HUB_TOKEN uv run stood-dub-models --profile gpu-balanced --check --json
+env -u HF_TOKEN -u HUGGING_FACE_HUB_TOKEN uv run stood-dub-models --profile gpu-balanced
+env -u HF_TOKEN -u HUGGING_FACE_HUB_TOKEN uv run stood-dub-models --profile gpu-quality
+
+# Arrancar servidor en GPU (residente por defecto; --low-vram auto activa descarga por etapa si VRAM libre < 7.5 GiB)
+uv run stood-dub-server --profile gpu-quality --low-vram auto
+uv run stood-dub-server --profile gpu-balanced --low-vram on
+```
+
+- **Gestión de VRAM:** por defecto los 3 modelos permanecen residentes en VRAM durante la sesión para máxima velocidad. Con `--low-vram on` (o `auto` cuando VRAM libre `< 7.5 GiB`), el servidor descarga cada backend al terminar su etapa (`STT → unload → Translate → unload → TTS`) conservando la referencia vocal en CPU para no perder la clonación.
+- **Liberación total en reposo:** `POST /models/unload` y el temporizador `idle_unload_seconds` descargan los 3 modelos GPU y llaman a `torch.cuda.empty_cache()` / `ipc_collect()`.
+- **Contexto conversacional:** `STOOD_DUB_CONTEXT_SEGMENTS` (por defecto `4`, rango `0..8`) pasa las últimas frases de la sesión al traductor LLM local (`Qwen3-4B-GGUF` en `gpu-balanced`, `Qwen2.5-7B-Instruct-GGUF` en `gpu-quality`) y limpia automáticamente bloques `<think>...</think>`.
 
 ### Diagnóstico de hardware y perfiles
 
@@ -257,7 +287,11 @@ HF_HUB_OFFLINE=1 uv run stood-dub <entrada.wav_o_mp4> \
 - `src/stood_dub/stt.py` — Wrapper `faster-whisper` CPU `int8`.
 - `src/stood_dub/translator.py` — Traductor CTranslate2 + `ct2fast-opus-mt-*` + `sentencepiece` con pivote en inglés.
 - `src/stood_dub/tts.py` — Wrapper `NeuTTSMini` CPU con caché de voz clonada por sesión.
-- `src/stood_dub/engine.py` — Registro de modelos CPU, executor serializado, descarga en reposo (`unload_models`) y lectura de RSS.
+- `src/stood_dub/vram.py` — Utilidades perezosas de detección CUDA, consulta de VRAM usada/libre, modo *low-VRAM* y liberación `release_cuda_memory()`.
+- `src/stood_dub/gpu_stt.py` — Backend `GPUTranscriber` (`faster-whisper` CUDA `int8_float16`, descarga anónima).
+- `src/stood_dub/gpu_translator.py` — Backend `GPUContextualTranslator` (`llama-cpp-python` GGUF `Q4_K_M` con ventana de contexto y limpieza de `<think>`).
+- `src/stood_dub/gpu_tts.py` — Backend `GPUQwenVoiceCloner` (`Qwen3-TTS` CUDA con caché de prompt de voz y preservación de referencia en *low-VRAM*).
+- `src/stood_dub/engine.py` — Registro de modelos, executor serializado, modo *low-VRAM*, descarga en reposo (`unload_models`) y lectura de RSS.
 - `src/stood_dub/session.py` — Ciclo de vida por sesión, captura inicial de referencia, backpressure y cancelación.
 - `src/stood_dub/api.py` — Endpoints REST, monitor `IdleUnloadMonitor` y handler WebSocket `/ws/dub`.
 - `src/stood_dub/models_cli.py` — Utilidad `stood-dub-models` de diagnóstico y predescarga controlada.

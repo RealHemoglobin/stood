@@ -127,3 +127,34 @@ def test_bundled_neutts_dir_is_detected_and_skips_hf_download(tmp_path, monkeypa
     dl_report = json.loads(capsys.readouterr().out)
     assert dl_report["ok"] is True
     assert dl_report["downloaded"]["tts"] == str(neutts_dir)
+
+
+def test_gpu_profile_check_and_anonymous_download(capsys):
+    for profile, expected_tr in (
+        ("gpu-balanced", "Qwen/Qwen3-4B-GGUF"),
+        ("gpu-quality", "Qwen/Qwen2.5-7B-Instruct-GGUF"),
+    ):
+        code = run_models_cli(["--profile", profile, "--check", "--json"])
+        assert code == EXIT_OK
+        report = json.loads(capsys.readouterr().out)
+        assert report["ok"] is True
+        assert report["profile"] == profile
+        assert report["hf_token_required"] is False
+        assert report["models"]["translator"]["repo_id"] == expected_tr
+        assert set(report["models"].keys()) == {"stt", "translator", "tts"}
+
+    calls: list[tuple[str, str, object]] = []
+
+    def fake_gpu_dl(repo_id: str, *, stage: str, allow_patterns, models_dir):
+        calls.append((stage, repo_id, allow_patterns))
+        return f"/fake/{stage}"
+
+    code_dl = run_models_cli(
+        ["--profile", "gpu-quality", "--json"],
+        download_gpu_repo=fake_gpu_dl,
+    )
+    assert code_dl == EXIT_OK
+    dl_data = json.loads(capsys.readouterr().out)
+    assert dl_data["ok"] is True
+    assert [c[0] for c in calls] == ["stt", "translator", "tts"]
+    assert dl_data["downloaded"]["translator"] == "Qwen/Qwen2.5-7B-Instruct-GGUF"

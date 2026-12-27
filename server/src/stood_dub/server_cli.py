@@ -68,6 +68,15 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--low-vram",
+        choices=("auto", "on", "off"),
+        default=defaults.low_vram,
+        help=(
+            f"GPU sequential stage-unloading mode to fit in ~6 GB VRAM "
+            f"(default: {defaults.low_vram}; 'auto' enables when free VRAM < 7.5 GiB)."
+        ),
+    )
+    parser.add_argument(
         "--preload",
         action="store_true",
         help="Eagerly load Silero VAD, Whisper, and NeuTTS models before serving.",
@@ -95,6 +104,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     config.source_lang = args.source_lang
     config.target_lang = args.target_lang
     config.idle_unload_seconds = max(0, int(args.idle_unload_seconds))
+    config.low_vram = args.low_vram
 
     try:
         engine = SharedDubbingEngine(config)

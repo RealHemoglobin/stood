@@ -147,6 +147,7 @@ NEUTTS_FILES = (
 
 EXCLUDE_DIRS = {
     ".venv",
+    "benchmarks",
     "__pycache__",
     ".pytest_cache",
     ".mypy_cache",
@@ -162,7 +163,13 @@ EXCLUDE_EXTS = {".pyc", ".pyo", ".log"}
 dst_dir.mkdir(parents=True, exist_ok=True)
 for root, dirs, files in os.walk(src_dir):
     rel_root = Path(root).relative_to(src_dir)
-    dirs[:] = sorted(d for d in dirs if d not in EXCLUDE_DIRS and not d.endswith(".egg-info"))
+    dirs[:] = sorted(
+        d
+        for d in dirs
+        if d not in EXCLUDE_DIRS
+        and not d.startswith(".venv")
+        and not d.endswith(".egg-info")
+    )
     target_root = dst_dir / rel_root
     target_root.mkdir(parents=True, exist_ok=True)
     for name in sorted(files):

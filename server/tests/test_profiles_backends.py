@@ -161,3 +161,19 @@ def test_server_config_env_profile_and_cli_error(monkeypatch, capsys) -> None:
     assert rc_unknown != 0
     err_unknown = capsys.readouterr().err
     assert "does-not-exist" in err_unknown
+
+
+def test_build_default_profile_registry_with_gpu_probe() -> None:
+    from stood_dub.profiles import build_default_profile_registry
+
+    cpu_only = build_default_profile_registry(gpu_probe=lambda: (False, "CUDA missing in test"))
+    assert cpu_only.is_available("cpu-fast") is True
+    assert cpu_only.is_available("gpu-balanced") is False
+    assert cpu_only.is_available("gpu-quality") is False
+    assert "CUDA missing in test" in (cpu_only.unavailable_reason("gpu-quality") or "")
+
+    gpu_ready = build_default_profile_registry(gpu_probe=lambda: (True, None))
+    assert gpu_ready.is_available("cpu-fast") is True
+    assert gpu_ready.is_available("gpu-balanced") is True
+    assert gpu_ready.is_available("gpu-quality") is True
+    assert gpu_ready.available_profile_ids() == ["cpu-fast", "gpu-balanced", "gpu-quality"]

@@ -8,6 +8,7 @@ import io
 import logging
 import time
 import uuid
+from collections import deque
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable
 
@@ -106,6 +107,10 @@ class DubbingSession:
         self._ref_ready = False
         self._ref_lang = "en"
         self._ref_text = ""
+
+        ctx_len = max(0, int(getattr(base_cfg, "translation_context_size", 4)))
+        self._context_maxlen = ctx_len
+        self._context_history: deque[str] = deque(maxlen=ctx_len if ctx_len > 0 else 0)
 
         self._worker_task: asyncio.Task[None] | None = None
         self._next_segment_index = 0
@@ -347,16 +352,21 @@ class DubbingSession:
     async def _process_and_emit(self, seg: SpeechSegment) -> None:
         if self._closed or self.cancel_event.is_set():
             return
+        ctx_snapshot = list(self._context_history) if self._context_history else None
         res = await self.engine.process_segment(
             seg.audio_16k,
             source_lang=self.config.source_lang,
             target_lang=self.config.target_lang,
             voice_name=self.voice_name,
             fallback_lang=self._ref_lang,
+            context=ctx_snapshot,
             cancel_event=self.cancel_event,
         )
         if res is None or self._closed or self.cancel_event.is_set():
             return
+
+        if self._context_maxlen > 0 and res.source_text.strip():
+            self._context_history.append(res.source_text.strip())
 
         cleaned = normalize_peak(apply_fade(res.audio_24k, res.sample_rate, fade_ms=10.0))
         pcm_bytes = float32_to_pcm16_bytes(cleaned)
@@ -442,6 +452,7 @@ class DubbingSession:
 
         self._ref_segments.clear()
         self._ref_accum_s = 0.0
+        self._context_history.clear()
         self.vad.reset()
         await self.engine.remove_speaker_voice(self.voice_name)
 

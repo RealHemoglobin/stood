@@ -115,6 +115,7 @@ def test_rest_endpoints_health_models_config_sessions() -> None:
         assert health["input_sample_rate"] == STT_SAMPLE_RATE
         assert health["output_sample_rate"] == TTS_SAMPLE_RATE
         assert health["profile"] == "cpu-fast"
+        assert "vram_used_mb" in health
         assert health["recommended_profile"] in {"cpu-fast", "gpu-balanced", "gpu-quality"}
         assert set(health["expected_latency_s"].keys()) == {"min", "typical", "max"}
         assert set(health["hardware_summary"].keys()) == {

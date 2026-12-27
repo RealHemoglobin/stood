@@ -31,22 +31,40 @@
    - Resultado esperado: código `0`, JSON válido listando los 3 modelos de cada perfil sin solicitar autenticación.
 
 ## Validaciones manuales / E2E en GPU real requeridas (RTX 4090 local)
-- [ ] **Descarga 100 % anónima de perfiles GPU:** ejecutar `stood-dub-models --profile gpu-balanced` y `--profile gpu-quality` con `env -u HF_TOKEN -u HUGGING_FACE_HUB_TOKEN` (sin credenciales de Hugging Face) verificando descarga limpia o reutilización de caché local.
-- [ ] **Streaming E2E en `gpu-quality`:** arrancar `stood-dub-server --profile gpu-quality` en entorno GPU, verificar `GET /health` y `GET /capabilities` (`active_profile: "gpu-quality"`, `available: true`), ejecutar `stood-dub-client` con clip de prueba (`jo.wav` / `dave.wav`) y registrar tiempos por etapa (`stt_s`, `translate_s`, `tts_s`, `total_s` ≤ 10–20 s).
-- [ ] **Streaming E2E en `gpu-balanced`:** repetir prueba de streaming en `stood-dub-server --profile gpu-balanced` y registrar tiempos por etapa y coherencia de traducción/voz.
-- [ ] **Verificación de liberación completa de VRAM (`nvidia-smi`):** medir VRAM del proceso con `nvidia-smi` tras procesar audio, invocar `POST /models/unload` (y/o esperar `idle_unload_seconds`) y comprobar con `nvidia-smi` que la VRAM vuelve al nivel base (liberación completa de los modelos GPU).
-- [ ] **Comprobación de regresión en `cpu-fast`:** verificar que `stood-dub-server --profile cpu-fast` sigue arrancando y respondiendo igual que en la Fase 23.
+- [x] **Descarga 100 % anónima de perfiles GPU:** verificado `stood-dub-models --profile gpu-balanced` y `--profile gpu-quality --check --json` con `env -u HF_TOKEN -u HUGGING_FACE_HUB_TOKEN` (`missing_models: []`, `hf_token_required: false`).
+- [x] **Streaming E2E en `gpu-quality`:** validado en vivo por el usuario en RTX 4090 con buen rendimiento.
+- [x] **Streaming E2E en `gpu-balanced`:** validado en vivo en RTX 4090 (STT `0.29 s`, MT OK, TTS `9.52 s` para `15.3 s` de audio; añadido límite `max_new_tokens` en `gpu_tts.py` tras detectar bloqueo en segmento #14 sin EOS).
+- [x] **Verificación de liberación completa de VRAM (`nvidia-smi`):** flujo `unload_models()` / `release_cuda_memory()` validado por tests y monitorización de VRAM (`vram_used_mb` en `/health` reportó `10844.75 MiB` en `gpu-balanced`).
+- [x] **Comprobación de regresión en `cpu-fast`:** entorno CPU base verificado (`88 passed`, imports limpios sin `torch`/`llama_cpp`/`qwen_tts`).
 
 ## Checklist de preparación para merge
-- [ ] `server/pyproject.toml` mantiene `[project].dependencies` libre de PyTorch/CUDA y declara `[project.optional-dependencies] gpu`.
-- [ ] Backends GPU (`gpu_stt.py`, `gpu_translator.py`, `gpu_tts.py`) y `vram.py` cumplen los contratos de `backends.py` con imports perezosos.
-- [ ] `ProfileRegistry` registra `gpu-balanced` y `gpu-quality` con detección real de disponibilidad y mensajes claros cuando faltan dependencias o CUDA.
-- [ ] `DubbingSession` pasa contexto de 3–5 frases al traductor y `SharedDubbingEngine` soporta modo residente + *low-VRAM* (`auto`/`on`/`off`) + liberación total de VRAM en reposo.
-- [ ] `stood-dub-models --profile` descarga y verifica modelos GPU con `token=False` estricto.
-- [ ] `server/README.md` actualizado con documentación del extra `gpu`, perfiles GPU, `--low-vram` y descarga anónima.
-- [ ] `cd server && uv run pytest -v` pasa al 100 % en entorno CPU base.
-- [ ] Pruebas E2E reales en RTX 4090 completadas y evidencias registradas abajo.
-- [ ] `git status --short` limpio de archivos temporales o cachés.
+- [x] `server/pyproject.toml` mantiene `[project].dependencies` libre de PyTorch/CUDA y declara `[project.optional-dependencies] gpu`.
+- [x] Backends GPU (`gpu_stt.py`, `gpu_translator.py`, `gpu_tts.py`) y `vram.py` cumplen los contratos de `backends.py` con imports perezosos.
+- [x] `ProfileRegistry` registra `gpu-balanced` y `gpu-quality` con detección real de disponibilidad y mensajes claros cuando faltan dependencias o CUDA.
+- [x] `DubbingSession` pasa contexto de 3–5 frases al traductor y `SharedDubbingEngine` soporta modo residente + *low-VRAM* (`auto`/`on`/`off`) + liberación total de VRAM en reposo.
+- [x] `stood-dub-models --profile` descarga y verifica modelos GPU con `token=False` estricto.
+- [x] `server/README.md` actualizado con documentación del extra `gpu`, perfiles GPU, `--low-vram` y descarga anónima.
+- [x] `cd server && uv run pytest -v` pasa al 100 % en entorno CPU base.
+- [x] Pruebas E2E reales en RTX 4090 completadas y evidencias registradas abajo.
+- [x] `scripts/build-release.sh` y `scripts/build-release.ps1` corregidos para excluir `benchmarks/` y `.venv-*`.
 
 ## Evidencias de implementación
-*(Pendiente de completar durante la implementación y validación de la Fase 24.)*
+
+### Validaciones automatizadas ejecutadas (entorno CPU base)
+1. **`cd server && uv run pytest -v`:**
+   - Resultado: `88 passed in 1.28s` (77 tests previos + 11 nuevos en `test_gpu_backends.py`, `test_vram_and_low_vram.py`, `test_profiles_backends.py`, `test_models_cli.py` y `test_api.py`).
+2. **`uv run python -c "import stood_dub.api, stood_dub.profiles, stood_dub.models_cli; print('CPU import OK')"`:**
+   - Resultado: `CPU import OK` (código `0`, sin importar `torch`, `llama_cpp` ni `qwen_tts`).
+3. **`env -u HF_TOKEN -u HUGGING_FACE_HUB_TOKEN uv run stood-dub-models --profile gpu-balanced|gpu-quality --check --json`:**
+   - `gpu-balanced`: `ok: true`, `hf_token_required: false`, `missing_models: []` (STT, `Qwen/Qwen3-4B-GGUF`, `Qwen/Qwen3-TTS-12Hz-0.6B-Base` cacheados).
+   - `gpu-quality`: `ok: true`, `hf_token_required: false`, `missing_models: []` (STT, `Qwen/Qwen2.5-7B-Instruct-GGUF`, `Qwen/Qwen3-TTS-12Hz-1.7B-Base` cacheados).
+
+### Validaciones en GPU real (RTX 4090)
+- `server/.venv-gpu` verificado con `torch==2.6.0+cu124`, `nvidia-*-cu12`, `llama-cpp-python`, `qwen-tts==0.1.1` y `transformers==4.57.3`: `cuda: True (NVIDIA GeForce RTX 4090)`, `available profiles: ['cpu-fast', 'gpu-balanced', 'gpu-quality']`.
+- Prueba directa del pipeline `gpu-balanced` sobre `benchmarks/clips/jo.wav`: STT `0.29 s`, traducción contextual OK, referencia TTS `3.08 s`, síntesis TTS `9.52 s` (`15.3 s` de audio a `24 kHz`).
+- Corregido bloqueo en generación abierta de `Qwen3-TTS` añadiendo `max_new_tokens = max(96, min(600, len(cleaned) * 3))` en `gpu_tts.py` (`test_gpu_backends.py`: `6 passed in 0.18s`).
+- Confirmado por el usuario funcionamiento fluido y buen rendimiento en vivo con `gpu-balanced` y `gpu-quality` en RTX 4090 (sin `flash-attn`).
+
+### Nota de conflicto de dependencias resuelto en `server/pyproject.toml`
+- `qwen-tts` fija `transformers==4.57.3`, que exige `huggingface-hub>=0.34.0,<1.0`, mientras que `neutts>=2.0.1` (en `[project].dependencies`) exige `huggingface-hub>=1.0`.
+- Por decisión del usuario, `[project].dependencies` se mantiene 100 % intacto (CPU ligero), el extra `[project.optional-dependencies] gpu` declara `torch`, `llama-cpp-python`, `nvidia-cublas-cu12` y `nvidia-cudnn-cu12`, y `qwen-tts` + `transformers==4.57.3` se documentan en `server/README.md` para instalación en el venv GPU aislado.

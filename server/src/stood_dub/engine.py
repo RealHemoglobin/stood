@@ -12,7 +12,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 import numpy as np
 
@@ -29,6 +29,7 @@ from stood_dub.stt import LocalTranscriber
 from stood_dub.translator import SUPPORTED_LANGUAGES, LocalTranslator, normalize_lang
 from stood_dub.tts import NEUTTS_DEFAULT_REPO, LocalVoiceCloner, resolve_neutts_model_dir
 from stood_dub.vad import VoiceActivityDetector
+from stood_dub.vram import get_vram_used_mb, release_cuda_memory, resolve_low_vram_mode
 
 AVAILABLE_WHISPER_MODELS: tuple[str, ...] = ("tiny", "base", "small")
 
@@ -46,6 +47,8 @@ _PATCHABLE_CONFIG_KEYS = frozenset({
     "ref_max_seconds",
     "max_queue_segments",
     "idle_unload_seconds",
+    "low_vram",
+    "translation_context_size",
 })
 
 
@@ -151,11 +154,15 @@ class ServerConfig:
     ref_max_seconds: float = 10.0
     max_queue_segments: int = 8
     idle_unload_seconds: int = 300
+    low_vram: str = "auto"
+    translation_context_size: int = 4
 
     @classmethod
     def from_env(cls) -> ServerConfig:
         """Build a ServerConfig overriding defaults with STOOD_DUB_* environment variables."""
         models_dir = os.environ.get("STOOD_DUB_MODELS_DIR") or None
+        raw_low_vram = os.environ.get("STOOD_DUB_LOW_VRAM", "auto").strip().lower() or "auto"
+        ctx_size = max(0, min(8, _env_int("STOOD_DUB_CONTEXT_SEGMENTS", 4)))
         return cls(
             host=os.environ.get("STOOD_DUB_HOST", "127.0.0.1").strip() or "127.0.0.1",
             port=_env_int("STOOD_DUB_PORT", 8765),
@@ -174,6 +181,8 @@ class ServerConfig:
             ref_max_seconds=_env_float("STOOD_DUB_REF_MAX_SECONDS", 10.0),
             max_queue_segments=_env_int("STOOD_DUB_MAX_QUEUE_SEGMENTS", 8),
             idle_unload_seconds=_env_int("STOOD_DUB_IDLE_UNLOAD_SECONDS", 300),
+            low_vram=raw_low_vram,
+            translation_context_size=ctx_size,
         )
 
     def to_public_dict(self) -> dict[str, Any]:
@@ -210,6 +219,16 @@ class ServerConfig:
                 raise ValueError("max_queue_segments must be >= 1.")
             elif key == "idle_unload_seconds" and int(value) < 0:
                 raise ValueError("idle_unload_seconds must be >= 0.")
+            elif key == "low_vram":
+                norm_lv = str(value).strip().lower()
+                if norm_lv not in ("auto", "on", "off", "1", "0", "true", "false", "yes", "no"):
+                    raise ValueError("low_vram must be one of 'auto', 'on', 'off'.")
+                value = norm_lv
+            elif key == "translation_context_size":
+                ival = int(value)
+                if not (0 <= ival <= 8):
+                    raise ValueError("translation_context_size must be between 0 and 8.")
+                value = ival
             setattr(self, key, value)
 
         if self.ref_max_seconds < self.ref_min_seconds:
@@ -296,6 +315,15 @@ class SharedDubbingEngine:
     def sample_rate_out(self) -> int:
         return int(getattr(self.voice_cloner, "sample_rate", TTS_SAMPLE_RATE))
 
+    def is_gpu_profile(self) -> bool:
+        return self.profile_spec.device == "cuda"
+
+    def should_use_low_vram(self) -> bool:
+        return resolve_low_vram_mode(
+            self.config.low_vram,
+            is_gpu_profile=self.is_gpu_profile(),
+        )
+
     def update_config(self, updates: dict[str, Any]) -> dict[str, Any]:
         with self._config_lock:
             self.config.apply_patch(updates)
@@ -304,7 +332,10 @@ class SharedDubbingEngine:
             self.vad.min_silence_ms = self.config.vad_min_silence_ms
             self.vad.speech_pad_ms = self.config.vad_speech_pad_ms
             self.vad.max_segment_s = self.config.vad_max_segment_s
-            if self.transcriber.model_size != self.config.whisper_model:
+            if (
+                hasattr(self.transcriber, "model_size")
+                and self.transcriber.model_size != self.config.whisper_model
+            ):
                 self.transcriber.model_size = self.config.whisper_model
                 self.transcriber._model = None
             return self.config.to_public_dict()
@@ -382,6 +413,12 @@ class SharedDubbingEngine:
             return
 
         def _remove():
+            if hasattr(self.voice_cloner, "remove_voice"):
+                try:
+                    self.voice_cloner.remove_voice(voice_name)
+                except Exception:
+                    pass
+                return
             model = getattr(self.voice_cloner, "_model", None)
             if model is not None and hasattr(model, "remove_voice"):
                 try:
@@ -394,6 +431,13 @@ class SharedDubbingEngine:
         async with self._cpu_lock:
             await self._run_in_cpu_executor(_remove)
 
+    def _safe_unload_backend(self, backend: Any) -> None:
+        if hasattr(backend, "unload"):
+            try:
+                backend.unload()
+            except Exception:
+                pass
+
     async def process_segment(
         self,
         audio_16k: np.ndarray,
@@ -402,36 +446,69 @@ class SharedDubbingEngine:
         target_lang: str,
         voice_name: str,
         fallback_lang: str = "en",
+        context: Sequence[str] | None = None,
         cancel_event: asyncio.Event | None = None,
     ) -> SegmentProcessResult | None:
-        """Run STT -> Translate -> TTS on CPU with cooperative cancellation checks."""
+        """Run STT -> Translate -> TTS with cooperative cancellation and optional low-VRAM."""
         if _check_cancelled(cancel_event):
             return None
 
         self.last_activity_at = time.monotonic()
         src_req = None if source_lang in (None, "", "auto") else normalize_lang(source_lang)
         tgt_lang = normalize_lang(target_lang)
+        low_vram = self.should_use_low_vram()
 
         async with self._cpu_lock:
             if _check_cancelled(cancel_event):
                 return None
 
             t0 = time.perf_counter()
+            if low_vram:
+                # Ensure previous stage models are released before loading STT.
+                self._safe_unload_backend(self.translator)
+                self._safe_unload_backend(self.voice_cloner)
+
             stt_res = await self._run_in_cpu_executor(
                 self.transcriber.transcribe,
                 audio_16k,
                 language=src_req,
             )
+            if low_vram:
+                await self._run_in_cpu_executor(self._safe_unload_backend, self.transcriber)
+
             if _check_cancelled(cancel_event) or not stt_res.text:
                 return None
 
             seg_src_lang = normalize_lang(stt_res.language or src_req or fallback_lang or "en")
-            translated_text, tr_elapsed = await self._run_in_cpu_executor(
-                self.translator.translate_with_timing,
-                stt_res.text,
-                seg_src_lang,
-                tgt_lang,
-            )
+
+            def _run_translate() -> tuple[str, float]:
+                if hasattr(self.translator, "translate_with_timing"):
+                    try:
+                        return self.translator.translate_with_timing(
+                            stt_res.text,
+                            seg_src_lang,
+                            tgt_lang,
+                            context=context,
+                        )
+                    except TypeError:
+                        return self.translator.translate_with_timing(
+                            stt_res.text,
+                            seg_src_lang,
+                            tgt_lang,
+                        )
+                tr_t0 = time.perf_counter()
+                out = self.translator.translate(
+                    stt_res.text,
+                    seg_src_lang,
+                    tgt_lang,
+                    context=context,
+                )
+                return out, time.perf_counter() - tr_t0
+
+            translated_text, tr_elapsed = await self._run_in_cpu_executor(_run_translate)
+            if low_vram:
+                await self._run_in_cpu_executor(self._safe_unload_backend, self.translator)
+
             if _check_cancelled(cancel_event) or not translated_text:
                 return None
 
@@ -441,6 +518,9 @@ class SharedDubbingEngine:
                 target_lang=tgt_lang,
                 speaker=voice_name,
             )
+            if low_vram:
+                await self._run_in_cpu_executor(self._safe_unload_backend, self.voice_cloner)
+
             if _check_cancelled(cancel_event) or tts_res.audio.size == 0:
                 return None
 
@@ -522,6 +602,8 @@ class SharedDubbingEngine:
             unloaded["vad"] = True
 
         gc.collect()
+        if self.is_gpu_profile():
+            release_cuda_memory()
         _malloc_trim()
         self.last_unload_at = time.time()
         return unloaded

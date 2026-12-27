@@ -17,6 +17,7 @@ from stood_dub import __version__
 from stood_dub.audio import STT_SAMPLE_RATE
 from stood_dub.engine import ServerConfig, SharedDubbingEngine, get_process_rss_mb
 from stood_dub.session import SessionManager
+from stood_dub.vram import get_vram_used_mb
 
 logger = logging.getLogger("stood_dub.api")
 
@@ -164,6 +165,7 @@ def create_app(
             "hardware_summary": hw.summary(),
             "active_sessions": sessions.active_count,
             "rss_mb": get_process_rss_mb(),
+            "vram_used_mb": get_vram_used_mb(),
             "models_loaded": dub_engine.loaded_models(),
             "input_sample_rate": STT_SAMPLE_RATE,
             "output_sample_rate": dub_engine.sample_rate_out,

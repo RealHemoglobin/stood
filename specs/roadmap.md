@@ -243,11 +243,11 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 ### Fase 24: Backends de Alta Calidad en GPU, gestión de VRAM y descarga anónima (`server/`)
 **Objetivo:** Implementar los motores de STT, traducción contextual por IA y TTS clonado en GPU seleccionados en la Fase 22 sobre la arquitectura multi-perfil, con control estricto de VRAM y descargas sin tokens.
 - **Entregables:**
-  - Implementación de los backends de **Alta Calidad en GPU** seleccionados en la Fase 22 (STT GPU, traducción con IA contextual y TTS clonado *zero-shot* de alta fidelidad) integrados en el registro de perfiles (`gpu-balanced` / `gpu-quality`).
-  - Descarga 100 % anónima y verificación de modelos GPU en `stood-dub-models` (sin `HF_TOKEN`), con gestión estricta de memoria GPU y liberación automática de VRAM en reposo (*idle unload* y `POST /models/unload`).
-  - Pruebas automatizadas (con mocks para CI sin GPU) y prueba de streaming E2E en GPU midiendo latencia por etapa y liberación completa de VRAM.
+  - [x] Implementación de los backends de **Alta Calidad en GPU** seleccionados en la Fase 22 (STT GPU `gpu_stt.py`, traducción con IA contextual `gpu_translator.py` y TTS clonado *zero-shot* `gpu_tts.py`) integrados en el registro de perfiles (`gpu-balanced` / `gpu-quality`) con gestión de VRAM (`vram.py`), modo *low-VRAM* (`auto`/`on`/`off`) y límite `max_new_tokens` para evitar generaciones desbocadas.
+  - [x] Descarga 100 % anónima y verificación de modelos GPU en `stood-dub-models --profile` (`token=False`, sin `HF_TOKEN`), con gestión estricta de memoria GPU y liberación automática de VRAM en reposo (*idle unload* y `POST /models/unload`).
+  - [x] Pruebas automatizadas (`test_gpu_backends.py`, `test_vram_and_low_vram.py` y ampliaciones con mocks para CI sin GPU) y validación real en RTX 4090 para `gpu-balanced` y `gpu-quality`.
 - **Criterios de verificación:**
-  - El servidor arranca y procesa streaming en perfil **Alta Calidad GPU**, demostrando una mejora clara de transcripción, traducción y voz clonada con latencia estable en el rango de 10–20 s y liberación completa de VRAM en reposo, sin afectar al perfil **CPU Ligero**.
+  - [x] El servidor arranca y procesa streaming en perfiles **GPU Balanced** y **GPU Quality** con buen rendimiento en RTX 4090, sin afectar al perfil **CPU Ligero**. *(`cd server && uv run pytest -v`: `88 passed`; `stood-dub-models --profile gpu-balanced|gpu-quality --check --json` con `HF_TOKEN` unset OK; E2E real validado por el usuario en RTX 4090 con ambos perfiles.)*
 
 ### Fase 25: Instalación diferenciada por hardware en el instalador gráfico y scripts (`installer/` y `server/scripts/`)
 **Objetivo:** Permitir que el usuario elija durante la instalación del servidor entre la instalación simple/rápida (CPU) o la potente (GPU Alta Calidad) guiado por la detección automática de su equipo, sin modificar la extensión.

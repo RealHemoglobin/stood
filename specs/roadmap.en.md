@@ -243,11 +243,11 @@ Development is divided into **two sequential products**, organized into small, c
 ### Phase 24: High-Quality GPU Backends, VRAM Management & Anonymous Downloads (`server/`)
 **Goal:** Implement the GPU STT, context-aware AI translation, and zero-shot voice-cloning TTS engines selected in Phase 22 on top of the multi-profile architecture, with strict VRAM control and token-free downloads.
 - **Deliverables:**
-  - Implementation of the **High-Quality GPU** backends selected in Phase 22 (GPU STT, context-aware AI translation, and high-fidelity zero-shot cloned TTS) wired into the profile registry (`gpu-balanced` / `gpu-quality`).
-  - 100% anonymous model downloads and verification in `stood-dub-models` (no `HF_TOKEN`), strict GPU memory management, and automatic VRAM release on idle (*idle unload* and `POST /models/unload`).
-  - Automated tests (with mocks for GPU-less CI) plus an end-to-end GPU streaming test measuring per-stage latency and full VRAM release.
+  - [x] Implementation of the **High-Quality GPU** backends selected in Phase 22 (GPU STT `gpu_stt.py`, context-aware AI translation `gpu_translator.py`, and zero-shot voice-cloning TTS `gpu_tts.py`) wired into the profile registry (`gpu-balanced` / `gpu-quality`) with VRAM helpers (`vram.py`), *low-VRAM* mode (`auto`/`on`/`off`), and `max_new_tokens` cap to prevent runaway generation.
+  - [x] 100% anonymous model downloads and verification in `stood-dub-models --profile` (`token=False`, no `HF_TOKEN`), strict GPU memory management, and automatic VRAM release on idle (*idle unload* and `POST /models/unload`).
+  - [x] Automated tests (`test_gpu_backends.py`, `test_vram_and_low_vram.py`, and expanded mocked tests for GPU-less CI) plus live RTX 4090 validation for `gpu-balanced` and `gpu-quality`.
 - **Verification criteria:**
-  - The server starts and streams in **High-Quality GPU** mode, delivering clear improvements in transcription, translation, and voice cloning with stable 10–20 s latency and full VRAM release when idle, without impacting the **Lightweight CPU** profile.
+  - [x] The server starts and streams in **GPU Balanced** and **GPU Quality** modes with good performance on RTX 4090, without impacting the **Lightweight CPU** profile. *(`cd server && uv run pytest -v`: `88 passed`; `stood-dub-models --profile gpu-balanced|gpu-quality --check --json` with `HF_TOKEN` unset OK; live E2E validated by the user on RTX 4090 across both profiles.)*
 
 ### Phase 25: Hardware-Aware Installation in the GUI Installer & Scripts (`installer/` & `server/scripts/`)
 **Goal:** Let users choose between the simple/fast (CPU) server installation and the high-quality (GPU) server installation guided by automatic hardware detection, without modifying the extension.

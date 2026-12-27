@@ -12,8 +12,38 @@ from pathlib import Path
 from typing import Any, Callable, Sequence
 
 from stood_dub.engine import AVAILABLE_WHISPER_MODELS
+from stood_dub.gpu_stt import GPU_STT_BALANCED_REPO, GPU_STT_QUALITY_REPO
+from stood_dub.gpu_translator import (
+    APPROVED_GGUF_MODELS,
+    GPU_TRANSLATOR_BALANCED_REPO,
+    GPU_TRANSLATOR_QUALITY_REPO,
+)
+from stood_dub.gpu_tts import GPU_TTS_BALANCED_REPO, GPU_TTS_QUALITY_REPO
 from stood_dub.translator import DEFAULT_MODEL_REGISTRY, normalize_lang, resolve_route
 from stood_dub.tts import NEUTTS_DEFAULT_REPO, resolve_neutts_model_dir
+
+SUPPORTED_PROFILES: tuple[str, ...] = ("cpu-fast", "gpu-balanced", "gpu-quality")
+
+GPU_PROFILE_SPECS: dict[str, dict[str, Any]] = {
+    "gpu-balanced": {
+        "disk_estimate_gb": 6.5,
+        "stt": {"repo_id": GPU_STT_BALANCED_REPO, "allow_patterns": None},
+        "translator": {
+            "repo_id": GPU_TRANSLATOR_BALANCED_REPO,
+            "allow_patterns": list(APPROVED_GGUF_MODELS[GPU_TRANSLATOR_BALANCED_REPO].allow_patterns),
+        },
+        "tts": {"repo_id": GPU_TTS_BALANCED_REPO, "allow_patterns": None},
+    },
+    "gpu-quality": {
+        "disk_estimate_gb": 12.0,
+        "stt": {"repo_id": GPU_STT_QUALITY_REPO, "allow_patterns": None},
+        "translator": {
+            "repo_id": GPU_TRANSLATOR_QUALITY_REPO,
+            "allow_patterns": list(APPROVED_GGUF_MODELS[GPU_TRANSLATOR_QUALITY_REPO].allow_patterns),
+        },
+        "tts": {"repo_id": GPU_TTS_QUALITY_REPO, "allow_patterns": None},
+    },
+}
 
 EXIT_OK = 0
 EXIT_ERROR = 1
@@ -128,9 +158,78 @@ def format_hf_auth_help(repo_id: str) -> str:
 def _cache_dirs_for(models_dir: Path | None) -> list[Path]:
     dirs: list[Path] = []
     if models_dir is not None:
-        dirs.extend([models_dir, models_dir / "whisper", models_dir / "translation"])
+        dirs.extend([
+            models_dir,
+            models_dir / "whisper",
+            models_dir / "translation",
+            models_dir / "tts",
+        ])
     dirs.append(_default_hf_hub_dir())
     return dirs
+
+
+def check_gpu_profile_environment(
+    profile: str,
+    *,
+    models_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Inspect cache and disk status for a GPU profile without requiring HF_TOKEN."""
+    spec = GPU_PROFILE_SPECS[profile]
+    cache_dirs = _cache_dirs_for(models_dir)
+    primary_cache = models_dir if models_dir is not None else _default_hf_hub_dir()
+
+    models_info: dict[str, Any] = {}
+    missing: list[str] = []
+    for stage in ("stt", "translator", "tts"):
+        repo_id = spec[stage]["repo_id"]
+        cached = _is_repo_cached(repo_id, cache_dirs)
+        if not cached:
+            missing.append(stage)
+        models_info[stage] = {
+            "repo_id": repo_id,
+            "cached": cached,
+            "anonymous_download": True,
+            "allow_patterns": spec[stage]["allow_patterns"],
+        }
+
+    return {
+        "profile": profile,
+        "python_version": platform.python_version(),
+        "platform": sys.platform,
+        "arch": platform.machine(),
+        "cpu_count": os.cpu_count() or 1,
+        "cache_dir": str(primary_cache),
+        "disk_free_gb": _disk_free_gb(primary_cache),
+        "disk_estimate_gb": spec["disk_estimate_gb"],
+        "hf_token_required": False,
+        "hf_token_configured": bool(os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN")),
+        "missing_models": missing,
+        "models": models_info,
+    }
+
+
+def _default_download_gpu_repo(
+    repo_id: str,
+    *,
+    stage: str,
+    allow_patterns: list[str] | None,
+    models_dir: Path | None,
+) -> str:
+    """Download a GPU model repository strictly anonymously (token=False)."""
+    from huggingface_hub import snapshot_download
+
+    kwargs: dict[str, Any] = {
+        "repo_id": repo_id,
+        "token": False,
+    }
+    if allow_patterns:
+        kwargs["allow_patterns"] = allow_patterns
+    if models_dir is not None:
+        sub_name = "whisper" if stage == "stt" else ("translation" if stage == "translator" else "tts")
+        target = models_dir / sub_name
+        target.mkdir(parents=True, exist_ok=True)
+        kwargs["cache_dir"] = str(target)
+    return snapshot_download(**kwargs)
 
 
 def check_environment(
@@ -227,47 +326,56 @@ def run_models_cli(
     download_tts: Callable[[str], str] | None = None,
     download_whisper: Callable[[str, Path | None], str] | None = None,
     download_translation: Callable[[str, Path | None], str] | None = None,
+    download_gpu_repo: Callable[..., str] | None = None,
 ) -> int:
     parser = argparse.ArgumentParser(
         prog="stood-dub-models",
         description="Check system requirements and pre-download local Stood Dub models.",
     )
     parser.add_argument(
+        "--profile",
+        choices=SUPPORTED_PROFILES,
+        default="cpu-fast",
+        help="Target dubbing profile to check/download (default: cpu-fast).",
+    )
+    parser.add_argument(
         "--whisper-model",
         choices=AVAILABLE_WHISPER_MODELS,
         default="small",
-        help="faster-whisper model size to check/download (default: small).",
+        help="faster-whisper model size to check/download for cpu-fast (default: small).",
     )
     parser.add_argument(
         "--lang-pair",
         action="append",
         dest="lang_pairs",
         default=None,
-        help="Translation pair SRC:TGT to download (repeatable; default: en:es).",
+        help="Translation pair SRC:TGT to download for cpu-fast (repeatable; default: en:es).",
     )
     parser.add_argument(
         "--no-translation-pair",
         action="store_true",
-        help="Skip downloading any translation model pair.",
+        help="Skip downloading any translation model pair (cpu-fast).",
     )
     parser.add_argument(
         "--skip-tts",
         action="store_true",
-        help="Skip checking/downloading neuphonic/neutts-mini-1.",
+        help="Skip checking/downloading TTS model.",
     )
     parser.add_argument(
         "--skip-whisper",
         action="store_true",
-        help="Skip checking/downloading faster-whisper.",
+        help="Skip checking/downloading STT/Whisper model.",
     )
     parser.add_argument(
         "--models-dir",
         default=None,
-        help="Custom local directory for Whisper and translation model caches.",
+        help="Custom local directory for model caches.",
     )
     parser.add_argument(
+        "--check",
         "--check-only",
         action="store_true",
+        dest="check_only",
         help="Only report environment and cache status without downloading.",
     )
     parser.add_argument(
@@ -277,6 +385,65 @@ def run_models_cli(
         help="Print structured JSON output.",
     )
     args = parser.parse_args(argv)
+
+    models_dir = Path(args.models_dir) if args.models_dir else None
+
+    # GPU profile anonymous check / download path (never requires HF_TOKEN).
+    if args.profile in GPU_PROFILE_SPECS:
+        gpu_report = check_gpu_profile_environment(args.profile, models_dir=models_dir)
+        if args.check_only:
+            if args.as_json:
+                print(json.dumps({"ok": True, **gpu_report}, indent=2))
+            else:
+                print(f"Profile: {gpu_report['profile']} (anonymous download, no HF_TOKEN required)")
+                print(f"Cache dir: {gpu_report['cache_dir']} (free: {gpu_report['disk_free_gb']} GiB, est: {gpu_report['disk_estimate_gb']} GiB)")
+                for stage, info in gpu_report["models"].items():
+                    status = "cached" if info["cached"] else "not cached"
+                    print(f"  {stage} ({info['repo_id']}): {status}")
+            return EXIT_OK
+
+        dl_gpu = download_gpu_repo or _default_download_gpu_repo
+        spec = GPU_PROFILE_SPECS[args.profile]
+        gpu_results: dict[str, Any] = {"ok": True, "downloaded": {}, "errors": []}
+        exit_code = EXIT_OK
+
+        stages_to_run = [
+            ("stt", not args.skip_whisper),
+            ("translator", not args.no_translation_pair),
+            ("tts", not args.skip_tts),
+        ]
+        for idx, (stage, enabled) in enumerate(stages_to_run, start=1):
+            if not enabled:
+                continue
+            item = spec[stage]
+            repo_id = item["repo_id"]
+            if not args.as_json:
+                print(f"[{idx}/3] Descargando {stage} ({repo_id}, token=False)...", flush=True)
+            try:
+                dl_gpu(
+                    repo_id,
+                    stage=stage,
+                    allow_patterns=item["allow_patterns"],
+                    models_dir=models_dir,
+                )
+                gpu_results["downloaded"][stage] = repo_id
+                if not args.as_json:
+                    print(f"      OK: {repo_id}")
+            except Exception as exc:
+                gpu_results["ok"] = False
+                gpu_results["errors"].append({
+                    "stage": stage,
+                    "code": "download_error",
+                    "message": str(exc),
+                })
+                if exit_code == EXIT_OK:
+                    exit_code = EXIT_ERROR
+                if not args.as_json:
+                    print(f"      ERROR descargando {repo_id}: {exc}", file=sys.stderr)
+
+        if args.as_json:
+            print(json.dumps({**gpu_report, **gpu_results}, indent=2))
+        return exit_code
 
     raw_pairs = args.lang_pairs if args.lang_pairs is not None else ["en:es"]
     parsed_pairs: list[tuple[str, str]] = []
@@ -293,7 +460,6 @@ def run_models_cli(
                 print(f"Error: {exc}", file=sys.stderr)
             return EXIT_BAD_ARGS
 
-    models_dir = Path(args.models_dir) if args.models_dir else None
     report = check_environment(
         whisper_model=args.whisper_model,
         lang_pairs=parsed_pairs,
@@ -302,6 +468,7 @@ def run_models_cli(
         include_whisper=not args.skip_whisper,
         include_translation=not args.no_translation_pair,
     )
+    report["profile"] = args.profile
 
     if args.check_only:
         if args.as_json:
