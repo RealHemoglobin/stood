@@ -1,0 +1,20 @@
+# Por defecto: detectar archivos de texto automáticamente y usar LF en repo y disco
+* text=auto eol=lf
+
+# Scripts de shell / Gradle Unix (siempre LF)
+*.sh text eol=lf
+gradlew text eol=lf
+
+# Scripts de Windows (siempre CRLF)
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Archivos binarios
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.jar binary
+*.docx binary
