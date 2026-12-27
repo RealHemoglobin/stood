@@ -1,0 +1,57 @@
+[
+  {
+    "id": "jo",
+    "wav": "/mnt/NuevoVol/Desarrollo/stood/server/benchmarks/clips/jo.wav",
+    "source_asset": "android/.neutts-build/neutts/samples/jo.wav",
+    "sr": 22050,
+    "duration_s": 13.06,
+    "source_lang": "en",
+    "target_lang": "es",
+    "transcript": "So I just tried Neuphonic and I’m genuinely impressed. It's super responsive, it sounds clean, supports voice cloning, and the agent feature is fun to play with too. Highly recommend it for podcasts, conversations, or even just messing around with voiceovers.",
+    "description": "EN->ES primary (Phase 13 baseline clip)"
+  },
+  {
+    "id": "dave",
+    "wav": "/mnt/NuevoVol/Desarrollo/stood/server/benchmarks/clips/dave.wav",
+    "source_asset": "android/.neutts-build/neutts/samples/dave.wav",
+    "sr": 44100,
+    "duration_s": 7.45,
+    "source_lang": "en",
+    "target_lang": "es",
+    "transcript": "So I'm live on radio. And I say, well, my dear friend James here clearly, and the whole room just froze. Turns out I'd completely misspoken and mentioned our other friend.",
+    "description": "EN->ES realistic (conversational radio story, idioms)"
+  },
+  {
+    "id": "dave_noisy",
+    "wav": "/mnt/NuevoVol/Desarrollo/stood/server/benchmarks/clips/dave_noisy.wav",
+    "source_asset": "synthetic pink-like noise (SNR=15dB, seed=42) over android/.neutts-build/neutts/samples/dave.wav",
+    "sr": 44100,
+    "duration_s": 7.45,
+    "source_lang": "en",
+    "target_lang": "es",
+    "transcript": "So I'm live on radio. And I say, well, my dear friend James here clearly, and the whole room just froze. Turns out I'd completely misspoken and mentioned our other friend.",
+    "description": "EN->ES noisy robustness test (15 dB SNR)"
+  },
+  {
+    "id": "mateo",
+    "wav": "/mnt/NuevoVol/Desarrollo/stood/server/benchmarks/clips/mateo.wav",
+    "source_asset": "android/.neutts-build/neutts/samples/mateo.wav",
+    "sr": 22050,
+    "duration_s": 6.36,
+    "source_lang": "es",
+    "target_lang": "en",
+    "transcript": "Además su eficiencia depende del clima. En días nublados o durante la noche producen menos energía.",
+    "description": "ES->EN secondary (cross-lingual cloning)"
+  },
+  {
+    "id": "juliette",
+    "wav": "/mnt/NuevoVol/Desarrollo/stood/server/benchmarks/clips/juliette.wav",
+    "source_asset": "android/.neutts-build/neutts/samples/juliette.wav",
+    "sr": 22050,
+    "duration_s": 8.1,
+    "source_lang": "fr",
+    "target_lang": "es",
+    "transcript": "Dans les zones rurales où de nombreuses communautés n'ont pas accès à l'électricité, l'énergie solaire peut faire une énorme différence.",
+    "description": "FR->ES secondary (cross-lingual cloning)"
+  }
+]

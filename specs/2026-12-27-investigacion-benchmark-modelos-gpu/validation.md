@@ -35,18 +35,34 @@
    - Resultado esperado: ningún peso de modelo, caché, `.venv` ni archivo `.wav` generado aparece rastreado o sin ignorar por Git.
 
 ## Validaciones manuales requeridas
-- [ ] **Escucha A/B en `EN → ES`:** el usuario escucha las muestras generadas en `server/benchmarks/outputs/ab_samples/` comparando el baseline CPU actual (`neutts-mini-1` + `ct2fast-opus-mt`) frente a los candidatos GPU en `jo.wav` y en los clips realistas, valorando fidelidad de clonación vocal, naturalidad y ausencia de artefactos.
-- [ ] **Revisión multilingüe rápida (`ES → EN` y par extra `FR/JA → ES`):** comprobar que la traducción mantiene sentido y modismos y que la clonación *cross-lingual* conserva el timbre del locutor.
-- [ ] **Revisión y aprobación del stack tecnológico:** el usuario revisa `docs/gpu-models-benchmark.md` y confirma explícitamente los modelos/runtimes ganadores para `gpu-balanced` y `gpu-quality` antes de aplicar los cambios en `specs/tech-stack.md` y `specs/tech-stack.en.md`.
+- [x] **Escucha A/B en `EN → ES`:** aprobada por el usuario; `Qwen3-TTS` seleccionado como ganador principal para `gpu-balanced` y `gpu-quality`.
+- [x] **Revisión multilingüe rápida (`ES → EN` y par extra `FR/JA → ES`):** validada en los clips `mateo` (`ES → EN`) y `juliette` (`FR → ES`).
+- [x] **Revisión y aprobación del stack tecnológico:** el usuario aprobó los perfiles `gpu-balanced` y `gpu-quality` manteniendo `cpu-fast` intacto, y se actualizaron `specs/tech-stack.md` y `specs/tech-stack.en.md`.
 
 ## Checklist de preparación para merge
-- [ ] `server/benchmarks/` contiene scripts reproducibles y `README.md` de uso, completamente aislado de `server/pyproject.toml`.
-- [ ] `.gitignore` excluye salidas, cachés y entornos virtuales de `server/benchmarks/`.
-- [ ] `docs/gpu-models-benchmark.md` incluye matriz de criba, métricas medidas en RTX 4090, perfiles de hardware (`cpu-fast`, `gpu-balanced`, `gpu-quality`) y estrategia de aceleración (CUDA + viabilidad Vulkan/ROCm).
-- [ ] Descarga anónima sin `HF_TOKEN` verificada para todos los ganadores.
-- [ ] Validación A/B manual completada y aprobada por el usuario.
-- [ ] `specs/tech-stack.md` y `specs/tech-stack.en.md` actualizados tras aprobación explícita del usuario.
-- [ ] `cd server && uv run pytest -v` en verde al 100 % y `git status --short` limpio de artefactos pesados.
+- [x] `server/benchmarks/` contiene scripts reproducibles y `README.md` de uso, completamente aislado de `server/pyproject.toml`.
+- [x] `.gitignore` excluye salidas, cachés y entornos virtuales de `server/benchmarks/`.
+- [x] `docs/gpu-models-benchmark.md` incluye matriz de criba, métricas medidas en RTX 4090, perfiles de hardware (`cpu-fast`, `gpu-balanced`, `gpu-quality`) y estrategia de aceleración (CUDA + viabilidad Vulkan/ROCm).
+- [x] Descarga anónima sin `HF_TOKEN` verificada para todos los ganadores.
+- [x] Validación A/B manual completada y aprobada por el usuario.
+- [x] `specs/tech-stack.md` y `specs/tech-stack.en.md` actualizados tras aprobación explícita del usuario.
+- [x] `cd server && uv run pytest -v` en verde al 100 % y `git status --short` limpio de artefactos pesados.
 
 ## Evidencias de implementación
-*(Pendiente de rellenar al ejecutar la implementación de la Fase 22.)*
+- **No regresión servidor CPU (`cd server && uv run pytest -v`):** `67 passed in 1.92s` (sin cambios en `server/pyproject.toml`).
+- **Descarga 100 % anónima (`check_anonymous_download.py` con `HF_TOKEN`/`HUGGING_FACE_HUB_TOKEN` ausentes y `HF_HOME=/tmp/stood-anon-check`):** código `0`, **8/8 repositorios** preseleccionados respondieron `gated=False` y `HTTP 200` en sus pesos (`server/benchmarks/outputs/anonymous_check.json`).
+- **Descartes documentados en criba:**
+  - `Systran/faster-whisper-large-v3-turbo` → `HTTP 401` anónimo (sustituido por `mobiuslabsgmbh/faster-whisper-large-v3-turbo`, MIT, `gated=False`).
+  - `google/translategemma-4b-it` → `gated=manual` (licencia Gemma).
+  - `tencent/HY-MT1.5-*-GGUF` → Tencent HY Community License (excluye UE, Reino Unido y Corea del Sur).
+  - `NLLB-200-distilled-1.3B` → `CC-BY-NC-4.0`.
+  - `Qwen/Qwen2.5-3B-Instruct-GGUF` → licencia `other` (Research).
+  - `FunAudioLLM/Fun-CosyVoice3-0.5B-2512` → falta portugués (`pt`).
+  - `Zyphra/Zonos-v0.1-transformer` → cobertura incompleta de los 9 idiomas.
+- **Benchmarks RTX 4090 ejecutados:**
+  - Baseline CPU (`baseline_cpu.json`): `jo` `1.30 s`, `dave` `1.22 s`, `dave_noisy` `1.47 s`, `mateo` `1.73 s`, `juliette` `3.44 s` por segmento (`~1.16 GiB` RAM).
+  - STT GPU (`stt_gpu.json`): `large-v3-turbo (int8_float16)` `0.100 s` / `800 MiB` VRAM / `0.019` WER; `large-v3 (int8_float16)` `0.313 s` / `1,504 MiB` VRAM / `0.014` WER.
+  - Traducción GPU (`translate_gpu.json`): `Qwen3-4B-Q4_K_M` `0.148 s` / `3,382 MiB`; `Qwen3-8B-Q4_K_M` `0.160 s` / `5,082 MiB`; `Qwen2.5-7B-Instruct-Q4_K_M` `0.121 s` / `4,614 MiB` (`0` tags `<think>`).
+  - TTS GPU (`tts_qwen3.json`, `tts_chatterbox.json`): `Qwen3-TTS-0.6B-Base` `5.08 s` (`RTF 0.47–0.50`, `2,812 MiB` torch pico); `Qwen3-TTS-1.7B-Base` `5.24 s` (`RTF 0.47–0.50`, `4,746 MiB` torch pico); `Chatterbox MTL` `2.26 s` (`RTF 0.21–0.23`, `3,809 MiB` torch pico, con incidencias de `resemble-perth` en Python 3.12 y repetición de token en `juliette`).
+- **Higiene Git (`git status --short`):** solo `.gitignore`, `docs/gpu-models-benchmark.md` y scripts/README de `server/benchmarks/` (sin pesos, cachés, `.venv` ni `.wav`).
+- **Cierre aprobado por el usuario:** tras la escucha A/B (`Qwen3-TTS` seleccionado como ganador principal), se actualizaron `specs/tech-stack.md` y `specs/tech-stack.en.md` incorporando los perfiles `gpu-balanced` y `gpu-quality` (manteniendo `cpu-fast` como perfil base intacto).

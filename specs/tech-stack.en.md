@@ -59,6 +59,17 @@
 - **TTS & Voice Cloning on CPU:** official **`neutts`** library (`NeuTTSMini` over `neutts-mini-1`).
 - **Audio utilities:** `numpy` and `soundfile` / `av` (PyAV) for resampling and chunk encoding.
 
+### Adaptive GPU Profiles (High Quality, 100% Zero-Token — Approved in Phase 22)
+*(Optional and isolated from the default lightweight `cpu-fast` profile, which remains intact for machines without a GPU or with `< 6 GB VRAM`. All GPU models download 100% anonymously under MIT / Apache 2.0 licenses. Primary target: **NVIDIA CUDA**; Vulkan via `llama.cpp` and AMD ROCm remain future roadmap options.)*
+
+| Profile | Target hardware | STT (`faster-whisper` GPU) | Contextual translation (`llama-cpp-python` GGUF) | Zero-shot cloning TTS (`PyTorch` CUDA) |
+| :--- | :--- | :--- | :--- | :--- |
+| **`cpu-fast`** *(default base)* | No GPU or `< 6 GB VRAM` | `faster-whisper` `small` (`int8`, CPU) | `ct2fast-opus-mt-*` (`int8`, CPU) | `neuphonic/neutts-mini-1` (`Q8_0`, CPU) |
+| **`gpu-balanced`** | `6–8 GB VRAM` | `mobiuslabsgmbh/faster-whisper-large-v3-turbo` (`int8_float16`) | `Qwen/Qwen3-4B-GGUF` (`Q4_K_M`) | `Qwen/Qwen3-TTS-12Hz-0.6B-Base` *(fast alt.: `ResembleAI/chatterbox`)* |
+| **`gpu-quality`** | `≥ 12 GB VRAM` | `Systran/faster-whisper-large-v3` (`int8_float16`) | `Qwen/Qwen2.5-7B-Instruct-GGUF` (`Q4_K_M`) or `Qwen/Qwen3-8B-GGUF` (`Q4_K_M`) | `Qwen/Qwen3-TTS-12Hz-1.7B-Base` |
+
+*Approved GPU runtimes (isolated from the base CPU environment):* **PyTorch** (CUDA), **`llama-cpp-python`** (CUDA / GGUF), and **`qwen-tts`** (Apache 2.0; optional **`chatterbox-tts`** MIT alternative in a separate environment due to a `transformers` version conflict). See empirical metrics and benchmark notes in [`docs/gpu-models-benchmark.md`](../docs/gpu-models-benchmark.md).
+
 ### Packaging & Distribution
 - **Public repository:** GitHub with install and launch scripts for **Windows** (PowerShell / `.bat`) and **Linux** (`bash`).
 - **Cross-platform graphical installer (`installer/`):** **Go 1.23+** + **Fyne v2** (`fyne.io/fyne/v2`), self-contained native binary with no JRE or WebView required, handling browser/extension detection, SHA-256-verified GitHub Release downloads, in-place install/updates of `stood-dub-server`, and Native Messaging registration on Windows and Linux.

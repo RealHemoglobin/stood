@@ -59,6 +59,17 @@
 - **Síntesis y Clonación (TTS) en CPU:** librería oficial **`neutts`** (`NeuTTSMini` sobre `neutts-mini-1`).
 - **Utilidades de audio:** `numpy` y `soundfile` / `av` (PyAV) para remuestreo y codificación de chunks.
 
+### Perfiles Adaptativos en GPU (Alta Calidad, 100 % sin tokens — Aprobados en Fase 22)
+*(Opcionales e independientes del perfil base ligero `cpu-fast`, que se mantiene intacto para equipos sin GPU o con `< 6 GB VRAM`. Todos los modelos GPU se descargan de forma 100 % anónima con licencia MIT / Apache 2.0. Target principal: **NVIDIA CUDA**; Vulkan vía `llama.cpp` y AMD ROCm como hoja de ruta futura.)*
+
+| Perfil | Hardware objetivo | STT (`faster-whisper` GPU) | Traducción contextual (`llama-cpp-python` GGUF) | TTS clonado *zero-shot* (`PyTorch` CUDA) |
+| :--- | :--- | :--- | :--- | :--- |
+| **`cpu-fast`** *(base por defecto)* | Sin GPU o `< 6 GB VRAM` | `faster-whisper` `small` (`int8`, CPU) | `ct2fast-opus-mt-*` (`int8`, CPU) | `neuphonic/neutts-mini-1` (`Q8_0`, CPU) |
+| **`gpu-balanced`** | `6–8 GB VRAM` | `mobiuslabsgmbh/faster-whisper-large-v3-turbo` (`int8_float16`) | `Qwen/Qwen3-4B-GGUF` (`Q4_K_M`) | `Qwen/Qwen3-TTS-12Hz-0.6B-Base` *(alt. rápida: `ResembleAI/chatterbox`)* |
+| **`gpu-quality`** | `≥ 12 GB VRAM` | `Systran/faster-whisper-large-v3` (`int8_float16`) | `Qwen/Qwen2.5-7B-Instruct-GGUF` (`Q4_K_M`) o `Qwen/Qwen3-8B-GGUF` (`Q4_K_M`) | `Qwen/Qwen3-TTS-12Hz-1.7B-Base` |
+
+*Runtimes GPU aprobados (aislados del entorno CPU base):* **PyTorch** (CUDA), **`llama-cpp-python`** (CUDA / GGUF) y **`qwen-tts`** (Apache 2.0; alternativa opcional **`chatterbox-tts`** MIT en entorno separado por incompatibilidad de versión de `transformers`). Ver métricas y guía de benchmark en [`docs/gpu-models-benchmark.md`](../docs/gpu-models-benchmark.md).
+
 ### Empaquetado y Distribución
 - **Repositorio público:** GitHub con scripts de instalación y arranque para **Windows** (PowerShell / `.bat`) y **Linux** (`bash`).
 - **Instalador gráfico multiplataforma (`installer/`):** **Go 1.23+** + **Fyne v2** (`fyne.io/fyne/v2`), binario nativo autocontenido sin JRE ni WebView para detectar navegadores/extensión, descargar Releases verificadas con SHA-256, instalar y actualizar `stood-dub-server` en sitio y registrar Native Messaging en Windows y Linux.

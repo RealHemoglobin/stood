@@ -50,6 +50,13 @@ server/out/
 server/models/
 server/.cache/
 
+# GPU model benchmarks (Phase 22) — keep scripts & JSON metadata, ignore heavy artifacts
+server/benchmarks/outputs/
+server/benchmarks/cache/
+server/benchmarks/.venv*/
+server/benchmarks/clips/*.wav
+server/benchmarks/uv.lock
+
 # Chromium extension build outputs & dependencies
 extension/node_modules/
 extension/dist/

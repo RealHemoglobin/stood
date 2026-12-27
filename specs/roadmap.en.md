@@ -219,17 +219,17 @@ Development is divided into **two sequential products**, organized into small, c
 
 > The following phases extend **Stood Dub** while keeping the extension workflow unchanged and the lightweight CPU profile as the baseline option, adding hardware detection on the server side to offer higher-quality open-source GPU models (downloadable with no tokens or gated approvals), trading slightly higher latency (10–20 s) for substantially better audio fidelity compensated via video synchronization.
 
-### Phase 22: Research, Benchmark & Selection of High-Quality Open-Source GPU Models (No Tokens)
+### Phase 22: Research, Benchmark & Selection of High-Quality Open-Source GPU Models (No Tokens) ✅
 **Goal:** Evaluate anonymously downloadable open-source models (no `HF_TOKEN`, no gated access forms, permissive licenses) for GPU transcription (STT), AI translation, and zero-shot voice-cloning TTS, validating quality gains and defining hardware tiers before server integration.
 - **Deliverables:**
-  - Comparative matrix and reproducible CLI proofs of concept on shared reference clips measuring audio quality, voice-cloning fidelity, translation naturalness, VRAM/RAM usage, disk footprint, permissive licensing (MIT / Apache 2.0), and 100% anonymous downloads for:
-    - **GPU STT:** `faster-whisper` (`large-v3-turbo` / `large-v3` in `float16` / `int8_float16`).
-    - **Local AI Translation:** non-gated GGUF / CTranslate2 open models (e.g. `Qwen3` / `Qwen2.5-Instruct`, `TranslateGemma`, `HY-MT`, or `NLLB-200-distilled-1.3B`), evaluating rolling context from previous sentences for idioms and conversational coherence.
-    - **Zero-Shot Voice-Cloning GPU TTS:** multilingual open-weight candidates requiring no token (e.g. `Qwen3-TTS`, `Chatterbox Multilingual`, `Fun-CosyVoice 3` / `CosyVoice 2`, `ZONOS3-Mini`).
-  - Formal server hardware tiers (e.g. **Lightweight CPU** no GPU / `< 6 GB VRAM`, **Balanced GPU** `6–8 GB VRAM`, and **High-Quality GPU** `≥ 12 GB VRAM`) and acceleration strategy (NVIDIA CUDA plus evaluation of Vulkan/ROCm).
-  - Approved update proposal for `specs/tech-stack.md` (and `specs/tech-stack.en.md`) with the selected runtimes and models.
+  - [x] Comparative matrix and reproducible CLI proofs of concept (`server/benchmarks/`) measuring audio quality, voice-cloning fidelity, translation naturalness, VRAM/RAM usage, disk footprint, permissive licensing (MIT / Apache 2.0), and 100% anonymous downloads for:
+    - **GPU STT:** `mobiuslabsgmbh/faster-whisper-large-v3-turbo` (`int8_float16`) and `Systran/faster-whisper-large-v3` (`int8_float16`).
+    - **Local AI Translation:** `Qwen/Qwen3-4B-GGUF`, `Qwen/Qwen3-8B-GGUF`, and `Qwen/Qwen2.5-7B-Instruct-GGUF` (`Q4_K_M`, `llama-cpp-python` CUDA), evaluating rolling context from previous sentences.
+    - **Zero-Shot Voice-Cloning GPU TTS:** `Qwen/Qwen3-TTS-12Hz-0.6B-Base`, `Qwen/Qwen3-TTS-12Hz-1.7B-Base`, and `ResembleAI/chatterbox` (Multilingual V3).
+  - [x] Formal server hardware tiers (`cpu-fast`, `gpu-balanced` `6–8 GB VRAM`, and `gpu-quality` `≥ 12 GB VRAM`) and acceleration strategy (validated NVIDIA CUDA plus Vulkan/ROCm feasibility analysis) documented in `docs/gpu-models-benchmark.md`.
+  - [x] Approved updates to `specs/tech-stack.md` and `specs/tech-stack.en.md` with the selected runtimes and models (`Qwen3` / `Qwen3-TTS` approved after A/B listening; `cpu-fast` unchanged).
 - **Verification criteria:**
-  - Benchmark report with A/B audio comparisons (current CPU profile vs. GPU candidates), per-stage timings within the target budget (≤ 10–20 s total latency), measured VRAM footprint, and verified clean downloads without Hugging Face credentials or tokens.
+  - [x] Benchmark report with A/B audio comparisons (current CPU profile vs. GPU candidates), per-stage timings within the target budget (≤ 10–20 s total latency), measured VRAM footprint, and verified clean downloads without Hugging Face credentials or tokens. *(8/8 repos `HTTP 200` / `gated=False` without `HF_TOKEN`; `cd server && uv run pytest -v`: `67 passed in 1.92s`; A/B listening approved by user.)*
 
 ### Phase 23: Automatic Hardware Detection & Multi-Profile Server Architecture (`server/`)
 **Goal:** Add automatic hardware detection to the local server and decouple STT, translation, and TTS engines into pluggable backends, keeping the lightweight CPU profile intact before introducing GPU engines.

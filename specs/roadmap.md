@@ -219,17 +219,17 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
 
 > Las siguientes fases extienden **Stood Dub** manteniendo la extensión intacta en su flujo principal y el perfil ligero de CPU como opción base, añadiendo detección de hardware en el servidor para ofrecer modelos *open-source* de mayor calidad en GPU (descargables sin tokens ni permisos especiales), aceptando mayor latencia (10–20 s) compensada mediante sincronización de vídeo.
 
-### Fase 22: Investigación, benchmark y selección de modelos Open-Source de Alta Calidad (GPU, sin tokens)
+### Fase 22: Investigación, benchmark y selección de modelos Open-Source de Alta Calidad (GPU, sin tokens) ✅
 **Objetivo:** Evaluar modelos *open-source* descargables de forma anónima (sin `HF_TOKEN`, sin formularios ni licencias cerradas) para transcripción (STT), traducción por IA y TTS con clonación de voz en GPU, validando su salto de calidad y definiendo los perfiles de hardware antes de integrarlos en el servidor.
 - **Entregables:**
-  - Matriz comparativa y pruebas de concepto reproducibles (CLI sobre clips de referencia) evaluando calidad de audio, fidelidad de clonación vocal, naturalidad de traducción, consumo de VRAM/RAM, peso en disco, licencia permisiva (MIT / Apache 2.0) y descarga 100 % anónima para:
-    - **STT en GPU:** `faster-whisper` (`large-v3-turbo` / `large-v3` en `float16` / `int8_float16`).
-    - **Traducción por IA local:** modelos abiertos en formato GGUF / CTranslate2 sin token (p. ej. `Qwen3` / `Qwen2.5-Instruct`, `TranslateGemma`, `HY-MT` o `NLLB-200-distilled-1.3B`), evaluando el uso de contexto de frases previas para mejorar coherencia y modismos.
-    - **TTS con clonación de voz *zero-shot* en GPU:** candidatos multilingües con pesos abiertos sin token (p. ej. `Qwen3-TTS`, `Chatterbox Multilingual`, `Fun-CosyVoice 3` / `CosyVoice 2`, `ZONOS3-Mini`).
-  - Definición de perfiles de servidor por capacidad de hardware (p. ej. **Ligero CPU** sin GPU / `< 6 GB VRAM`, **Equilibrado GPU** `6–8 GB VRAM` y **Alta Calidad GPU** `≥ 12 GB VRAM`) y estrategia de aceleración (NVIDIA CUDA y valoración de Vulkan/ROCm).
-  - Propuesta y actualización aprobada de `specs/tech-stack.md` (y `specs/tech-stack.en.md`) con los runtimes y modelos seleccionados.
+  - [x] Matriz comparativa y pruebas de concepto reproducibles (`server/benchmarks/`) evaluando calidad de audio, fidelidad de clonación vocal, naturalidad de traducción, consumo de VRAM/RAM, peso en disco, licencia permisiva (MIT / Apache 2.0) y descarga 100 % anónima para:
+    - **STT en GPU:** `mobiuslabsgmbh/faster-whisper-large-v3-turbo` (`int8_float16`) y `Systran/faster-whisper-large-v3` (`int8_float16`).
+    - **Traducción por IA local:** `Qwen/Qwen3-4B-GGUF`, `Qwen/Qwen3-8B-GGUF` y `Qwen/Qwen2.5-7B-Instruct-GGUF` (`Q4_K_M`, `llama-cpp-python` CUDA), evaluando contexto de frases previas.
+    - **TTS con clonación de voz *zero-shot* en GPU:** `Qwen/Qwen3-TTS-12Hz-0.6B-Base`, `Qwen/Qwen3-TTS-12Hz-1.7B-Base` y `ResembleAI/chatterbox` (Multilingual V3).
+  - [x] Definición de perfiles de servidor por capacidad de hardware (`cpu-fast`, `gpu-balanced` `6–8 GB VRAM` y `gpu-quality` `≥ 12 GB VRAM`) y estrategia de aceleración (NVIDIA CUDA validado + análisis Vulkan/ROCm) en `docs/gpu-models-benchmark.md`.
+  - [x] Actualización aprobada de `specs/tech-stack.md` y `specs/tech-stack.en.md` con los runtimes y modelos seleccionados (`Qwen3` / `Qwen3-TTS` aprobados tras escucha A/B; `cpu-fast` intacto).
 - **Criterios de verificación:**
-  - Informe de benchmark con comparativa A/B (perfil CPU actual vs. candidatos GPU), tiempos por etapa dentro del presupuesto objetivo (≤ 10–20 s de latencia total), consumo medido de VRAM y comprobación de descarga limpia sin credenciales ni tokens de Hugging Face.
+  - [x] Informe de benchmark con comparativa A/B (perfil CPU actual vs. candidatos GPU), tiempos por etapa dentro del presupuesto objetivo (≤ 10–20 s de latencia total), consumo medido de VRAM y comprobación de descarga limpia sin credenciales ni tokens de Hugging Face. *(8/8 repos `HTTP 200` / `gated=False` sin `HF_TOKEN`; `cd server && uv run pytest -v`: `67 passed in 1.92s`; escucha A/B aprobada por el usuario.)*
 
 ### Fase 23: Detección automática de hardware y arquitectura multi-perfil del servidor (`server/`)
 **Objetivo:** Añadir detección automática de hardware al servidor local y desacoplar los motores de STT, traducción y TTS en backends intercambiables, manteniendo intacto el perfil ligero de CPU antes de incorporar los motores GPU.

@@ -1,0 +1,15 @@
+[project]
+name = "stood-dub-benchmarks"
+version = "0.1.0"
+description = "Isolated GPU model benchmark suite for Stood Dub (Phase 22). Not part of server/pyproject.toml."
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "faster-whisper>=1.1",
+    "huggingface-hub>=0.28",
+    "jiwer>=3.0",
+    "numpy>=1.26,<3.0",
+    "nvidia-ml-py>=12.560",
+    "psutil>=6.0",
+    "soundfile>=0.13",
+    "torch>=2.5",
+]
