@@ -13,6 +13,7 @@ interface ActiveAudioSession {
   audioContext: AudioContext;
   sourceNode: MediaStreamAudioSourceNode;
   originalGainNode: GainNode;
+  dubGainNode: GainNode;
   silentSinkGain: GainNode;
   workletNode: AudioWorkletNode;
   scheduler: DubPlaybackScheduler;
@@ -69,6 +70,7 @@ async function stopSession(reason?: string): Promise<void> {
     session.sourceNode.disconnect();
     session.workletNode.disconnect();
     session.originalGainNode.disconnect();
+    session.dubGainNode.disconnect();
     session.silentSinkGain.disconnect();
   } catch {
     // Ignore node disconnect errors.
@@ -145,6 +147,10 @@ async function startSession(
   const originalGainNode = audioContext.createGain();
   originalGainNode.gain.value = clampVolume(msg.settings.originalVolume);
 
+  const dubGainNode = audioContext.createGain();
+  dubGainNode.gain.value = clampVolume(msg.settings.dubVolume);
+  dubGainNode.connect(audioContext.destination);
+
   // Silent sink keeps Chromium pulling process() on the worklet even when original volume is 0.
   const silentSinkGain = audioContext.createGain();
   silentSinkGain.gain.value = 0;
@@ -161,7 +167,7 @@ async function startSession(
   const scheduler = new DubPlaybackScheduler(audioContext, {
     leadTimeS: 0.06,
     maxBacklogS: 20.0,
-    outputNode: audioContext.destination,
+    outputNode: dubGainNode,
   });
 
   let queueDrops = 0;
@@ -245,6 +251,7 @@ async function startSession(
     audioContext,
     sourceNode,
     originalGainNode,
+    dubGainNode,
     silentSinkGain,
     workletNode,
     scheduler,
@@ -312,6 +319,18 @@ chrome.runtime.onMessage.addListener(
         if (activeSession) {
           const vol = clampVolume(message.volume);
           activeSession.originalGainNode.gain.setTargetAtTime(
+            vol,
+            activeSession.audioContext.currentTime,
+            0.02,
+          );
+        }
+        sendResponse({ ok: true });
+        return false;
+
+      case "OFFSCREEN_SET_DUB_VOLUME":
+        if (activeSession) {
+          const vol = clampVolume(message.volume);
+          activeSession.dubGainNode.gain.setTargetAtTime(
             vol,
             activeSession.audioContext.currentTime,
             0.02,

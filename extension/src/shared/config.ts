@@ -11,6 +11,7 @@ export interface ExtensionSettings {
   sourceLang: string;
   targetLang: string;
   originalVolume: number; // 0.0 to 1.0
+  dubVolume: number; // 0.0 to 1.0
   syncMode: SyncMode;
   syncOffsetMs: number; // -2000 to +2000
   autoStartServer: boolean;
@@ -47,6 +48,7 @@ export const DEFAULT_SETTINGS: Readonly<ExtensionSettings> = {
   sourceLang: "auto",
   targetLang: "es",
   originalVolume: 0,
+  dubVolume: 0.7,
   syncMode: "auto",
   syncOffsetMs: 0,
   autoStartServer: true,
@@ -190,6 +192,9 @@ export function sanitizeSettings(raw: Partial<ExtensionSettings> | undefined): E
   const originalVolume = typeof raw?.originalVolume === "number"
     ? clampVolume(raw.originalVolume)
     : DEFAULT_SETTINGS.originalVolume;
+  const dubVolume = typeof raw?.dubVolume === "number"
+    ? clampVolume(raw.dubVolume)
+    : DEFAULT_SETTINGS.dubVolume;
   const syncMode = isValidSyncMode(raw?.syncMode) ? raw.syncMode : DEFAULT_SETTINGS.syncMode;
   const syncOffsetMs = typeof raw?.syncOffsetMs === "number"
     ? clampSyncOffsetMs(raw.syncOffsetMs)
@@ -203,6 +208,7 @@ export function sanitizeSettings(raw: Partial<ExtensionSettings> | undefined): E
     sourceLang,
     targetLang,
     originalVolume,
+    dubVolume,
     syncMode,
     syncOffsetMs,
     autoStartServer,

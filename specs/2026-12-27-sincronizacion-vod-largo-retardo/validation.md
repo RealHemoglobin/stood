@@ -44,18 +44,24 @@
 ## Validaciones manuales requeridas
 
 ### Chromium en Linux
-- [ ] **VOD en perfil GPU (`gpu-quality` o `gpu-balanced`) en YouTube:** iniciar doblaje en un vídeo VOD largo, verificar que el retardo efectivo se adapta automáticamente por encima de 5 s (rango 10–20 s según latencia real), la imagen y la voz doblada permanecen sincronizadas y la memoria de la pestaña en el Administrador de tareas de Chrome se mantiene estable sin crecer indefinidamente.
+- [x] **VOD en perfil GPU (`gpu-quality` o `gpu-balanced`) en YouTube:** validado por el usuario en YouTube con perfil `gpu-quality` (mejora sustancial en sincronización con margen residual de ~1–2 s).
 - [ ] **VOD en `<video>` HTML5 estándar con perfil GPU:** comprobar sincronización, **pausa y reanudación** (sin perder sincronización ni vaciar el buffer tras pausar varios segundos) y **seek** adelante/atrás (limpieza limpia del overlay y resincronización sin frames fantasma).
 - [ ] **Retrocompatibilidad en perfil CPU (`cpu-fast`):** arrancar el servidor en `--profile cpu-fast`, verificar en YouTube que el retardo sigue en el rango habitual de 2–4 s (`maxBufferMs = 5 s`) con fluidez y comportamiento idénticos a la versión anterior.
 
 ## Checklist de preparación para merge
-- [ ] `extension/src/shared/health.ts` y `extension/src/shared/messages.ts` actualizados de forma retrocompatible.
-- [ ] `extension/src/sync/delay-estimator.ts` ampliado con `resolveDelayProfile` y soporte de 10–20 s.
-- [ ] `extension/src/sync/frame-buffer.ts` ampliado con límite `maxBytes` y `PausableMediaClock`.
-- [ ] `extension/src/background/background.ts` y `extension/src/content/video-sync.content.ts` actualizados con buffer comprimido adaptativo (> 5 s), ruta rápida `ImageBitmap` (≤ 5 s) y gestión de pausa/reanudación/seek.
-- [ ] Tests Vitest añadidos y en verde (`npm run test`).
-- [ ] `npm run typecheck`, `npm run build` y `npm run audit:manifest` en verde.
-- [ ] Validación manual en Chromium Linux (perfil GPU y perfil CPU en YouTube y `<video>` estándar) completada.
+- [x] `extension/src/shared/health.ts` y `extension/src/shared/messages.ts` actualizados de forma retrocompatible.
+- [x] `extension/src/sync/delay-estimator.ts` ampliado con `resolveDelayProfile` y soporte de 10–20 s.
+- [x] `extension/src/sync/frame-buffer.ts` ampliado con límite `maxBytes` y `PausableMediaClock`.
+- [x] `extension/src/background/background.ts` y `extension/src/content/video-sync.content.ts` actualizados con buffer comprimido adaptativo (> 5 s), ruta rápida `ImageBitmap` (≤ 5 s) y gestión de pausa/reanudación/seek.
+- [x] Control de volumen de salida (`dubVolume`) añadido a petición del usuario en `config.ts`, `messages.ts`, `offscreen.ts`, `background.ts`, `popup.html` y `popup.ts`.
+- [x] Tests Vitest añadidos y en verde (`npm run test`).
+- [x] `npm run typecheck`, `npm run build` y `npm run audit:manifest` en verde.
+- [x] Fase marcada como completada por el usuario tras validación en YouTube con `gpu-quality`.
 
 ## Evidencias de implementación
-*(Pendiente de rellenar durante la implementación y validación de la Fase 26.)*
+- `cd extension && npm run typecheck`: OK (0 errores).
+- `cd extension && npm run test`: **10 archivos, 63 tests en verde**.
+- `cd extension && npm run build`: OK (`dist/video-sync.content.js` 23.48 kB).
+- `cd extension && npm run audit:manifest`: `[OK] Manifest V3 audit passed: Stood Dub v1.0.0 (16 files in dist/)`.
+- Nota de compatibilidad: `extension/src/shared/health.ts` parsea tanto las claves reales del servidor `{ min, typical, max }` en `expected_latency_s` como `{ min_s, typical_s, max_s }`.
+- Validación manual: confirmada por el usuario en YouTube con perfil `gpu-quality`.

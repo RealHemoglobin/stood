@@ -37,6 +37,8 @@ const targetLangSelect = document.getElementById("targetLangSelect") as HTMLSele
 const swapLangBtn = document.getElementById("swapLangBtn") as HTMLButtonElement;
 const originalVolumeSlider = document.getElementById("originalVolumeSlider") as HTMLInputElement;
 const originalVolumeLabel = document.getElementById("originalVolumeLabel") as HTMLSpanElement;
+const dubVolumeSlider = document.getElementById("dubVolumeSlider") as HTMLInputElement;
+const dubVolumeLabel = document.getElementById("dubVolumeLabel") as HTMLSpanElement;
 
 const syncModeButtons = Array.from(
   document.querySelectorAll<HTMLButtonElement>("[data-sync-mode]"),
@@ -509,6 +511,14 @@ function wireEvents(): void {
     void sendBg({ type: "SET_VOLUME", volume });
   });
 
+  dubVolumeSlider.addEventListener("input", () => {
+    const pct = Number(dubVolumeSlider.value);
+    dubVolumeLabel.textContent = formatVolumeLabel(pct);
+    const volume = pct / 100;
+    if (currentSettings) currentSettings.dubVolume = volume;
+    void sendBg({ type: "SET_DUB_VOLUME", volume });
+  });
+
   for (const btn of syncModeButtons) {
     btn.addEventListener("click", () => {
       const mode = btn.dataset.syncMode as SyncMode | undefined;
@@ -629,6 +639,9 @@ async function init(): Promise<void> {
   const pct = Math.round(settings.originalVolume * 100);
   originalVolumeSlider.value = String(pct);
   originalVolumeLabel.textContent = formatVolumeLabel(pct);
+  const dubPct = Math.round(settings.dubVolume * 100);
+  dubVolumeSlider.value = String(dubPct);
+  dubVolumeLabel.textContent = formatVolumeLabel(dubPct);
   serverUrlInput.value = settings.serverUrl;
   autoStartToggle.checked = settings.autoStartServer;
   extensionIdCode.textContent = chrome.runtime.id || "(sin ID)";

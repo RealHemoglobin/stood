@@ -265,7 +265,7 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
   - Gestión segura de *seek*, pausa/reanudación y límites de memoria en la pestaña durante retardos largos en reproductores VOD (YouTube, Vimeo y `<video>` estándar).
   - Tests unitarios en Vitest cubriendo la estimación y sincronización en rangos de 10–20 s y la retrocompatibilidad con 2–4 s.
 - **Criterios de verificación:**
-  - Con el servidor en perfil **Alta Calidad GPU** (retardo 10–20 s), un vídeo VOD mantiene imagen y voz doblada sincronizadas sin desbordar la memoria de la pestaña; con el servidor en perfil **CPU Ligero**, el comportamiento previo (2–4 s) se mantiene sin cambios.
+  - [x] Con el servidor en perfil **Alta Calidad GPU** (retardo 10–20 s), un vídeo VOD mantiene imagen y voz doblada sincronizadas sin desbordar la memoria de la pestaña; con el servidor en perfil **CPU Ligero**, el comportamiento previo (2–4 s) se mantiene sin cambios. *(Validado por el usuario en YouTube con perfil `gpu-quality`; `npm run typecheck`, `npm run test` (`63 passed`), `npm run build` y `npm run audit:manifest` en verde. Incluye control de volumen de salida `dubVolume` en popup y `offscreen.ts`.)*
 
 ### Fase 27: Estudio de viabilidad y sincronización en directos (Twitch / YouTube Live)
 **Objetivo:** Investigar la viabilidad técnica real de sincronizar vídeo y audio doblado en retransmisiones en directo (especialmente Twitch y YouTube Live) con retardos de 10–20 s e implementar la solución viable o un fallback claro documentado.

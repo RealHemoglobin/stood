@@ -58,6 +58,7 @@ describe("sanitizeSettings & clampVolume", () => {
       sourceLang: "xx",
       targetLang: "auto", // auto is not allowed for target
       originalVolume: 4,
+      dubVolume: -0.5,
       syncMode: "invalid" as "auto",
       syncOffsetMs: 9999,
     });
@@ -66,10 +67,14 @@ describe("sanitizeSettings & clampVolume", () => {
       sourceLang: "auto",
       targetLang: "es",
       originalVolume: 1,
+      dubVolume: 0,
       syncMode: "auto",
       syncOffsetMs: 2000,
       autoStartServer: true,
     });
+
+    const withDefaultDub = sanitizeSettings({});
+    expect(withDefaultDub.dubVolume).toBe(0.7);
   });
 
   it("validates syncMode and clamps/rounds syncOffsetMs", () => {

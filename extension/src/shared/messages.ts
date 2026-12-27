@@ -105,6 +105,7 @@ export type PopupToBackgroundMessage =
   | { type: "STOP_DUBBING" }
   | { type: "UPDATE_SETTINGS"; patch: Partial<ExtensionSettings> }
   | { type: "SET_VOLUME"; volume: number }
+  | { type: "SET_DUB_VOLUME"; volume: number }
   | { type: "SET_SYNC_SETTINGS"; syncMode?: SyncMode; syncOffsetMs?: number }
   | { type: "RECAPTURE_VOICE" };
 
@@ -115,12 +116,14 @@ export type BackgroundToContentMessage =
       syncMode: SyncMode;
       syncOffsetMs: number;
       baseDelayMs: number;
+      maxBufferMs?: number;
     }
   | {
       type: "CONTENT_SYNC_UPDATE";
       syncMode?: SyncMode;
       syncOffsetMs?: number;
       baseDelayMs?: number;
+      maxBufferMs?: number;
     }
   | { type: "CONTENT_SYNC_STOP" };
 
@@ -140,6 +143,7 @@ export type BackgroundToOffscreenMessage =
     }
   | { type: "OFFSCREEN_STOP" }
   | { type: "OFFSCREEN_SET_VOLUME"; volume: number }
+  | { type: "OFFSCREEN_SET_DUB_VOLUME"; volume: number }
   | { type: "OFFSCREEN_UPDATE_CONFIG"; sourceLang: string; targetLang: string }
   | { type: "OFFSCREEN_RECAPTURE" };
 

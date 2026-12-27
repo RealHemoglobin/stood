@@ -265,7 +265,7 @@ Development is divided into **two sequential products**, organized into small, c
   - Safe handling of seek, pause/resume, and tab memory limits during long delays on VOD players (YouTube, Vimeo, and standard `<video>` elements).
   - Vitest unit tests covering 10–20 s delay estimation/synchronization and 2–4 s backwards compatibility.
 - **Verification criteria:**
-  - With the server in **High-Quality GPU** mode (10–20 s delay), VOD playback keeps video and dubbed audio synchronized without excessive tab memory consumption; with the **Lightweight CPU** server, existing 2–4 s behavior remains unchanged.
+  - [x] With the server in **High-Quality GPU** mode (10–20 s delay), VOD playback keeps video and dubbed audio synchronized without excessive tab memory consumption; with the **Lightweight CPU** server, existing 2–4 s behavior remains unchanged. *(Validated by the user on YouTube with `gpu-quality`; `npm run typecheck`, `npm run test` (`63 passed`), `npm run build`, and `npm run audit:manifest` passing. Includes `dubVolume` output volume control in popup and `offscreen.ts`.)*
 
 ### Phase 27: Live Stream Synchronization Feasibility Study & Implementation (Twitch / YouTube Live)
 **Goal:** Investigate the real technical feasibility of synchronizing video and dubbed audio on live streams (especially Twitch and YouTube Live) under 10–20 s delays, and implement the viable approach or a clear documented fallback.

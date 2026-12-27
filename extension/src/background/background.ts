@@ -26,7 +26,7 @@ import {
   startLocalServerViaNativeHost,
   stopLocalServerViaNativeHost,
 } from "../shared/native-host";
-import { AdaptiveDelayEstimator } from "../sync/delay-estimator";
+import { AdaptiveDelayEstimator, resolveDelayProfile } from "../sync/delay-estimator";
 
 const OFFSCREEN_DOCUMENT_PATH = "offscreen.html";
 const CONTENT_SCRIPT_PATH = "video-sync.content.js";
@@ -283,6 +283,7 @@ async function injectAndStartVideoSync(
 ): Promise<void> {
   delayEstimator.reset();
   lastSentBaseDelayMs = delayEstimator.getBaseDelayMs();
+  const maxBufferMs = delayEstimator.getMaxBufferMs();
   try {
     await chrome.scripting.executeScript({
       target: { tabId },
@@ -293,6 +294,7 @@ async function injectAndStartVideoSync(
       syncMode,
       syncOffsetMs,
       baseDelayMs: lastSentBaseDelayMs,
+      maxBufferMs,
     });
   } catch {
     // Degrade cleanly to no-buffer mode if the tab disallows script injection.
@@ -311,7 +313,7 @@ async function injectAndStartVideoSync(
 }
 
 async function stopVideoSync(tabId: number | null): Promise<void> {
-  delayEstimator.reset();
+  delayEstimator.configure(resolveDelayProfile());
   lastSentBaseDelayMs = delayEstimator.getBaseDelayMs();
   if (tabId !== null) {
     await sendToContent(tabId, { type: "CONTENT_SYNC_STOP" });
@@ -439,6 +441,11 @@ async function startDubbing(
     throw new Error(message);
   }
 
+  const delayProfile = resolveDelayProfile({
+    profile: health.profile,
+    expectedLatencyS: health.expectedLatencyS,
+  });
+  delayEstimator.configure(delayProfile);
   void injectAndStartVideoSync(tabId, settings.syncMode, settings.syncOffsetMs);
 
   return sessionState;
@@ -499,6 +506,12 @@ async function handlePopupMessage(
               volume: clampVolume(next.originalVolume),
             }).catch(() => {});
           }
+          if (message.patch.dubVolume !== undefined) {
+            await sendToOffscreen({
+              type: "OFFSCREEN_SET_DUB_VOLUME",
+              volume: clampVolume(next.dubVolume),
+            }).catch(() => {});
+          }
           if (
             (message.patch.syncMode !== undefined || message.patch.syncOffsetMs !== undefined) &&
             sessionState.activeTabId !== null
@@ -507,6 +520,7 @@ async function handlePopupMessage(
               type: "CONTENT_SYNC_UPDATE",
               syncMode: next.syncMode,
               syncOffsetMs: next.syncOffsetMs,
+              maxBufferMs: delayEstimator.getMaxBufferMs(),
             });
           }
         }
@@ -531,6 +545,7 @@ async function handlePopupMessage(
             type: "CONTENT_SYNC_UPDATE",
             syncMode: next.syncMode,
             syncOffsetMs: next.syncOffsetMs,
+            maxBufferMs: delayEstimator.getMaxBufferMs(),
           });
           if (!delivered) {
             await injectAndStartVideoSync(
@@ -549,6 +564,18 @@ async function handlePopupMessage(
         if (sessionState.phase !== "idle" && sessionState.phase !== "error") {
           await sendToOffscreen({
             type: "OFFSCREEN_SET_VOLUME",
+            volume,
+          }).catch(() => {});
+        }
+        return { ok: true, data: next };
+      }
+
+      case "SET_DUB_VOLUME": {
+        const volume = clampVolume(message.volume);
+        const next = await saveSettings({ dubVolume: volume });
+        if (sessionState.phase !== "idle" && sessionState.phase !== "error") {
+          await sendToOffscreen({
+            type: "OFFSCREEN_SET_DUB_VOLUME",
             volume,
           }).catch(() => {});
         }
@@ -582,6 +609,7 @@ function handleOffscreenMessage(message: OffscreenToBackgroundMessage): void {
           void sendToContent(sessionState.activeTabId, {
             type: "CONTENT_SYNC_UPDATE",
             baseDelayMs: nextBaseDelayMs,
+            maxBufferMs: delayEstimator.getMaxBufferMs(),
           });
         }
       }
@@ -658,6 +686,7 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
     type === "STOP_DUBBING" ||
     type === "UPDATE_SETTINGS" ||
     type === "SET_VOLUME" ||
+    type === "SET_DUB_VOLUME" ||
     type === "SET_SYNC_SETTINGS" ||
     type === "RECAPTURE_VOICE"
   ) {

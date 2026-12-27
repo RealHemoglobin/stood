@@ -6,7 +6,7 @@ import {
   type VideoSyncState,
 } from "../shared/messages";
 import { computeEffectiveDelayMs, INITIAL_DELAY_MS, MAX_BUFFER_MS } from "../sync/delay-estimator";
-import { FrameDelayBuffer } from "../sync/frame-buffer";
+import { FrameDelayBuffer, PausableMediaClock, type ClosableFrame } from "../sync/frame-buffer";
 import {
   classifyVideo,
   computeScaledDimensions,
@@ -18,15 +18,28 @@ import {
 const MAX_CAPTURE_WIDTH = 1280;
 const MAX_CAPTURE_HEIGHT = 720;
 const MAX_CAPTURE_FPS = 30;
+const CPU_MAX_FRAMES = 160;
+const LONG_DELAY_MAX_FPS = 20;
+const LONG_DELAY_MAX_FRAMES = 480;
+const LONG_DELAY_MAX_BYTES = 40 * 1024 * 1024;
+const COMPRESSED_JPEG_QUALITY = 0.72;
 const STATUS_REPORT_INTERVAL_MS = 1000;
 const DOM_RESCAN_DEBOUNCE_MS = 250;
 const OVERLAY_ATTR = "data-stood-dub-overlay";
+
+interface CompressedFrame extends ClosableFrame {
+  blob: Blob;
+  width: number;
+  height: number;
+}
 
 class VideoSyncController {
   private active = false;
   private syncMode: SyncMode = "auto";
   private syncOffsetMs = 0;
   private baseDelayMs = INITIAL_DELAY_MS;
+  private maxBufferMs = MAX_BUFFER_MS;
+  private useCompressedBuffer = false;
   private captureError: CaptureErrorInfo | undefined;
 
   private video: HTMLVideoElement | null = null;
@@ -34,22 +47,36 @@ class VideoSyncController {
   private ctx: CanvasRenderingContext2D | null = null;
   private scratchCanvas: HTMLCanvasElement | null = null;
   private scratchCtx: CanvasRenderingContext2D | null = null;
+  private compressOffscreen: OffscreenCanvas | null = null;
+  private compressOffscreenCtx: OffscreenCanvasRenderingContext2D | null = null;
+  private disableOffscreenCanvas = false;
   private parentWithForcedPosition: HTMLElement | null = null;
   private originalParentPosition = "";
   private resizeObserver: ResizeObserver | null = null;
   private mutationObserver: MutationObserver | null = null;
   private rescanTimer: number | null = null;
 
-  private readonly buffer = new FrameDelayBuffer<ImageBitmap>({
+  private readonly mediaClock = new PausableMediaClock();
+  private readonly bitmapBuffer = new FrameDelayBuffer<ImageBitmap>({
     maxBufferMs: MAX_BUFFER_MS,
-    maxFrames: 160,
+    maxFrames: CPU_MAX_FRAMES,
     maxFps: MAX_CAPTURE_FPS,
+  });
+  private readonly compressedBuffer = new FrameDelayBuffer<CompressedFrame>({
+    maxBufferMs: MAX_BUFFER_MS,
+    maxFrames: LONG_DELAY_MAX_FRAMES,
+    maxFps: LONG_DELAY_MAX_FPS,
+    maxBytes: LONG_DELAY_MAX_BYTES,
   });
 
   private captureInFlight = false;
+  private decodeInFlight = false;
+  private pendingCompressedEntry: CompressedFrame | null = null;
+  private lastDecodedCompressedEntry: CompressedFrame | null = null;
   private videoFrameCallbackId: number | null = null;
   private renderRafId: number | null = null;
   private captureGeneration = 0;
+  private renderGeneration = 0;
 
   private currentStatus: VideoSyncState = { ...INITIAL_VIDEO_SYNC_STATE };
   private lastStatusSentMs = 0;
@@ -58,8 +85,17 @@ class VideoSyncController {
   private capturedInWindow = 0;
   private measuredFps = 0;
   private lastDrawnFrame: ImageBitmap | null = null;
+  private ownedDecodedBitmap: ImageBitmap | null = null;
   private consecutiveCaptureErrors = 0;
   private useScratchFallback = false;
+
+  private readonly onPause = (): void => {
+    this.mediaClock.pause(performance.now());
+  };
+
+  private readonly onPlay = (): void => {
+    this.mediaClock.resume(performance.now());
+  };
 
   private readonly onSeeking = (): void => {
     this.clearBufferAndHide();
@@ -94,10 +130,16 @@ class VideoSyncController {
     this.updateOverlayLayout();
   };
 
-  start(params: { syncMode: SyncMode; syncOffsetMs: number; baseDelayMs: number }): void {
+  start(params: {
+    syncMode: SyncMode;
+    syncOffsetMs: number;
+    baseDelayMs: number;
+    maxBufferMs?: number;
+  }): void {
     this.syncMode = params.syncMode;
     this.syncOffsetMs = params.syncOffsetMs;
     this.baseDelayMs = params.baseDelayMs;
+    this.configureBufferMode(params.maxBufferMs);
     this.captureError = undefined;
     this.consecutiveCaptureErrors = 0;
 
@@ -115,7 +157,12 @@ class VideoSyncController {
     this.ensureLoopsRunning();
   }
 
-  update(params: { syncMode?: SyncMode; syncOffsetMs?: number; baseDelayMs?: number }): void {
+  update(params: {
+    syncMode?: SyncMode;
+    syncOffsetMs?: number;
+    baseDelayMs?: number;
+    maxBufferMs?: number;
+  }): void {
     if (params.syncMode !== undefined) {
       this.syncMode = params.syncMode;
     }
@@ -124,6 +171,9 @@ class VideoSyncController {
     }
     if (params.baseDelayMs !== undefined) {
       this.baseDelayMs = params.baseDelayMs;
+    }
+    if (params.maxBufferMs !== undefined) {
+      this.configureBufferMode(params.maxBufferMs);
     }
     if (!this.active) {
       return;
@@ -138,11 +188,12 @@ class VideoSyncController {
   stop(): void {
     this.active = false;
     this.captureGeneration += 1;
+    this.renderGeneration += 1;
     this.stopLoops();
     this.removeGlobalObservers();
     this.detachVideo();
-    this.buffer.clear();
-    this.lastDrawnFrame = null;
+    this.clearBuffersAndDecodedState();
+    this.mediaClock.reset(false);
     this.captureError = undefined;
     this.consecutiveCaptureErrors = 0;
     this.measuredFps = 0;
@@ -150,8 +201,63 @@ class VideoSyncController {
     this.sendStatus(this.currentStatus, true);
   }
 
+  private configureBufferMode(nextMaxBufferMs?: number): void {
+    const safeMaxBufferMs =
+      typeof nextMaxBufferMs === "number" && Number.isFinite(nextMaxBufferMs) && nextMaxBufferMs > 0
+        ? Math.round(nextMaxBufferMs)
+        : MAX_BUFFER_MS;
+    const shouldCompress = safeMaxBufferMs > MAX_BUFFER_MS;
+
+    if (safeMaxBufferMs === this.maxBufferMs && shouldCompress === this.useCompressedBuffer) {
+      return;
+    }
+
+    this.maxBufferMs = safeMaxBufferMs;
+    this.useCompressedBuffer = shouldCompress;
+    this.captureGeneration += 1;
+    this.renderGeneration += 1;
+    this.clearBuffersAndDecodedState();
+    this.mediaClock.reset(Boolean(this.video?.paused), performance.now());
+
+    if (shouldCompress) {
+      this.compressedBuffer.reconfigure({
+        maxBufferMs: safeMaxBufferMs,
+        maxFrames: LONG_DELAY_MAX_FRAMES,
+        maxFps: LONG_DELAY_MAX_FPS,
+        maxBytes: LONG_DELAY_MAX_BYTES,
+      });
+    } else {
+      this.bitmapBuffer.reconfigure({
+        maxBufferMs: safeMaxBufferMs,
+        maxFrames: CPU_MAX_FRAMES,
+        maxFps: MAX_CAPTURE_FPS,
+      });
+    }
+    this.setCanvasVisible(false);
+  }
+
+  private closeOwnedDecodedBitmap(): void {
+    if (this.ownedDecodedBitmap) {
+      try {
+        this.ownedDecodedBitmap.close();
+      } catch {
+        // Ignore if already closed.
+      }
+      this.ownedDecodedBitmap = null;
+    }
+  }
+
+  private clearBuffersAndDecodedState(): void {
+    this.bitmapBuffer.clear();
+    this.compressedBuffer.clear();
+    this.pendingCompressedEntry = null;
+    this.lastDecodedCompressedEntry = null;
+    this.lastDrawnFrame = null;
+    this.closeOwnedDecodedBitmap();
+  }
+
   private getEffectiveDelayMs(): number {
-    return computeEffectiveDelayMs(this.baseDelayMs, this.syncOffsetMs, MAX_BUFFER_MS);
+    return computeEffectiveDelayMs(this.baseDelayMs, this.syncOffsetMs, this.maxBufferMs);
   }
 
   private readVideoMetadata(): VideoMetadataSnapshot | null {
@@ -239,7 +345,10 @@ class VideoSyncController {
     this.video = candidate;
     this.captureError = undefined;
     this.consecutiveCaptureErrors = 0;
+    this.mediaClock.reset(candidate.paused, performance.now());
 
+    candidate.addEventListener("pause", this.onPause);
+    candidate.addEventListener("play", this.onPlay);
     candidate.addEventListener("seeking", this.onSeeking);
     candidate.addEventListener("emptied", this.onEmptied);
     candidate.addEventListener("ended", this.onEnded);
@@ -266,6 +375,8 @@ class VideoSyncController {
         }
         this.videoFrameCallbackId = null;
       }
+      this.video.removeEventListener("pause", this.onPause);
+      this.video.removeEventListener("play", this.onPlay);
       this.video.removeEventListener("seeking", this.onSeeking);
       this.video.removeEventListener("emptied", this.onEmptied);
       this.video.removeEventListener("ended", this.onEnded);
@@ -283,8 +394,10 @@ class VideoSyncController {
       this.parentWithForcedPosition = null;
       this.originalParentPosition = "";
     }
-    this.buffer.clear();
-    this.lastDrawnFrame = null;
+    this.captureGeneration += 1;
+    this.renderGeneration += 1;
+    this.clearBuffersAndDecodedState();
+    this.mediaClock.reset(false);
     this.measuredFps = 0;
     this.capturedInWindow = 0;
     this.useScratchFallback = false;
@@ -367,8 +480,9 @@ class VideoSyncController {
 
   private clearBufferAndHide(): void {
     this.captureGeneration += 1;
-    this.buffer.clear();
-    this.lastDrawnFrame = null;
+    this.renderGeneration += 1;
+    this.clearBuffersAndDecodedState();
+    this.mediaClock.reset(Boolean(this.video?.paused), performance.now());
     this.setCanvasVisible(false);
   }
 
@@ -409,18 +523,22 @@ class VideoSyncController {
     }
   }
 
-  private evaluateAndReport(force: boolean): VideoSyncState {
+  private evaluateAndReport(force: boolean, logicalNowMs?: number): VideoSyncState {
     const metadata = this.readVideoMetadata();
     const classification = classifyVideo(metadata);
     const resolved = resolveEffectiveSyncMode(this.syncMode, classification, this.captureError);
-    const now = performance.now();
+    const rawNow = performance.now();
+    const clockNow = logicalNowMs ?? this.mediaClock.now(rawNow);
+    const bufferedMs = this.useCompressedBuffer
+      ? this.compressedBuffer.getBufferedMs(clockNow)
+      : this.bitmapBuffer.getBufferedMs(clockNow);
 
     const nextStatus: VideoSyncState = {
       active: this.active,
       effectiveMode: resolved.effectiveMode,
       reason: resolved.reason,
       targetDelayMs: resolved.effectiveMode === "sync" ? this.getEffectiveDelayMs() : 0,
-      bufferedMs: resolved.effectiveMode === "sync" ? this.buffer.getBufferedMs(now) : 0,
+      bufferedMs: resolved.effectiveMode === "sync" ? bufferedMs : 0,
       fps: resolved.effectiveMode === "sync" ? this.measuredFps : 0,
       isLiveDetected: resolved.isLiveDetected,
     };
@@ -439,7 +557,7 @@ class VideoSyncController {
       Math.abs(nextStatus.fps - this.currentStatus.fps) >= 5;
 
     this.currentStatus = nextStatus;
-    if (force || changed || now - this.lastStatusSentMs >= STATUS_REPORT_INTERVAL_MS) {
+    if (force || changed || rawNow - this.lastStatusSentMs >= STATUS_REPORT_INTERVAL_MS) {
       this.sendStatus(nextStatus, force || changed);
     }
     return nextStatus;
@@ -500,6 +618,21 @@ class VideoSyncController {
     }
   }
 
+  private ensureScratchCanvas(width: number, height: number): CanvasRenderingContext2D {
+    if (!this.scratchCanvas) {
+      this.scratchCanvas = document.createElement("canvas");
+      this.scratchCtx = this.scratchCanvas.getContext("2d", { alpha: false });
+    }
+    if (!this.scratchCanvas || !this.scratchCtx) {
+      throw new Error("Could not create scratch canvas for video capture.");
+    }
+    if (this.scratchCanvas.width !== width || this.scratchCanvas.height !== height) {
+      this.scratchCanvas.width = width;
+      this.scratchCanvas.height = height;
+    }
+    return this.scratchCtx;
+  }
+
   private async captureFrameBitmap(
     videoEl: HTMLVideoElement,
     width: number,
@@ -522,29 +655,74 @@ class VideoSyncController {
       }
     }
 
-    if (!this.scratchCanvas) {
-      this.scratchCanvas = document.createElement("canvas");
-      this.scratchCtx = this.scratchCanvas.getContext("2d", { alpha: false });
-    }
-    if (!this.scratchCanvas || !this.scratchCtx) {
-      throw new Error("Could not create scratch canvas for video capture.");
-    }
-    if (this.scratchCanvas.width !== width || this.scratchCanvas.height !== height) {
-      this.scratchCanvas.width = width;
-      this.scratchCanvas.height = height;
-    }
-    this.scratchCtx.drawImage(videoEl, 0, 0, width, height);
-    return await createImageBitmap(this.scratchCanvas);
+    const ctx = this.ensureScratchCanvas(width, height);
+    ctx.drawImage(videoEl, 0, 0, width, height);
+    return await createImageBitmap(this.scratchCanvas!);
   }
 
-  private onCaptureTick(nowMs: number): void {
+  private async captureCompressedFrame(
+    videoEl: HTMLVideoElement,
+    width: number,
+    height: number,
+  ): Promise<CompressedFrame> {
+    if (!this.disableOffscreenCanvas && typeof OffscreenCanvas !== "undefined") {
+      try {
+        if (!this.compressOffscreen) {
+          this.compressOffscreen = new OffscreenCanvas(width, height);
+          this.compressOffscreenCtx = this.compressOffscreen.getContext("2d", { alpha: false });
+        }
+        if (this.compressOffscreen.width !== width || this.compressOffscreen.height !== height) {
+          this.compressOffscreen.width = width;
+          this.compressOffscreen.height = height;
+        }
+        if (!this.compressOffscreenCtx) {
+          throw new Error("OffscreenCanvas 2D context unavailable.");
+        }
+        this.compressOffscreenCtx.drawImage(videoEl, 0, 0, width, height);
+        const blob = await this.compressOffscreen.convertToBlob({
+          type: "image/jpeg",
+          quality: COMPRESSED_JPEG_QUALITY,
+        });
+        return { blob, width, height };
+      } catch (err) {
+        const name = err instanceof DOMException || err instanceof Error ? err.name : "";
+        if (name === "SecurityError") {
+          throw err;
+        }
+        this.disableOffscreenCanvas = true;
+      }
+    }
+
+    const ctx = this.ensureScratchCanvas(width, height);
+    ctx.drawImage(videoEl, 0, 0, width, height);
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      this.scratchCanvas!.toBlob(
+        (result) => {
+          if (result) {
+            resolve(result);
+          } else {
+            reject(new Error("Canvas toBlob returned null."));
+          }
+        },
+        "image/jpeg",
+        COMPRESSED_JPEG_QUALITY,
+      );
+    });
+    return { blob, width, height };
+  }
+
+  private onCaptureTick(rawNowMs: number): void {
     if (!this.active || !this.video || this.currentStatus.effectiveMode !== "sync") {
       return;
     }
     if (this.video.paused || this.video.ended || this.video.seeking || this.video.readyState < 2) {
       return;
     }
-    if (this.captureInFlight || !this.buffer.shouldCapture(nowMs)) {
+    const logicalNowMs = this.mediaClock.now(rawNowMs);
+    const shouldCapture = this.useCompressedBuffer
+      ? this.compressedBuffer.shouldCapture(logicalNowMs)
+      : this.bitmapBuffer.shouldCapture(logicalNowMs);
+    if (this.captureInFlight || !shouldCapture) {
       return;
     }
 
@@ -562,6 +740,26 @@ class VideoSyncController {
     const generation = this.captureGeneration;
     const videoEl = this.video;
 
+    if (this.useCompressedBuffer) {
+      this.captureCompressedFrame(videoEl, width, height)
+        .then((entry) => {
+          this.consecutiveCaptureErrors = 0;
+          if (!this.active || generation !== this.captureGeneration || this.currentStatus.effectiveMode !== "sync") {
+            return;
+          }
+          this.compressedBuffer.push(logicalNowMs, entry, entry.blob.size);
+          this.lastFrameCapturedAtMs = rawNowMs;
+          this.recordCapturedFrame(rawNowMs);
+        })
+        .catch((err: unknown) => {
+          this.handleCaptureError(err, videoEl);
+        })
+        .finally(() => {
+          this.captureInFlight = false;
+        });
+      return;
+    }
+
     this.captureFrameBitmap(videoEl, width, height)
       .then((bitmap) => {
         this.consecutiveCaptureErrors = 0;
@@ -569,15 +767,70 @@ class VideoSyncController {
           bitmap.close();
           return;
         }
-        this.buffer.push(nowMs, bitmap);
-        this.lastFrameCapturedAtMs = nowMs;
-        this.recordCapturedFrame(nowMs);
+        this.bitmapBuffer.push(logicalNowMs, bitmap);
+        this.lastFrameCapturedAtMs = rawNowMs;
+        this.recordCapturedFrame(rawNowMs);
       })
       .catch((err: unknown) => {
         this.handleCaptureError(err, videoEl);
       })
       .finally(() => {
         this.captureInFlight = false;
+      });
+  }
+
+  private scheduleCompressedDecode(entry: CompressedFrame): void {
+    if (entry === this.lastDecodedCompressedEntry && !this.decodeInFlight) {
+      return;
+    }
+    if (this.decodeInFlight) {
+      this.pendingCompressedEntry = entry;
+      return;
+    }
+
+    this.decodeInFlight = true;
+    this.pendingCompressedEntry = null;
+    this.lastDecodedCompressedEntry = entry;
+    const generation = this.renderGeneration;
+
+    createImageBitmap(entry.blob)
+      .then((bitmap) => {
+        if (
+          !this.active ||
+          generation !== this.renderGeneration ||
+          this.currentStatus.effectiveMode !== "sync" ||
+          !this.canvas ||
+          !this.ctx
+        ) {
+          bitmap.close();
+          return;
+        }
+        this.updateOverlayLayout();
+        if (this.canvas.width !== bitmap.width || this.canvas.height !== bitmap.height) {
+          this.canvas.width = bitmap.width;
+          this.canvas.height = bitmap.height;
+        }
+        this.ctx.drawImage(bitmap, 0, 0, this.canvas.width, this.canvas.height);
+        this.closeOwnedDecodedBitmap();
+        this.ownedDecodedBitmap = bitmap;
+        this.lastDrawnFrame = bitmap;
+        this.setCanvasVisible(true);
+      })
+      .catch(() => {
+        // Ignore transient decode failure for a single frame.
+      })
+      .finally(() => {
+        this.decodeInFlight = false;
+        if (
+          this.pendingCompressedEntry &&
+          this.active &&
+          generation === this.renderGeneration &&
+          this.currentStatus.effectiveMode === "sync"
+        ) {
+          const next = this.pendingCompressedEntry;
+          this.pendingCompressedEntry = null;
+          this.scheduleCompressedDecode(next);
+        }
       });
   }
 
@@ -616,7 +869,8 @@ class VideoSyncController {
       return;
     }
 
-    const nowMs = performance.now();
+    const rawNowMs = performance.now();
+    const logicalNowMs = this.mediaClock.now(rawNowMs);
 
     // Capture fallback if requestVideoFrameCallback is unavailable or stalled while playing.
     if (
@@ -625,27 +879,42 @@ class VideoSyncController {
       !this.video.ended &&
       this.video.readyState >= 2 &&
       (typeof this.video.requestVideoFrameCallback !== "function" ||
-        nowMs - this.lastFrameCapturedAtMs > 500)
+        rawNowMs - this.lastFrameCapturedAtMs > 500)
     ) {
-      this.onCaptureTick(nowMs);
+      this.onCaptureTick(rawNowMs);
     }
 
-    const status = this.evaluateAndReport(false);
+    const status = this.evaluateAndReport(false, logicalNowMs);
     if (status.effectiveMode === "sync" && this.canvas && this.ctx && this.video) {
-      const frame = this.buffer.consumeForRender(nowMs, this.getEffectiveDelayMs());
-      if (frame) {
-        this.updateOverlayLayout();
-        if (this.canvas.width !== frame.width || this.canvas.height !== frame.height) {
-          this.canvas.width = frame.width;
-          this.canvas.height = frame.height;
+      const effectiveDelayMs = this.getEffectiveDelayMs();
+      if (this.useCompressedBuffer) {
+        const entry = this.compressedBuffer.consumeForRender(logicalNowMs, effectiveDelayMs);
+        if (entry) {
+          if (entry !== this.lastDecodedCompressedEntry) {
+            this.scheduleCompressedDecode(entry);
+          } else if (this.ownedDecodedBitmap) {
+            this.updateOverlayLayout();
+            this.setCanvasVisible(true);
+          }
+        } else if (!this.compressedBuffer.hasRenderedFrame() && !this.ownedDecodedBitmap) {
+          this.setCanvasVisible(false);
         }
-        if (frame !== this.lastDrawnFrame) {
-          this.ctx.drawImage(frame, 0, 0, this.canvas.width, this.canvas.height);
-          this.lastDrawnFrame = frame;
+      } else {
+        const frame = this.bitmapBuffer.consumeForRender(logicalNowMs, effectiveDelayMs);
+        if (frame) {
+          this.updateOverlayLayout();
+          if (this.canvas.width !== frame.width || this.canvas.height !== frame.height) {
+            this.canvas.width = frame.width;
+            this.canvas.height = frame.height;
+          }
+          if (frame !== this.lastDrawnFrame) {
+            this.ctx.drawImage(frame, 0, 0, this.canvas.width, this.canvas.height);
+            this.lastDrawnFrame = frame;
+          }
+          this.setCanvasVisible(true);
+        } else if (!this.bitmapBuffer.hasRenderedFrame()) {
+          this.setCanvasVisible(false);
         }
-        this.setCanvasVisible(true);
-      } else if (!this.buffer.hasRenderedFrame()) {
-        this.setCanvasVisible(false);
       }
     }
 
@@ -675,6 +944,7 @@ if (!globalScope[CONTROLLER_KEY]) {
           syncMode: msg.syncMode,
           syncOffsetMs: msg.syncOffsetMs,
           baseDelayMs: msg.baseDelayMs,
+          maxBufferMs: msg.maxBufferMs,
         });
         break;
       case "CONTENT_SYNC_UPDATE":
@@ -682,6 +952,7 @@ if (!globalScope[CONTROLLER_KEY]) {
           syncMode: msg.syncMode,
           syncOffsetMs: msg.syncOffsetMs,
           baseDelayMs: msg.baseDelayMs,
+          maxBufferMs: msg.maxBufferMs,
         });
         break;
       case "CONTENT_SYNC_STOP":
