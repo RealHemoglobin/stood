@@ -23,20 +23,32 @@ type Strings struct {
 	StatusMissing  string
 	StatusError    string
 
-	ServerSectionTitle     string
-	ServerNotInstalled     string
-	ServerInstalled        string
-	ServerUpdateAvailable  string
-	ServerLatestUnknown    string
-	ServerInstallPathLabel string
-	BtnBrowseFolder        string
-	ModelLabel             string
-	ModelTiny              string
-	ModelBase              string
-	ModelSmall             string
+	ServerSectionTitle        string
+	ServerNotInstalled        string
+	ServerInstalled           string
+	ServerUpdateAvailable     string
+	ServerLatestUnknown       string
+	ServerInstallPathLabel    string
+	BtnBrowseFolder           string
+	HardwareDetectedLabel     string
+	HardwareNoGPU             string
+	ProfileLabel              string
+	ProfileCPUFast            string
+	ProfileGPUBalanced        string
+	ProfileGPUQuality         string
+	ProfileRecommendedSuffix  string
+	ProfileDiskSpaceNote      string
+	ProfileGPUAnonNote        string
+	ProfileGPUWarnNoGPU       string
+	ProfileGPUWarnLowVRAM     string
+	ModelLabel                string
+	ModelTiny                 string
+	ModelBase                 string
+	ModelSmall                string
 	BtnInstallServer          string
 	BtnUpdateServer           string
 	BtnReinstallServer        string
+	BtnSwitchProfile          string
 	BtnUninstallServer        string
 	BtnCancel                 string
 	ServerReleaseErrorNote    string
@@ -126,20 +138,32 @@ var enStrings = Strings{
 	StatusMissing:  "Not installed",
 	StatusError:    "Warning",
 
-	ServerSectionTitle:     "Local Server",
-	ServerNotInstalled:     "Status: Not installed",
-	ServerInstalled:        "Status: Installed (v%s)",
-	ServerUpdateAvailable:  "Status: Update available (v%s → v%s)",
-	ServerLatestUnknown:    "Status: Installed (v%s)",
-	ServerInstallPathLabel: "Install folder",
-	BtnBrowseFolder:        "Change…",
-	ModelLabel:             "Transcription model",
-	ModelTiny:              "Fast — lightest (~75 MB)",
-	ModelBase:              "Balanced — speed & accuracy (~145 MB)",
-	ModelSmall:             "High quality — recommended (~460 MB)",
+	ServerSectionTitle:        "Local Server",
+	ServerNotInstalled:        "Status: Not installed",
+	ServerInstalled:           "Status: Installed (v%s · %s)",
+	ServerUpdateAvailable:     "Status: Update available (v%s → v%s)",
+	ServerLatestUnknown:       "Status: Installed (v%s · %s)",
+	ServerInstallPathLabel:    "Install folder",
+	BtnBrowseFolder:           "Change…",
+	HardwareDetectedLabel:     "Hardware: %s — Recommended: %s",
+	HardwareNoGPU:             "No NVIDIA GPU",
+	ProfileLabel:              "Performance profile",
+	ProfileCPUFast:            "CPU Fast (~0.8 GB)",
+	ProfileGPUBalanced:        "GPU Balanced — 6–8 GB VRAM (~4.5 GB)",
+	ProfileGPUQuality:         "GPU High Quality — 12+ GB VRAM (~7.5 GB)",
+	ProfileRecommendedSuffix:  " (recommended)",
+	ProfileDiskSpaceNote:      "Estimated disk space: ~%.1f GB",
+	ProfileGPUAnonNote:        "GPU STT & translation download anonymously. Voice cloning uses NeuTTS Mini 1 (CPU).",
+	ProfileGPUWarnNoGPU:       "No compatible NVIDIA GPU detected. This profile may fail to run.",
+	ProfileGPUWarnLowVRAM:     "Detected GPU has less VRAM than recommended (%d GB min). Consider a lighter profile.",
+	ModelLabel:                "Transcription model",
+	ModelTiny:                 "Fast — lightest (~75 MB)",
+	ModelBase:                 "Balanced — speed & accuracy (~145 MB)",
+	ModelSmall:                "High quality — recommended (~460 MB)",
 	BtnInstallServer:          "Install",
 	BtnUpdateServer:           "Update",
 	BtnReinstallServer:        "Reinstall",
+	BtnSwitchProfile:          "Switch profile",
 	BtnUninstallServer:        "Uninstall",
 	BtnCancel:                 "Cancel",
 	ServerReleaseErrorNote:    "Could not check releases: %s",
@@ -187,20 +211,32 @@ var esStrings = Strings{
 	StatusMissing:  "No instalado",
 	StatusError:    "Aviso",
 
-	ServerSectionTitle:     "Servidor local",
-	ServerNotInstalled:     "Estado: No instalado",
-	ServerInstalled:        "Estado: Instalado (v%s)",
-	ServerUpdateAvailable:  "Estado: Actualización disponible (v%s → v%s)",
-	ServerLatestUnknown:    "Estado: Instalado (v%s)",
-	ServerInstallPathLabel: "Ruta de instalación",
-	BtnBrowseFolder:        "Cambiar…",
-	ModelLabel:             "Modelo de transcripción",
-	ModelTiny:              "Rápido — ligero (~75 MB)",
-	ModelBase:              "Equilibrado — velocidad y precisión (~145 MB)",
-	ModelSmall:             "Alta calidad — recomendado (~460 MB)",
+	ServerSectionTitle:        "Servidor local",
+	ServerNotInstalled:        "Estado: No instalado",
+	ServerInstalled:           "Estado: Instalado (v%s · %s)",
+	ServerUpdateAvailable:     "Estado: Actualización disponible (v%s → v%s)",
+	ServerLatestUnknown:       "Estado: Instalado (v%s · %s)",
+	ServerInstallPathLabel:    "Ruta de instalación",
+	BtnBrowseFolder:           "Cambiar…",
+	HardwareDetectedLabel:     "Hardware: %s — Recomendado: %s",
+	HardwareNoGPU:             "Sin GPU NVIDIA",
+	ProfileLabel:              "Perfil de rendimiento",
+	ProfileCPUFast:            "CPU Rápido (~0,8 GB)",
+	ProfileGPUBalanced:        "GPU Equilibrado — 6–8 GB VRAM (~4,5 GB)",
+	ProfileGPUQuality:         "GPU Alta Calidad — 12+ GB VRAM (~7,5 GB)",
+	ProfileRecommendedSuffix:  " (recomendado)",
+	ProfileDiskSpaceNote:      "Espacio estimado en disco: ~%.1f GB",
+	ProfileGPUAnonNote:        "STT y traducción GPU se descargan de forma anónima. La clonación de voz usa NeuTTS Mini 1 (CPU).",
+	ProfileGPUWarnNoGPU:       "No se detectó una GPU NVIDIA compatible. Este perfil puede no funcionar.",
+	ProfileGPUWarnLowVRAM:     "La GPU detectada tiene menos VRAM de la recomendada (mín. %d GB). Considera un perfil más ligero.",
+	ModelLabel:                "Modelo de transcripción",
+	ModelTiny:                 "Rápido — ligero (~75 MB)",
+	ModelBase:                 "Equilibrado — velocidad y precisión (~145 MB)",
+	ModelSmall:                "Alta calidad — recomendado (~460 MB)",
 	BtnInstallServer:          "Instalar",
 	BtnUpdateServer:           "Actualizar",
 	BtnReinstallServer:        "Reinstalar",
+	BtnSwitchProfile:          "Cambiar perfil",
 	BtnUninstallServer:        "Desinstalar",
 	BtnCancel:                 "Cancelar",
 	ServerReleaseErrorNote:    "No se pudo consultar la versión: %s",

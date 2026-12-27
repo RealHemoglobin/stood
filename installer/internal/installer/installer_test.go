@@ -38,6 +38,24 @@ func TestEvaluateStateAndMetadata(t *testing.T) {
 	if got := EvaluateState(loaded, "0.9.0"); got != StateInstalled {
 		t.Fatalf("expected Installed, got %q", got)
 	}
+	if got := loaded.EffectiveProfile(); got != "cpu-fast" {
+		t.Fatalf("expected legacy EffectiveProfile to default to cpu-fast, got %q", got)
+	}
+
+	metaGPU := VersionMetadata{
+		Version: "1.0.0",
+		Profile: "gpu-quality",
+	}
+	if err := WriteMetadata(installDir, metaGPU); err != nil {
+		t.Fatalf("WriteMetadata GPU failed: %v", err)
+	}
+	loadedGPU, err := ReadMetadata(installDir)
+	if err != nil || loadedGPU == nil {
+		t.Fatalf("ReadMetadata GPU failed: %v (%v)", loadedGPU, err)
+	}
+	if got := loadedGPU.EffectiveProfile(); got != "gpu-quality" {
+		t.Fatalf("expected persisted profile gpu-quality, got %q", got)
+	}
 }
 
 func TestExtractZipRejectsZipSlip(t *testing.T) {

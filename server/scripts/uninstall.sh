@@ -103,10 +103,14 @@ if [[ "${PURGE_CACHE}" -eq 1 ]]; then
   for pattern in \
     "models--neuphonic--neutts-mini-1" \
     "models--Systran--faster-whisper-*" \
+    "models--mobiuslabsgmbh--faster-whisper-*" \
     "models--michaelfeil--ct2fast-opus-mt-*" \
     "models--ooeoeo--opus-mt-*" \
     "models--craftwise--ct2-opus-mt-*" \
-    "models--ilsp--opus-mt-*"; do
+    "models--ilsp--opus-mt-*" \
+    "models--Qwen--Qwen3-4B-GGUF" \
+    "models--Qwen--Qwen2.5-7B-Instruct-GGUF" \
+    "models--Qwen--Qwen3-TTS-*"; do
     rm -rf "${HF_HUB_DIR}"/${pattern}
   done
   echo "[Stood Dub] Caché de modelos eliminada en ${HF_HUB_DIR}."

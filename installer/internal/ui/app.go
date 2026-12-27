@@ -20,6 +20,7 @@ import (
 
 	"github.com/RealHemoglobin/stood/installer/internal/browsers"
 	"github.com/RealHemoglobin/stood/installer/internal/config"
+	"github.com/RealHemoglobin/stood/installer/internal/hardware"
 	"github.com/RealHemoglobin/stood/installer/internal/i18n"
 	"github.com/RealHemoglobin/stood/installer/internal/installer"
 	"github.com/RealHemoglobin/stood/installer/internal/releases"
@@ -35,7 +36,9 @@ func Run(cfg config.Config) {
 	tr := i18n.Get(lang)
 
 	a := app.NewWithID("io.stood.dub.installer")
-	a.Settings().SetTheme(&stoodTheme{})
+	savedMode := ThemeMode(a.Preferences().StringWithFallback("theme", string(ThemeSystem)))
+	th := newStoodTheme(savedMode)
+	a.Settings().SetTheme(th)
 
 	iconRes := fyne.NewStaticResource("stood-icon.png", iconPNG)
 	a.SetIcon(iconRes)
@@ -45,10 +48,10 @@ func Run(cfg config.Config) {
 	if cfg.Debug {
 		defaultHeight = 700
 	}
-	w.Resize(fyne.NewSize(640, defaultHeight))
+	w.Resize(fyne.NewSize(660, defaultHeight+60))
 	w.CenterOnScreen()
 
-	ctrl := newController(a, w, cfg, tr, iconRes)
+	ctrl := newController(a, w, cfg, tr, iconRes, th, savedMode)
 	w.SetContent(ctrl.buildContent())
 	w.Show()
 
@@ -62,14 +65,17 @@ type controller struct {
 	cfg     config.Config
 	tr      i18n.Strings
 	iconRes fyne.Resource
+	theme   *stoodTheme
 
 	client *releases.Client
 
 	mu          sync.Mutex
+	themeMode   ThemeMode
 	installDir  string
 	release     *releases.Release
 	meta        *installer.VersionMetadata
 	serverState installer.ServerState
+	hwReport    hardware.Report
 	browserList []browsers.BrowserInfo
 	running     bool
 	cancelFn    context.CancelFunc
@@ -77,13 +83,19 @@ type controller struct {
 
 	// Header
 	statusBadge *widget.Label
+	themeBtn    *widget.Button
 	refreshBtn  *widget.Button
 
 	// Server card
 	serverStatusLbl *widget.Label
 	serverErrLbl    *widget.Label
+	hwSummaryLbl    *widget.Label
 	installDirEntry *widget.Entry
 	browseDirBtn    *widget.Button
+	profileSelect   *widget.Select
+	profileInfoLbl  *widget.Label
+	profileWarnLbl  *widget.Label
+	whisperBox      *fyne.Container
 	modelSelect     *widget.Select
 	actionBtn       *widget.Button
 	uninstallBtn    *widget.Button
@@ -100,15 +112,156 @@ type controller struct {
 	logsAccordion *widget.Accordion
 }
 
-func newController(a fyne.App, w fyne.Window, cfg config.Config, tr i18n.Strings, iconRes fyne.Resource) *controller {
+func newController(a fyne.App, w fyne.Window, cfg config.Config, tr i18n.Strings, iconRes fyne.Resource, th *stoodTheme, mode ThemeMode) *controller {
 	return &controller{
 		app:        a,
 		window:     w,
 		cfg:        cfg,
 		tr:         tr,
 		iconRes:    iconRes,
+		theme:      th,
+		themeMode:  mode,
 		installDir: installer.ResolveInstallDir(cfg.InstallDir),
 		client:     releases.NewClient(cfg.Repo, cfg.AppVersion),
+	}
+}
+
+func (c *controller) currentEffectiveVariant() fyne.ThemeVariant {
+	return c.theme.EffectiveVariant(c.app.Settings().ThemeVariant())
+}
+
+func (c *controller) themeButtonLabel() string {
+	// Show sun when dark (click switches to light), moon when light (click switches to dark).
+	if c.currentEffectiveVariant() == theme.VariantDark {
+		return "☀"
+	}
+	return "☾"
+}
+
+func (c *controller) toggleTheme() {
+	var next ThemeMode
+	if c.currentEffectiveVariant() == theme.VariantDark {
+		next = ThemeLight
+	} else {
+		next = ThemeDark
+	}
+	c.mu.Lock()
+	c.themeMode = next
+	c.mu.Unlock()
+
+	c.theme.SetMode(next)
+	c.app.Preferences().SetString("theme", string(next))
+	c.app.Settings().SetTheme(c.theme)
+	fyne.Do(func() {
+		if c.themeBtn != nil {
+			c.themeBtn.SetText(c.themeButtonLabel())
+		}
+		c.window.Content().Refresh()
+	})
+}
+
+func (c *controller) profileLabel(profileID string, withRecommended bool) string {
+	var base string
+	switch hardware.NormalizeProfile(profileID) {
+	case hardware.ProfileGPUBalanced:
+		base = c.tr.ProfileGPUBalanced
+	case hardware.ProfileGPUQuality:
+		base = c.tr.ProfileGPUQuality
+	default:
+		base = c.tr.ProfileCPUFast
+	}
+	if withRecommended && c.hwReport.RecommendedProfile == hardware.NormalizeProfile(profileID) {
+		return base + c.tr.ProfileRecommendedSuffix
+	}
+	return base
+}
+
+func (c *controller) profileOptions() []string {
+	return []string{
+		c.profileLabel(hardware.ProfileCPUFast, true),
+		c.profileLabel(hardware.ProfileGPUBalanced, true),
+		c.profileLabel(hardware.ProfileGPUQuality, true),
+	}
+}
+
+func (c *controller) selectedProfile() string {
+	if c.profileSelect == nil {
+		return hardware.ProfileCPUFast
+	}
+	sel := c.profileSelect.Selected
+	switch {
+	case strings.HasPrefix(sel, c.tr.ProfileGPUQuality):
+		return hardware.ProfileGPUQuality
+	case strings.HasPrefix(sel, c.tr.ProfileGPUBalanced):
+		return hardware.ProfileGPUBalanced
+	default:
+		return hardware.ProfileCPUFast
+	}
+}
+
+func (c *controller) updateProfileUI() {
+	if c.profileSelect == nil {
+		return
+	}
+	profileID := c.selectedProfile()
+	info := hardware.Info(profileID)
+
+	if c.whisperBox != nil {
+		if profileID == hardware.ProfileCPUFast {
+			c.whisperBox.Show()
+		} else {
+			c.whisperBox.Hide()
+		}
+	}
+
+	if c.profileInfoLbl != nil {
+		note := fmt.Sprintf(c.tr.ProfileDiskSpaceNote, info.DiskSpaceGB)
+		if info.AnonymousModels {
+			note += " · " + c.tr.ProfileGPUAnonNote
+		}
+		c.profileInfoLbl.SetText(note)
+	}
+
+	if c.profileWarnLbl != nil {
+		c.mu.Lock()
+		hw := c.hwReport
+		c.mu.Unlock()
+		if info.RequiresGPU && !hw.MeetsRequirements(profileID) {
+			if hw.PrimaryGPU == nil {
+				c.profileWarnLbl.SetText(c.tr.ProfileGPUWarnNoGPU)
+			} else {
+				minGB := info.MinVRAMMB / 1024
+				c.profileWarnLbl.SetText(fmt.Sprintf(c.tr.ProfileGPUWarnLowVRAM, minGB))
+			}
+			c.profileWarnLbl.Show()
+		} else {
+			c.profileWarnLbl.Hide()
+		}
+	}
+
+	c.updateActionButtonLabel()
+}
+
+func (c *controller) updateActionButtonLabel() {
+	if c.actionBtn == nil {
+		return
+	}
+	c.mu.Lock()
+	state := c.serverState
+	meta := c.meta
+	c.mu.Unlock()
+
+	switch state {
+	case installer.StateNotInstalled:
+		c.actionBtn.SetText(c.tr.BtnInstallServer)
+	case installer.StateUpdateAvailable:
+		c.actionBtn.SetText(c.tr.BtnUpdateServer)
+	default:
+		if meta != nil && c.selectedProfile() != meta.EffectiveProfile() {
+			c.actionBtn.SetText(c.tr.BtnSwitchProfile)
+		} else {
+			c.actionBtn.SetText(c.tr.BtnReinstallServer)
+		}
 	}
 }
 
@@ -152,6 +305,10 @@ func (c *controller) buildContent() fyne.CanvasObject {
 	verLbl := widget.NewLabel(fmt.Sprintf(c.tr.InstallerVer, c.cfg.AppVersion))
 
 	c.statusBadge = widget.NewLabel(c.tr.StatusChecking)
+	c.themeBtn = widget.NewButton(c.themeButtonLabel(), func() {
+		c.toggleTheme()
+	})
+	c.themeBtn.Importance = widget.LowImportance
 	c.refreshBtn = widget.NewButtonWithIcon("", theme.ViewRefreshIcon(), func() {
 		c.refreshState()
 	})
@@ -160,6 +317,7 @@ func (c *controller) buildContent() fyne.CanvasObject {
 	headerLeft := container.NewHBox(container.NewCenter(logo), container.NewCenter(container.NewVBox(title, verLbl)))
 	headerRight := container.NewCenter(container.NewHBox(
 		container.NewCenter(c.statusBadge),
+		container.NewCenter(c.themeBtn),
 		container.NewCenter(c.refreshBtn),
 	))
 	header := container.NewBorder(nil, nil, headerLeft, headerRight)
@@ -171,6 +329,11 @@ func (c *controller) buildContent() fyne.CanvasObject {
 	c.serverErrLbl = widget.NewLabel("")
 	c.serverErrLbl.Wrapping = fyne.TextWrapWord
 	c.serverErrLbl.Hide()
+
+	c.hwSummaryLbl = widget.NewLabel("")
+	c.hwSummaryLbl.Wrapping = fyne.TextWrapWord
+	c.hwSummaryLbl.TextStyle = fyne.TextStyle{Italic: true}
+	c.hwSummaryLbl.Hide()
 
 	c.installDirEntry = widget.NewEntry()
 	c.installDirEntry.SetText(c.installDir)
@@ -193,8 +356,25 @@ func (c *controller) buildContent() fyne.CanvasObject {
 	})
 	pathRow := container.NewBorder(nil, nil, nil, c.browseDirBtn, c.installDirEntry)
 
+	c.profileSelect = widget.NewSelect(c.profileOptions(), func(_ string) {
+		c.updateProfileUI()
+	})
+	c.profileSelect.SetSelected(c.profileLabel(hardware.ProfileCPUFast, false))
+
+	c.profileInfoLbl = widget.NewLabel("")
+	c.profileInfoLbl.Wrapping = fyne.TextWrapWord
+
+	c.profileWarnLbl = widget.NewLabel("")
+	c.profileWarnLbl.Wrapping = fyne.TextWrapWord
+	c.profileWarnLbl.Importance = widget.WarningImportance
+	c.profileWarnLbl.Hide()
+
 	c.modelSelect = widget.NewSelect(c.modelOptions(), nil)
 	c.modelSelect.SetSelected(c.tr.ModelSmall)
+	c.whisperBox = container.NewVBox(
+		widget.NewLabel(c.tr.ModelLabel),
+		c.modelSelect,
+	)
 
 	c.actionBtn = widget.NewButton(c.tr.BtnInstallServer, func() {
 		c.startInstall()
@@ -218,10 +398,14 @@ func (c *controller) buildContent() fyne.CanvasObject {
 	serverForm := container.NewVBox(
 		c.serverStatusLbl,
 		c.serverErrLbl,
+		c.hwSummaryLbl,
 		widget.NewLabel(c.tr.ServerInstallPathLabel),
 		pathRow,
-		widget.NewLabel(c.tr.ModelLabel),
-		c.modelSelect,
+		widget.NewLabel(c.tr.ProfileLabel),
+		c.profileSelect,
+		c.profileInfoLbl,
+		c.profileWarnLbl,
+		c.whisperBox,
 		container.NewHBox(c.actionBtn, c.uninstallBtn, c.cancelBtn),
 	)
 	serverCard := widget.NewCard(c.tr.ServerSectionTitle, "", serverForm)
@@ -257,7 +441,15 @@ func (c *controller) buildContent() fyne.CanvasObject {
 		c.logsEntry = widget.NewMultiLineEntry()
 		c.logsEntry.TextStyle = fyne.TextStyle{Monospace: true}
 		c.logsEntry.SetMinRowsVisible(7)
-		c.logsEntry.Disable()
+		c.logsEntry.Wrapping = fyne.TextWrapBreak
+		c.logsEntry.OnChanged = func(s string) {
+			c.mu.Lock()
+			want := c.logsBuf.String()
+			c.mu.Unlock()
+			if s != want {
+				c.logsEntry.SetText(want)
+			}
+		}
 
 		copyLogsBtn := widget.NewButtonWithIcon(c.tr.BtnCopyLogs, theme.ContentCopyIcon(), func() {
 			c.mu.Lock()
@@ -311,6 +503,9 @@ func (c *controller) setRunning(active bool, indeterminate bool) {
 			c.refreshBtn.Disable()
 			c.installDirEntry.Disable()
 			c.browseDirBtn.Disable()
+			if c.profileSelect != nil {
+				c.profileSelect.Disable()
+			}
 			c.modelSelect.Disable()
 			c.cancelBtn.Show()
 			c.cancelBtn.Enable()
@@ -333,6 +528,9 @@ func (c *controller) setRunning(active bool, indeterminate bool) {
 			c.refreshBtn.Enable()
 			c.installDirEntry.Enable()
 			c.browseDirBtn.Enable()
+			if c.profileSelect != nil {
+				c.profileSelect.Enable()
+			}
 			c.modelSelect.Enable()
 			c.mu.Lock()
 			hasRel := c.release != nil
@@ -380,6 +578,7 @@ func (c *controller) refreshState() {
 		}
 
 		browserList := browsers.Detect(c.cfg.CWSExtensionID)
+		hwReport := hardware.Detect(context.Background())
 
 		var rel *releases.Release
 		var relErr error
@@ -401,11 +600,12 @@ func (c *controller) refreshState() {
 		c.meta = meta
 		c.release = rel
 		c.serverState = state
+		c.hwReport = hwReport
 		c.browserList = browserList
 		c.mu.Unlock()
 
 		fyne.Do(func() {
-			c.renderState(meta, rel, relErr, state, browserList)
+			c.renderState(meta, rel, relErr, state, hwReport, browserList)
 		})
 	}()
 }
@@ -415,8 +615,26 @@ func (c *controller) renderState(
 	rel *releases.Release,
 	relErr error,
 	state installer.ServerState,
+	hwReport hardware.Report,
 	browserList []browsers.BrowserInfo,
 ) {
+	if c.hwSummaryLbl != nil {
+		summary := hwReport.SummaryText(c.tr.HardwareNoGPU)
+		recLabel := c.profileLabel(hwReport.RecommendedProfile, false)
+		c.hwSummaryLbl.SetText(fmt.Sprintf(c.tr.HardwareDetectedLabel, summary, recLabel))
+		c.hwSummaryLbl.Show()
+	}
+
+	if c.profileSelect != nil {
+		c.profileSelect.Options = c.profileOptions()
+		targetProfile := hwReport.RecommendedProfile
+		if meta != nil {
+			targetProfile = meta.EffectiveProfile()
+		}
+		c.profileSelect.SetSelected(c.profileLabel(targetProfile, true))
+		c.profileSelect.Refresh()
+	}
+
 	if meta != nil {
 		switch meta.WhisperModel {
 		case "tiny":
@@ -432,21 +650,20 @@ func (c *controller) renderState(
 	case installer.StateNotInstalled:
 		c.serverStatusLbl.SetText(c.tr.ServerNotInstalled)
 		c.statusBadge.SetText(c.tr.StatusMissing)
-		c.actionBtn.SetText(c.tr.BtnInstallServer)
 	case installer.StateUpdateAvailable:
 		c.serverStatusLbl.SetText(fmt.Sprintf(c.tr.ServerUpdateAvailable, meta.Version, rel.Version))
 		c.statusBadge.SetText(c.tr.StatusUpdate)
-		c.actionBtn.SetText(c.tr.BtnUpdateServer)
 	default:
+		profLabel := c.profileLabel(meta.EffectiveProfile(), false)
 		if rel == nil {
-			c.serverStatusLbl.SetText(fmt.Sprintf(c.tr.ServerLatestUnknown, meta.Version))
+			c.serverStatusLbl.SetText(fmt.Sprintf(c.tr.ServerLatestUnknown, meta.Version, profLabel))
 			c.statusBadge.SetText(c.tr.StatusError)
 		} else {
-			c.serverStatusLbl.SetText(fmt.Sprintf(c.tr.ServerInstalled, meta.Version))
+			c.serverStatusLbl.SetText(fmt.Sprintf(c.tr.ServerInstalled, meta.Version, profLabel))
 			c.statusBadge.SetText(c.tr.StatusReady)
 		}
-		c.actionBtn.SetText(c.tr.BtnReinstallServer)
 	}
+	c.updateProfileUI()
 
 	if relErr != nil {
 		c.serverErrLbl.SetText(fmt.Sprintf(c.tr.ServerReleaseErrorNote, relErr.Error()))
@@ -564,6 +781,7 @@ func (c *controller) startInstall() {
 	c.mu.Unlock()
 
 	model := c.selectedModel()
+	profile := c.selectedProfile()
 
 	c.setRunning(true, false)
 	if c.cfg.Debug && c.logsAccordion != nil {
@@ -629,6 +847,14 @@ func (c *controller) startInstall() {
 		}
 		c.appendLog("[installer] SHA-256 OK.")
 
+		stopScript := runner.StopScriptPath(runtime.GOOS, installDir)
+		if _, err := os.Stat(stopScript); err == nil {
+			c.appendLog("[installer] Stopping existing server before update…")
+			if err := runner.RunStop(ctx, installDir, c.appendLog); err != nil {
+				c.appendLog(fmt.Sprintf("[warn] stop before update: %v", err))
+			}
+		}
+
 		c.setStep(c.tr.StepExtractingServer)
 		c.appendLog(fmt.Sprintf("[installer] Extracting to %s…", installDir))
 		if err := installer.InstallServerFromArchive(archivePath, installDir); err != nil {
@@ -641,6 +867,8 @@ func (c *controller) startInstall() {
 
 		opts := runner.InstallOptions{
 			ServerDir:      installDir,
+			Profile:        profile,
+			LowVRAM:        "auto",
 			WhisperModel:   model,
 			AutoStart:      true,
 			CWSExtensionID: c.cfg.CWSExtensionID,
@@ -654,6 +882,7 @@ func (c *controller) startInstall() {
 		meta := installer.VersionMetadata{
 			Version:      rel.Version,
 			WhisperModel: model,
+			Profile:      profile,
 			AutoStart:    true,
 			InstallDir:   installDir,
 		}

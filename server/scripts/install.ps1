@@ -1,5 +1,9 @@
 [CmdletBinding()]
 param(
+    [ValidateSet("auto", "cpu-fast", "gpu-balanced", "gpu-quality")]
+    [string]$Profile = "auto",
+    [ValidateSet("auto", "on", "off")]
+    [string]$LowVram = "auto",
     [switch]$SkipModels,
     [switch]$NoService,
     [switch]$NoTranslationPair,
@@ -13,6 +17,9 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+$TorchIndexUrl = if ($env:STOOD_DUB_TORCH_INDEX_URL) { $env:STOOD_DUB_TORCH_INDEX_URL } else { "https://download.pytorch.org/whl/cu124" }
+$LlamaCppIndexUrl = if ($env:STOOD_DUB_LLAMA_CPP_INDEX_URL) { $env:STOOD_DUB_LLAMA_CPP_INDEX_URL } else { "https://abetlen.github.io/llama-cpp-python/whl/cu124" }
 
 # ID oficial de Chrome Web Store (32 caracteres a-p).
 # Puede sobrescribirse via la variable de entorno STOOD_DUB_CWS_EXTENSION_ID.
@@ -51,11 +58,63 @@ function Ensure-Uv {
     }
 }
 
+function Get-ProfileDiskEstimate {
+    param([string]$ProfileId)
+    switch ($ProfileId) {
+        "gpu-quality"  { return "~7.5 GB" }
+        "gpu-balanced" { return "~4.5 GB" }
+        default        { return "~0.8 GB" }
+    }
+}
+
+function Detect-HardwareProfile {
+    $result = @{
+        GpuName = ""
+        VramMB  = 0
+        Recommended = "cpu-fast"
+    }
+    $smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
+    if (-not $smi) {
+        return $result
+    }
+    try {
+        $lines = & $smi.Source --query-gpu=name,memory.total --format=csv,noheader,nounits 2>$null
+        $bestVram = 0
+        $bestName = ""
+        foreach ($line in $lines) {
+            if ([string]::IsNullOrWhiteSpace($line)) { continue }
+            $idx = $line.LastIndexOf(",")
+            if ($idx -lt 0) { continue }
+            $name = $line.Substring(0, $idx).Trim()
+            $memStr = ($line.Substring($idx + 1).Trim() -split '\.')[0]
+            $memVal = 0
+            if ([int]::TryParse($memStr, [ref]$memVal) -and $memVal -gt $bestVram) {
+                $bestVram = $memVal
+                $bestName = $name
+            }
+        }
+        if ($bestVram -gt 0) {
+            $result.GpuName = $bestName
+            $result.VramMB = $bestVram
+            if ($bestVram -ge 12288) {
+                $result.Recommended = "gpu-quality"
+            } elseif ($bestVram -ge 6144) {
+                $result.Recommended = "gpu-balanced"
+            }
+        }
+    } catch {
+        # Fallback to cpu-fast if nvidia-smi fails
+    }
+    return $result
+}
+
 function Write-HiddenLauncher {
     param(
         [string]$ServerExe,
         [string]$WorkDir,
         [int]$ServerPort,
+        [string]$ProfileId,
+        [string]$LowVramMode,
         [string]$ModelSize,
         [int]$IdleSec,
         [string]$OutLog
@@ -63,7 +122,7 @@ function Write-HiddenLauncher {
     if (-not (Test-Path $StateDir)) {
         New-Item -ItemType Directory -Path $StateDir -Force | Out-Null
     }
-    $cmdLine = "cmd.exe /c `"`"$ServerExe`" --host 127.0.0.1 --port $ServerPort --whisper-model $ModelSize --idle-unload-seconds $IdleSec >> `"$OutLog`" 2>&1`""
+    $cmdLine = "cmd.exe /c `"`"$ServerExe`" --host 127.0.0.1 --port $ServerPort --profile $ProfileId --low-vram $LowVramMode --whisper-model $ModelSize --idle-unload-seconds $IdleSec >> `"$OutLog`" 2>&1`""
     $vbsCmd = $cmdLine.Replace('"', '""')
     $vbsWorkDir = $WorkDir.Replace('"', '""')
     $vbsContent = @"
@@ -77,13 +136,15 @@ shell.Run "$vbsCmd", 0, False
 }
 
 function Register-AutoStart {
+    param([string]$ProfileId = "cpu-fast")
     $wscriptExe = Join-Path $env:SystemRoot "System32\wscript.exe"
+    $desc = "Stood Dub Local Streaming Server ($ProfileId)"
     $registered = $false
     try {
         $action = New-ScheduledTaskAction -Execute $wscriptExe -Argument "//B //Nologo `"$LauncherVbs`""
         $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
         $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
-        Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -Description "Stood Dub Local CPU Streaming Server" -Force | Out-Null
+        Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -Description $desc -Force | Out-Null
         $registered = $true
         Write-Host "[Stood Dub] Tarea programada de usuario registrada: $TaskName"
     } catch {
@@ -97,15 +158,62 @@ function Register-AutoStart {
         $shortcut.Arguments = "//B //Nologo `"$LauncherVbs`""
         $shortcut.WorkingDirectory = $ServerDir
         $shortcut.WindowStyle = 7
-        $shortcut.Description = "Stood Dub Local CPU Streaming Server"
+        $shortcut.Description = $desc
         $shortcut.Save()
         Write-Host "[Stood Dub] Acceso directo creado en Startup: $StartupShortcut"
     }
 }
 
+$hw = Detect-HardwareProfile
+if ($hw.VramMB -gt 0) {
+    $vramGB = [math]::Round($hw.VramMB / 1024.0)
+    Write-Host "[Stood Dub] Hardware detectado: $($hw.GpuName) (~$vramGB GB VRAM) -> recomendado: $($hw.Recommended) ($(Get-ProfileDiskEstimate $hw.Recommended))"
+} else {
+    Write-Host "[Stood Dub] Hardware detectado: sin GPU NVIDIA compatible -> recomendado: cpu-fast (~0.8 GB)"
+}
+
+$ResolvedProfile = $Profile
+if ($ResolvedProfile -eq "auto") {
+    $ResolvedProfile = $hw.Recommended
+    $profileExplicit = $PSBoundParameters.ContainsKey("Profile")
+    if (-not $profileExplicit -and -not $Yes -and [Environment]::UserInteractive) {
+        Write-Host ""
+        Write-Host "Selecciona el perfil de instalacion:"
+        Write-Host "  1) cpu-fast      (~0.8 GB) - Ligero, 100 % CPU sin PyTorch"
+        Write-Host "  2) gpu-balanced  (~4.5 GB) - NVIDIA 6-8 GB VRAM (STT/traduccion GPU + NeuTTS Mini 1)"
+        Write-Host "  3) gpu-quality   (~7.5 GB) - NVIDIA 12+ GB VRAM (STT/traduccion GPU + NeuTTS Mini 1)"
+        $defaultChoice = "1"
+        if ($hw.Recommended -eq "gpu-balanced") { $defaultChoice = "2" }
+        elseif ($hw.Recommended -eq "gpu-quality") { $defaultChoice = "3" }
+        $reply = Read-Host "Opcion [$defaultChoice]"
+        if ([string]::IsNullOrWhiteSpace($reply)) { $reply = $defaultChoice }
+        switch ($reply.Trim()) {
+            "1" { $ResolvedProfile = "cpu-fast" }
+            "cpu-fast" { $ResolvedProfile = "cpu-fast" }
+            "2" { $ResolvedProfile = "gpu-balanced" }
+            "gpu-balanced" { $ResolvedProfile = "gpu-balanced" }
+            "3" { $ResolvedProfile = "gpu-quality" }
+            "gpu-quality" { $ResolvedProfile = "gpu-quality" }
+            default {
+                Write-Host "[Stood Dub] Opcion no reconocida; usando recomendado: $($hw.Recommended)"
+                $ResolvedProfile = $hw.Recommended
+            }
+        }
+    }
+}
+
+Write-Host "[Stood Dub] Perfil seleccionado: $ResolvedProfile (espacio estimado en disco: $(Get-ProfileDiskEstimate $ResolvedProfile), low-vram: $LowVram)"
+
 Ensure-Uv
 
-Write-Host "[Stood Dub] Sincronizando entorno Python en $ServerDir..."
+# Detener cualquier instancia previa del servidor antes de actualizar .venv o cambiar de perfil
+$StopScript = Join-Path $ScriptDir "stop.ps1"
+if (Test-Path $StopScript) {
+    & $StopScript
+    Start-Sleep -Milliseconds 500
+}
+
+Write-Host "[Stood Dub] Sincronizando entorno Python en $ServerDir (perfil: $ResolvedProfile)..."
 Push-Location $ServerDir
 try {
     if (Test-Path (Join-Path $ServerDir "uv.lock")) {
@@ -120,25 +228,54 @@ try {
         throw "Fallo 'uv sync' (codigo $LASTEXITCODE)."
     }
 
-    if (-not $SkipModels) {
-        $modelArgs = @("run", "stood-dub-models", "--whisper-model", $WhisperModel)
-        if ($NoTranslationPair) {
-            $modelArgs += "--no-translation-pair"
-        } else {
-            foreach ($pair in $LangPair) {
-                $modelArgs += @("--lang-pair", $pair)
-            }
+    if ($ResolvedProfile -ne "cpu-fast") {
+        Write-Host "[Stood Dub] Instalando PyTorch CUDA 12.4 + librerias CUDA..."
+        & uv pip install --extra-index-url $TorchIndexUrl "torch>=2.4" "nvidia-cublas-cu12>=12.4" "nvidia-cudnn-cu12>=9.1"
+        if ($LASTEXITCODE -ne 0) {
+            throw "Fallo 'uv pip install' de PyTorch CUDA (codigo $LASTEXITCODE)."
         }
+        Write-Host "[Stood Dub] Instalando llama-cpp-python (rueda precompilada CUDA 12.4)..."
+        & uv pip install --extra-index-url $LlamaCppIndexUrl --only-binary llama-cpp-python "llama-cpp-python>=0.3"
+        if ($LASTEXITCODE -ne 0) {
+            throw "Fallo 'uv pip install llama-cpp-python' (codigo $LASTEXITCODE)."
+        }
+        Write-Host "[Stood Dub] Verificando imports GPU y soporte CUDA..."
+        & uv run --no-sync python -c "import torch, llama_cpp; print('GPU imports OK | torch=' + torch.__version__ + ' | cuda=' + str(torch.cuda.is_available())); assert torch.cuda.is_available(), 'PyTorch sin soporte CUDA (torch.cuda.is_available() == False)'"
+        if ($LASTEXITCODE -ne 0) {
+            throw "Fallo la verificacion de imports GPU / CUDA (codigo $LASTEXITCODE)."
+        }
+    }
 
-        Write-Host "[Stood Dub] Comprobando y descargando modelos locales..."
-        & uv @modelArgs
-        $modelExit = $LASTEXITCODE
-        if ($modelExit -eq 3) {
-            Write-Warning "La instalacion del entorno continua, pero falta aceptar la licencia de neuphonic/neutts-mini-1 en Hugging Face."
-            Write-Host "            Cuando aceptes la licencia y ejecutes 'hf auth login' (o definas HF_TOKEN), lanza:"
-            Write-Host "            cd `"$ServerDir`" && uv run stood-dub-models --skip-whisper --no-translation-pair"
-        } elseif ($modelExit -ne 0) {
-            Write-Warning "Algun modelo no pudo descargarse ahora (codigo $modelExit). Se descargara bajo demanda al primer uso."
+    if (-not $SkipModels) {
+        if ($ResolvedProfile -eq "cpu-fast") {
+            $modelArgs = @("run", "--no-sync", "stood-dub-models", "--whisper-model", $WhisperModel)
+            if ($NoTranslationPair) {
+                $modelArgs += "--no-translation-pair"
+            } else {
+                foreach ($pair in $LangPair) {
+                    $modelArgs += @("--lang-pair", $pair)
+                }
+            }
+
+            Write-Host "[Stood Dub] Comprobando y descargando modelos locales (CPU)..."
+            & uv @modelArgs
+            $modelExit = $LASTEXITCODE
+            if ($modelExit -eq 3) {
+                Write-Warning "La instalacion del entorno continua, pero falta aceptar la licencia de neuphonic/neutts-mini-1 en Hugging Face."
+                Write-Host "            Cuando aceptes la licencia y ejecutes 'hf auth login' (o definas HF_TOKEN), lanza:"
+                Write-Host "            cd `"$ServerDir`" && uv run --no-sync stood-dub-models --skip-whisper --no-translation-pair"
+            } elseif ($modelExit -ne 0) {
+                Write-Warning "Algun modelo no pudo descargarse ahora (codigo $modelExit). Se descargara bajo demanda al primer uso."
+            }
+        } else {
+            Write-Host "[Stood Dub] Comprobando y descargando modelos para perfil '$ResolvedProfile' (STT/traduccion GPU anonimos + NeuTTS Mini 1)..."
+            & uv run --no-sync stood-dub-models --profile $ResolvedProfile
+            $modelExit = $LASTEXITCODE
+            if ($modelExit -eq 3) {
+                Write-Warning "Falta aceptar la licencia de neuphonic/neutts-mini-1 en Hugging Face (o copiar los GGUF locales en server\models\neutts)."
+            } elseif ($modelExit -ne 0) {
+                Write-Warning "Algun modelo no pudo descargarse ahora (codigo $modelExit). Reintenta con: uv run --no-sync stood-dub-models --profile $ResolvedProfile"
+            }
         }
     } else {
         Write-Host "[Stood Dub] Predescarga de modelos omitida (-SkipModels)."
@@ -156,7 +293,7 @@ if (-not (Test-Path $StateDir)) {
     New-Item -ItemType Directory -Path $StateDir -Force | Out-Null
 }
 
-Write-HiddenLauncher -ServerExe $ServerExe -WorkDir $ServerDir -ServerPort $Port -ModelSize $WhisperModel -IdleSec $IdleUnloadSeconds -OutLog $LogFile
+Write-HiddenLauncher -ServerExe $ServerExe -WorkDir $ServerDir -ServerPort $Port -ProfileId $ResolvedProfile -LowVramMode $LowVram -ModelSize $WhisperModel -IdleSec $IdleUnloadSeconds -OutLog $LogFile
 
 $installService = $false
 if (-not $NoService) {
@@ -171,8 +308,8 @@ if (-not $NoService) {
 }
 
 if ($installService) {
-    Register-AutoStart
-    & (Join-Path $ScriptDir "start.ps1") -Port $Port
+    Register-AutoStart -ProfileId $ResolvedProfile
+    & (Join-Path $ScriptDir "start.ps1") -Port $Port -Profile $ResolvedProfile -LowVram $LowVram
 } else {
     Write-Host "[Stood Dub] Arranque automatico no registrado (-NoService o eleccion del usuario)."
     Write-Host "            Para iniciarlo manualmente: `"$ScriptDir\start.bat`""

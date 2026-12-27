@@ -20,7 +20,7 @@ def resolve_gpu_stt_snapshot(
     models_dir: Path | None = None,
 ) -> str:
     """Resolve/download a faster-whisper CUDA model snapshot anonymously (token=False)."""
-    from huggingface_hub import snapshot_download
+    from stood_dub.hf_utils import safe_snapshot_download
 
     kwargs: dict[str, object] = {
         "repo_id": model_repo,
@@ -30,7 +30,7 @@ def resolve_gpu_stt_snapshot(
         whisper_dir = models_dir / "whisper"
         whisper_dir.mkdir(parents=True, exist_ok=True)
         kwargs["cache_dir"] = str(whisper_dir)
-    return snapshot_download(**kwargs)
+    return safe_snapshot_download(**kwargs)
 
 
 class GPUTranscriber:

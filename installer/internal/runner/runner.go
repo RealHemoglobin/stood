@@ -16,6 +16,8 @@ import (
 // InstallOptions configures the server install script invocation.
 type InstallOptions struct {
 	ServerDir      string
+	Profile        string
+	LowVRAM        string
 	WhisperModel   string
 	AutoStart      bool
 	SkipModels     bool
@@ -47,6 +49,18 @@ func BuildInstallCommandForOS(targetOS string, opts InstallOptions, baseEnv []st
 	if model == "" {
 		model = "small"
 	}
+	profile := strings.ToLower(strings.TrimSpace(opts.Profile))
+	switch profile {
+	case "gpu-balanced", "gpu-quality", "cpu-fast":
+	default:
+		profile = "cpu-fast"
+	}
+	lowVRAM := strings.ToLower(strings.TrimSpace(opts.LowVRAM))
+	switch lowVRAM {
+	case "auto", "on", "off":
+	default:
+		lowVRAM = ""
+	}
 
 	env := append([]string{}, baseEnv...)
 	if cwsID := strings.TrimSpace(opts.CWSExtensionID); cwsID != "" {
@@ -61,7 +75,13 @@ func BuildInstallCommandForOS(targetOS string, opts InstallOptions, baseEnv []st
 			"-ExecutionPolicy", "Bypass",
 			"-File", script,
 			"-Yes",
-			"-WhisperModel", model,
+			"-Profile", profile,
+		}
+		if lowVRAM != "" {
+			args = append(args, "-LowVram", lowVRAM)
+		}
+		if profile == "cpu-fast" {
+			args = append(args, "-WhisperModel", model)
 		}
 		if !opts.AutoStart {
 			args = append(args, "-NoService")
@@ -86,7 +106,13 @@ func BuildInstallCommandForOS(targetOS string, opts InstallOptions, baseEnv []st
 		args := []string{
 			script,
 			"--yes",
-			"--whisper-model", model,
+			"--profile", profile,
+		}
+		if lowVRAM != "" {
+			args = append(args, "--low-vram", lowVRAM)
+		}
+		if profile == "cpu-fast" {
+			args = append(args, "--whisper-model", model)
 		}
 		if !opts.AutoStart {
 			args = append(args, "--no-service")
@@ -161,6 +187,46 @@ func RunInstall(ctx context.Context, opts InstallOptions, onLog LogFunc) error {
 	return runSpec(ctx, BuildInstallCommand(opts), onLog)
 }
 
+// StopScriptPath returns the OS-appropriate stop script path inside serverDir.
+func StopScriptPath(targetOS, serverDir string) string {
+	if targetOS == "windows" {
+		return filepath.Join(serverDir, "scripts", "stop.ps1")
+	}
+	return filepath.Join(serverDir, "scripts", "stop.sh")
+}
+
+// BuildStopCommandForOS builds the platform-specific stop command spec for "linux" or "windows".
+func BuildStopCommandForOS(targetOS, serverDir string, baseEnv []string) CommandSpec {
+	env := append([]string{}, baseEnv...)
+	script := StopScriptPath(targetOS, serverDir)
+
+	switch targetOS {
+	case "windows":
+		return CommandSpec{
+			Program: "powershell",
+			Args: []string{
+				"-NoProfile",
+				"-ExecutionPolicy", "Bypass",
+				"-File", script,
+			},
+			Dir: os.TempDir(),
+			Env: env,
+		}
+	default:
+		return CommandSpec{
+			Program: "bash",
+			Args:    []string{script},
+			Dir:     os.TempDir(),
+			Env:     env,
+		}
+	}
+}
+
+// RunStop executes the server stop script if present and streams output to onLog.
+func RunStop(ctx context.Context, serverDir string, onLog LogFunc) error {
+	return runSpec(ctx, BuildStopCommandForOS(runtime.GOOS, serverDir, os.Environ()), onLog)
+}
+
 // UninstallScriptPath returns the OS-appropriate uninstall script path inside serverDir.
 func UninstallScriptPath(targetOS, serverDir string) string {
 	if targetOS == "windows" {
@@ -191,7 +257,7 @@ func BuildUninstallCommandForOS(targetOS string, opts UninstallOptions, baseEnv 
 		return CommandSpec{
 			Program: "powershell",
 			Args:    args,
-			Dir:     opts.ServerDir,
+			Dir:     os.TempDir(),
 			Env:     env,
 		}
 	default:
@@ -208,7 +274,7 @@ func BuildUninstallCommandForOS(targetOS string, opts UninstallOptions, baseEnv 
 		return CommandSpec{
 			Program: "bash",
 			Args:    args,
-			Dir:     opts.ServerDir,
+			Dir:     os.TempDir(),
 			Env:     env,
 		}
 	}

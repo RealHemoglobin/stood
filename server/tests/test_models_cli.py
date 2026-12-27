@@ -141,17 +141,23 @@ def test_gpu_profile_check_and_anonymous_download(capsys):
         assert report["profile"] == profile
         assert report["hf_token_required"] is False
         assert report["models"]["translator"]["repo_id"] == expected_tr
+        assert report["models"]["tts"]["repo_id"] == NEUTTS_REPO
         assert set(report["models"].keys()) == {"stt", "translator", "tts"}
 
-    calls: list[tuple[str, str, object]] = []
+    calls: list[tuple[str, str]] = []
 
     def fake_gpu_dl(repo_id: str, *, stage: str, allow_patterns, models_dir):
-        calls.append((stage, repo_id, allow_patterns))
+        calls.append((stage, repo_id))
         return f"/fake/{stage}"
+
+    def fake_tts_dl(repo_id: str):
+        calls.append(("tts", repo_id))
+        return "/fake/tts"
 
     code_dl = run_models_cli(
         ["--profile", "gpu-quality", "--json"],
         download_gpu_repo=fake_gpu_dl,
+        download_tts=fake_tts_dl,
     )
     assert code_dl == EXIT_OK
     dl_data = json.loads(capsys.readouterr().out)

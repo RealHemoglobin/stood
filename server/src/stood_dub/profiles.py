@@ -12,7 +12,6 @@ from stood_dub.gpu_translator import (
     GPU_TRANSLATOR_QUALITY_REPO,
     GPUContextualTranslator,
 )
-from stood_dub.gpu_tts import GPU_TTS_BALANCED_REPO, GPU_TTS_QUALITY_REPO, GPUQwenVoiceCloner
 from stood_dub.stt import LocalTranscriber
 from stood_dub.translator import LocalTranslator
 from stood_dub.tts import LocalVoiceCloner
@@ -161,15 +160,15 @@ OFFICIAL_PROFILE_SPECS: tuple[ProfileSpec, ...] = (
         requirements=ProfileRequirements(
             min_vram_gb=6.0,
             recommended_ram_gb=8.0,
-            disk_gb=6.5,
+            disk_gb=4.5,
             requires_cuda=True,
         ),
         models=ProfileModels(
             stt="mobiuslabsgmbh/faster-whisper-large-v3-turbo",
             translator="Qwen/Qwen3-4B-GGUF",
-            tts="Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+            tts="neuphonic/neutts-mini-1 (Q8_0, CPU)",
         ),
-        expected_latency_s=LatencyEstimate(min_s=6.0, typical_s=8.0, max_s=12.0),
+        expected_latency_s=LatencyEstimate(min_s=3.5, typical_s=5.0, max_s=8.0),
     ),
     ProfileSpec(
         id="gpu-quality",
@@ -179,15 +178,15 @@ OFFICIAL_PROFILE_SPECS: tuple[ProfileSpec, ...] = (
         requirements=ProfileRequirements(
             min_vram_gb=12.0,
             recommended_ram_gb=16.0,
-            disk_gb=12.0,
+            disk_gb=7.5,
             requires_cuda=True,
         ),
         models=ProfileModels(
             stt="Systran/faster-whisper-large-v3",
             translator="Qwen/Qwen2.5-7B-Instruct-GGUF",
-            tts="Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+            tts="neuphonic/neutts-mini-1 (Q8_0, CPU)",
         ),
-        expected_latency_s=LatencyEstimate(min_s=8.0, typical_s=10.5, max_s=16.0),
+        expected_latency_s=LatencyEstimate(min_s=4.5, typical_s=6.5, max_s=10.0),
     ),
 )
 
@@ -309,8 +308,8 @@ def _gpu_factories_for(profile_id: str) -> tuple[STTFactory, TranslatorFactory, 
                 max_context_items=cfg.translation_context_size,
                 models_dir=cfg.models_dir,
             ),
-            lambda cfg: GPUQwenVoiceCloner(
-                model_repo=GPU_TTS_BALANCED_REPO,
+            lambda cfg: LocalVoiceCloner(
+                n_threads=cfg.cpu_threads,
                 models_dir=cfg.models_dir,
             ),
         )
@@ -326,8 +325,8 @@ def _gpu_factories_for(profile_id: str) -> tuple[STTFactory, TranslatorFactory, 
                 max_context_items=cfg.translation_context_size,
                 models_dir=cfg.models_dir,
             ),
-            lambda cfg: GPUQwenVoiceCloner(
-                model_repo=GPU_TTS_QUALITY_REPO,
+            lambda cfg: LocalVoiceCloner(
+                n_threads=cfg.cpu_threads,
                 models_dir=cfg.models_dir,
             ),
         )

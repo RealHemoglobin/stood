@@ -18,7 +18,6 @@ from stood_dub.gpu_translator import (
     GPU_TRANSLATOR_BALANCED_REPO,
     GPU_TRANSLATOR_QUALITY_REPO,
 )
-from stood_dub.gpu_tts import GPU_TTS_BALANCED_REPO, GPU_TTS_QUALITY_REPO
 from stood_dub.translator import DEFAULT_MODEL_REGISTRY, normalize_lang, resolve_route
 from stood_dub.tts import NEUTTS_DEFAULT_REPO, resolve_neutts_model_dir
 
@@ -26,22 +25,22 @@ SUPPORTED_PROFILES: tuple[str, ...] = ("cpu-fast", "gpu-balanced", "gpu-quality"
 
 GPU_PROFILE_SPECS: dict[str, dict[str, Any]] = {
     "gpu-balanced": {
-        "disk_estimate_gb": 6.5,
+        "disk_estimate_gb": 4.5,
         "stt": {"repo_id": GPU_STT_BALANCED_REPO, "allow_patterns": None},
         "translator": {
             "repo_id": GPU_TRANSLATOR_BALANCED_REPO,
             "allow_patterns": list(APPROVED_GGUF_MODELS[GPU_TRANSLATOR_BALANCED_REPO].allow_patterns),
         },
-        "tts": {"repo_id": GPU_TTS_BALANCED_REPO, "allow_patterns": None},
+        "tts": {"repo_id": NEUTTS_DEFAULT_REPO, "allow_patterns": None, "engine": "neutts"},
     },
     "gpu-quality": {
-        "disk_estimate_gb": 12.0,
+        "disk_estimate_gb": 7.5,
         "stt": {"repo_id": GPU_STT_QUALITY_REPO, "allow_patterns": None},
         "translator": {
             "repo_id": GPU_TRANSLATOR_QUALITY_REPO,
             "allow_patterns": list(APPROVED_GGUF_MODELS[GPU_TRANSLATOR_QUALITY_REPO].allow_patterns),
         },
-        "tts": {"repo_id": GPU_TTS_QUALITY_REPO, "allow_patterns": None},
+        "tts": {"repo_id": NEUTTS_DEFAULT_REPO, "allow_patterns": None, "engine": "neutts"},
     },
 }
 
@@ -180,17 +179,25 @@ def check_gpu_profile_environment(
 
     models_info: dict[str, Any] = {}
     missing: list[str] = []
+    bundled_neutts = resolve_neutts_model_dir()
     for stage in ("stt", "translator", "tts"):
         repo_id = spec[stage]["repo_id"]
-        cached = _is_repo_cached(repo_id, cache_dirs)
+        is_neutts = spec[stage].get("engine") == "neutts"
+        if is_neutts and bundled_neutts is not None:
+            cached = True
+        else:
+            cached = _is_repo_cached(repo_id, cache_dirs)
         if not cached:
             missing.append(stage)
         models_info[stage] = {
             "repo_id": repo_id,
             "cached": cached,
-            "anonymous_download": True,
+            "anonymous_download": not is_neutts,
             "allow_patterns": spec[stage]["allow_patterns"],
         }
+        if is_neutts and bundled_neutts is not None:
+            models_info[stage]["bundled"] = True
+            models_info[stage]["local_dir"] = str(bundled_neutts)
 
     return {
         "profile": profile,
@@ -216,7 +223,7 @@ def _default_download_gpu_repo(
     models_dir: Path | None,
 ) -> str:
     """Download a GPU model repository strictly anonymously (token=False)."""
-    from huggingface_hub import snapshot_download
+    from stood_dub.hf_utils import safe_snapshot_download
 
     kwargs: dict[str, Any] = {
         "repo_id": repo_id,
@@ -229,7 +236,7 @@ def _default_download_gpu_repo(
         target = models_dir / sub_name
         target.mkdir(parents=True, exist_ok=True)
         kwargs["cache_dir"] = str(target)
-    return snapshot_download(**kwargs)
+    return safe_snapshot_download(**kwargs)
 
 
 def check_environment(
@@ -283,9 +290,9 @@ def check_environment(
 
 
 def _default_download_tts(repo_id: str) -> str:
-    from huggingface_hub import snapshot_download
+    from stood_dub.hf_utils import safe_snapshot_download
 
-    return snapshot_download(repo_id=repo_id)
+    return safe_snapshot_download(repo_id=repo_id)
 
 
 def _default_download_whisper(model_size: str, models_dir: Path | None) -> str:
@@ -307,7 +314,7 @@ def _default_download_whisper(model_size: str, models_dir: Path | None) -> str:
 
 
 def _default_download_translation(repo_id: str, models_dir: Path | None) -> str:
-    from huggingface_hub import snapshot_download
+    from stood_dub.hf_utils import safe_snapshot_download
 
     kwargs: dict[str, Any] = {
         "repo_id": repo_id,
@@ -317,7 +324,7 @@ def _default_download_translation(repo_id: str, models_dir: Path | None) -> str:
         tr_dir = models_dir / "translation"
         tr_dir.mkdir(parents=True, exist_ok=True)
         kwargs["cache_dir"] = str(tr_dir)
-    return snapshot_download(**kwargs)
+    return safe_snapshot_download(**kwargs)
 
 
 def run_models_cli(
@@ -417,6 +424,34 @@ def run_models_cli(
                 continue
             item = spec[stage]
             repo_id = item["repo_id"]
+            is_neutts = item.get("engine") == "neutts"
+            if is_neutts:
+                bundled_neutts = resolve_neutts_model_dir()
+                if bundled_neutts is not None:
+                    gpu_results["downloaded"][stage] = str(bundled_neutts)
+                    if not args.as_json:
+                        print(f"[{idx}/3] TTS {repo_id} encontrado localmente en {bundled_neutts}.", flush=True)
+                    continue
+                if not args.as_json:
+                    print(f"[{idx}/3] Descargando {stage} ({repo_id}, NeuTTS Mini 1 CPU)...", flush=True)
+                try:
+                    dl_tts = download_tts or _default_download_tts
+                    dl_tts(repo_id)
+                    gpu_results["downloaded"][stage] = repo_id
+                    if not args.as_json:
+                        print(f"      OK: {repo_id}")
+                except Exception as exc:
+                    is_auth = _is_hf_auth_error(exc)
+                    gpu_results["ok"] = False
+                    gpu_results["errors"].append({
+                        "stage": stage,
+                        "code": "hf_auth_required" if is_auth else "download_error",
+                        "message": str(exc),
+                    })
+                    exit_code = EXIT_HF_AUTH_REQUIRED if is_auth else (EXIT_ERROR if exit_code == EXIT_OK else exit_code)
+                    if not args.as_json:
+                        print(f"      ERROR descargando {repo_id}: {exc}", file=sys.stderr)
+                continue
             if not args.as_json:
                 print(f"[{idx}/3] Descargando {stage} ({repo_id}, token=False)...", flush=True)
             try:

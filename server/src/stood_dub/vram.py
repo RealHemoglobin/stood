@@ -14,7 +14,6 @@ LOW_VRAM_THRESHOLD_MB = 7680.0
 _REQUIRED_GPU_MODULES: tuple[tuple[str, str], ...] = (
     ("torch", "torch (CUDA)"),
     ("llama_cpp", "llama-cpp-python"),
-    ("qwen_tts", "qwen-tts"),
 )
 
 

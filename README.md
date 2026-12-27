@@ -109,8 +109,15 @@ uv run pytest -v
 Arrancar el servidor manualmente en modo desarrollo:
 ```bash
 cd server
-uv run stood-dub-server --host 127.0.0.1 --port 8765 --whisper-model small --idle-unload-seconds 300
+uv run stood-dub-server --host 127.0.0.1 --port 8765 --profile cpu-fast --whisper-model small --idle-unload-seconds 300
 ```
+
+> **Perfiles adaptativos por hardware (`install.sh` / `install.ps1` e instalador gráfico):** se detecta automáticamente la GPU NVIDIA vía `nvidia-smi` y se recomienda:
+> - `cpu-fast` *(~0,8 GB, sin GPU o < 6 GB VRAM)*: instalación ligera 100 % CPU sin PyTorch ni CUDA.
+> - `gpu-balanced` *(~4,5 GB, 6–8 GB VRAM)*: `faster-whisper-large-v3-turbo` + `Qwen3-4B` (GPU, sin `HF_TOKEN`) + `NeuTTS Mini 1` (CPU).
+> - `gpu-quality` *(~7,5 GB, ≥ 12 GB VRAM)*: `faster-whisper-large-v3` + `Qwen2.5-7B-Instruct` (GPU, sin `HF_TOKEN`) + `NeuTTS Mini 1` (CPU).
+>
+> Puedes elegir o cambiar el perfil en sitio desde el instalador gráfico o con `--profile <auto|cpu-fast|gpu-balanced|gpu-quality>` / `-Profile`.
 
 > **Modelo NeuTTS en desarrollo local:** los archivos `.gguf` de `neuphonic/neutts-mini-1` no están en Git por tamaño (~122 MB). El servidor los busca automáticamente en `$STOOD_DUB_NEUTTS_DIR`, `server/models/neutts/` o `android/app/src/main/assets/neutts/`. Si no existen en disco, hará fallback a Hugging Face (requiere aceptar la licencia en `https://huggingface.co/neuphonic/neutts-mini-1` y ejecutar `hf auth login` o definir `HF_TOKEN`).
 

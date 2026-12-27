@@ -256,7 +256,7 @@ Development is divided into **two sequential products**, organized into small, c
   - Conditional Python dependency installation inside `.venv` (separate lightweight CPU extras without PyTorch vs. GPU extras with acceleration runtimes) so modest machines keep a small, fast install.
   - Clear disk-space estimates in the installer UI, token-free model downloads for the chosen profile, and safe profile switching or in-place updates preserving existing user configuration.
 - **Verification criteria:**
-  - On a machine without a dedicated GPU, the installer recommends and installs the **Lightweight CPU** profile without downloading heavy GPU runtimes; on a compatible GPU machine, it proposes the **High-Quality GPU** profile, installs its dependencies and models without tokens, and leaves the server ready for the existing extension.
+  - [x] On a machine without a dedicated GPU, the installer recommends and installs the **Lightweight CPU** profile without downloading heavy GPU runtimes; on a compatible GPU machine, it proposes the **High-Quality GPU** profile, installs its dependencies and models (anonymous GPU STT/translation + `NeuTTS Mini 1` on CPU), and leaves the server ready for the existing extension. *(Validated by the user on Linux and Windows; `go vet`, `go test -v -race ./...`, `bash -n`, and `uv run pytest -v` (`87 passed`) passing. Includes light/dark theme toggle, readable logs in both themes, and removal of `gpu_tts.py`/`qwen-tts`.)*
 
 ### Phase 26: Long-Delay VOD Video Synchronization (10–20 s) in the Extension (`extension/src/sync/`)
 **Goal:** Transparently adapt the extension's VOD video synchronization to tolerate 10–20 s delays when paired with a High-Quality GPU server, keeping current CPU-profile behavior untouched.

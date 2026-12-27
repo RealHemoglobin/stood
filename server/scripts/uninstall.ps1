@@ -56,8 +56,25 @@ foreach ($keyPath in $NativeHostKeys) {
 }
 
 if (Test-Path $StateDir) {
-    Remove-Item -Path $StateDir -Recurse -Force
-    Write-Host "[Stood Dub] Directorio de estado eliminado: $StateDir"
+    $resolvedState = (Resolve-Path $StateDir).Path.TrimEnd('\')
+    $resolvedServer = (Resolve-Path $ServerDir).Path.TrimEnd('\')
+    $stateContainsServer = $resolvedServer.StartsWith($resolvedState + '\', [System.StringComparison]::OrdinalIgnoreCase) -or
+        $resolvedServer.Equals($resolvedState, [System.StringComparison]::OrdinalIgnoreCase)
+
+    if ($stateContainsServer) {
+        # $ServerDir lives inside $StateDir (e.g. %LOCALAPPDATA%\StoodDub\server).
+        # Remove only runtime state artifacts so we don't fail trying to delete our own CWD/scripts.
+        foreach ($item in @("launch-hidden.vbs", "server.log", "server.pid", "native-host")) {
+            $itemPath = Join-Path $StateDir $item
+            if (Test-Path $itemPath) {
+                Remove-Item -Path $itemPath -Recurse -Force -ErrorAction SilentlyContinue
+            }
+        }
+        Write-Host "[Stood Dub] Archivos de estado eliminados en: $StateDir"
+    } else {
+        Remove-Item -Path $StateDir -Recurse -Force -ErrorAction SilentlyContinue
+        Write-Host "[Stood Dub] Directorio de estado eliminado: $StateDir"
+    }
 }
 
 if (-not $RemoveVenv -and -not $Yes -and [Environment]::UserInteractive -and (Test-Path $VenvDir)) {
@@ -79,10 +96,14 @@ if ($PurgeCache) {
         $Patterns = @(
             "models--neuphonic--neutts-mini-1",
             "models--Systran--faster-whisper-*",
+            "models--mobiuslabsgmbh--faster-whisper-*",
             "models--michaelfeil--ct2fast-opus-mt-*",
             "models--ooeoeo--opus-mt-*",
             "models--craftwise--ct2-opus-mt-*",
-            "models--ilsp--opus-mt-*"
+            "models--ilsp--opus-mt-*",
+            "models--Qwen--Qwen3-4B-GGUF",
+            "models--Qwen--Qwen2.5-7B-Instruct-GGUF",
+            "models--Qwen--Qwen3-TTS-*"
         )
         foreach ($pattern in $Patterns) {
             Get-ChildItem -Path $HfHubDir -Filter $pattern -Directory -ErrorAction SilentlyContinue | ForEach-Object {

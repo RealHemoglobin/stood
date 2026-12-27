@@ -1,11 +1,20 @@
 [CmdletBinding()]
 param(
     [int]$Port = 8765,
+    [string]$Profile = "",
+    [string]$LowVram = "",
     [string]$WhisperModel = "small",
     [int]$IdleUnloadSeconds = 300
 )
 
 $ErrorActionPreference = "Stop"
+
+if ([string]::IsNullOrWhiteSpace($Profile)) {
+    $Profile = if ($env:STOOD_DUB_PROFILE) { $env:STOOD_DUB_PROFILE } else { "cpu-fast" }
+}
+if ([string]::IsNullOrWhiteSpace($LowVram)) {
+    $LowVram = if ($env:STOOD_DUB_LOW_VRAM) { $env:STOOD_DUB_LOW_VRAM } else { "auto" }
+}
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ServerDir = Split-Path -Parent $ScriptDir
@@ -52,7 +61,7 @@ try {
 
 if (-not $startedViaTask) {
     if (-not (Test-Path $LauncherVbs)) {
-        $cmdLine = "cmd.exe /c `"`"$ServerExe`" --host 127.0.0.1 --port $Port --whisper-model $WhisperModel --idle-unload-seconds $IdleUnloadSeconds >> `"$LogFile`" 2>&1`""
+        $cmdLine = "cmd.exe /c `"`"$ServerExe`" --host 127.0.0.1 --port $Port --profile $Profile --low-vram $LowVram --whisper-model $WhisperModel --idle-unload-seconds $IdleUnloadSeconds >> `"$LogFile`" 2>&1`""
         $vbsCmd = $cmdLine.Replace('"', '""')
         $vbsWorkDir = $ServerDir.Replace('"', '""')
         $vbsContent = @"

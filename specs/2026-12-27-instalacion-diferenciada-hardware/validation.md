@@ -46,25 +46,25 @@
 ## Validaciones manuales requeridas
 
 ### Linux (RTX 4090 — requerido en esta fase)
-- [ ] **Detección y UI en instalador gráfico:** lanzar `installer/bin/stood-dub-installer` (con `--local-release-dir` o modo normal) y comprobar que muestra CPU, RAM y `NVIDIA GeForce RTX 4090` (`~24 GB VRAM`), recomienda `GPU Alta Calidad (~10.5 GB)`, muestra espacio estimado por perfil y oculta el selector de Whisper al elegir perfiles GPU.
-- [ ] **Instalación/cambio de perfil con `install.sh`:** verificar en un directorio temporal o instalación real:
-  - `./server/scripts/install.sh --profile cpu-fast --no-service --skip-models --yes` instala entorno ligero sin PyTorch.
-  - `./server/scripts/install.sh --profile gpu-quality --no-service --yes` (con `env -u HF_TOKEN -u HUGGING_FACE_HUB_TOKEN`) instala dependencias GPU con ruedas precompiladas CUDA 12.x + `qwen-tts`, verifica imports GPU y comprueba/descarga modelos sin solicitar token.
-  - Cambio de perfil en sitio desde el instalador gráfico actualizando `version.json` y la unidad `systemd --user` (`STOOD_DUB_PROFILE`).
-- [ ] **Verificación con el servidor arrancado:** `curl -fsS http://127.0.0.1:8765/health` refleja el `profile` configurado por el instalador.
+- [x] **Detección y UI en instalador gráfico:** validado por el usuario en Linux (incluyendo selector de tema claro/oscuro y contraste de logs en tema claro).
+- [x] **Instalación/cambio de perfil con `install.sh`:** validado por el usuario en Linux.
+- [x] **Verificación con el servidor arrancado:** validado por el usuario en Linux.
 
-### Windows (checklist diferido al cierre final)
-- [ ] Ejecutar `stood-dub-installer-windows-amd64.exe` en un equipo Windows sin GPU dedicada → recomienda `CPU Rápido (~0.8 GB)` e instala `.venv` ligero sin PyTorch.
-- [ ] Ejecutar `stood-dub-installer-windows-amd64.exe` (o `server\scripts\install.ps1 -Profile auto`) en Windows con GPU NVIDIA → detecta VRAM vía `nvidia-smi`, recomienda `gpu-balanced` o `gpu-quality`, instala ruedas CUDA 12.4 (`PyTorch` + `llama-cpp-python`) + `qwen-tts` y descarga modelos sin `HF_TOKEN`.
-- [ ] Verificar que `launch-hidden.vbs` arranca `stood-dub-server.exe` con `--profile <perfil> --low-vram auto` y que el cambio de perfil en sitio actualiza `version.json` y la tarea programada.
+### Windows
+- [x] Validado por el usuario en Windows.
 
 ## Checklist de preparación para merge
-- [ ] `installer/internal/hardware/` implementado y cubierto con tests unitarios (`go test -v -race ./...`).
-- [ ] `installer/internal/ui/app.go`, `state.go`, `runner.go` e `i18n.go` actualizados con detección de hardware, selector de 3 perfiles, espacio estimado, ocultación de Whisper en GPU y cambio de perfil en sitio.
-- [ ] `server/scripts/install.sh`, `install.ps1`, `start.sh` y `start.ps1` actualizados con detección de hardware, `--profile`/`-Profile`, instalación condicional CPU vs. GPU y descarga anónima.
-- [ ] `installer/README.md`, `server/README.md`, `README.md` y `README.en.md` actualizados.
-- [ ] `go vet ./...`, `go test -v -race ./...`, build Linux, comprobación `GOOS=windows`, `bash -n` y `uv run pytest -v` en verde.
-- [ ] Validación manual en Linux (RTX 4090) completada y evidencias registradas abajo.
+- [x] `installer/internal/hardware/` implementado y cubierto con tests unitarios (`go test -v -race ./...`).
+- [x] `installer/internal/ui/app.go`, `state.go`, `runner.go` e `i18n.go` actualizados con detección de hardware, selector de 3 perfiles, espacio estimado, ocultación de Whisper en GPU y cambio de perfil en sitio.
+- [x] `server/scripts/install.sh`, `install.ps1`, `start.sh` y `start.ps1` actualizados con detección de hardware, `--profile`/`-Profile`, instalación condicional CPU vs. GPU y descarga anónima (STT/traducción GPU).
+- [x] `installer/README.md`, `server/README.md`, `README.md` y `README.en.md` actualizados.
+- [x] `go vet ./...`, `go test -v -race ./...`, build Linux, comprobación `GOOS=windows`, `bash -n` y `uv run pytest -v` en verde.
+- [x] Validación manual en Linux y Windows completada por el usuario.
 
 ## Evidencias de implementación
-*(Completar durante la implementación de la Fase 25.)*
+- **Tests y builds Go (`installer/`):** `go vet ./...` sin avisos; `go test -v -race ./...` en verde para `browsers`, `config`, `hardware`, `i18n`, `installer`, `releases` y `runner`; compilación nativa Linux (`installer/bin/stood-dub-installer`) y cross-build `GOOS=windows GOARCH=amd64` de todos los paquetes headless exitosos.
+- **Scripts Linux (`server/scripts/`):** `bash -n` sin errores en `install.sh`, `start.sh`, `stop.sh`, `uninstall.sh` y `register-native-host.sh`; `./server/scripts/install.sh --help` muestra `--profile` y `--low-vram`.
+- **Tests servidor (`server/`):** `uv run pytest -v` → `87 passed in 3.95s` (tras unificar el TTS en `neuphonic/neutts-mini-1` para los 3 perfiles y eliminar `gpu_tts.py`/`qwen-tts`).
+- **Alcance:** 0 cambios en `extension/`, `android/` e `installer/go.mod`.
+- **Hardware detectado en máquina de desarrollo:** `NVIDIA GeForce RTX 4090, 24564` MiB (`nvidia-smi --query-gpu=name,memory.total --format=csv,noheader,nounits`).
+- **Validación manual y cierre:** confirmada por el usuario en Linux y Windows. Ajustes post-validación aplicados: botón de tema claro/oscuro persistente (`☀`/`☾`), contraste de logs en tema claro, TTS `neuphonic/neutts-mini-1` (CPU) en `gpu-balanced`/`gpu-quality` y limpieza de `gpu_tts.py`/`qwen-tts`.

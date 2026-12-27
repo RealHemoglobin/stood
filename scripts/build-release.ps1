@@ -98,6 +98,14 @@ try {
     Write-Host "[1/4] Validando y empaquetando extensión Chromium..." -ForegroundColor Yellow
     Push-Location $ExtensionDir
     try {
+        $tscCmd = Join-Path $ExtensionDir "node_modules\.bin\tsc.cmd"
+        if (-not (Test-Path $tscCmd)) {
+            Write-Host "[1/4] Instalando dependencias de la extensión para Windows (npm ci)..." -ForegroundColor Yellow
+            npm ci
+            if ($LASTEXITCODE -ne 0) {
+                throw "npm ci falló con código $LASTEXITCODE."
+            }
+        }
         npm run package
         if ($LASTEXITCODE -ne 0) {
             throw "npm run package falló con código $LASTEXITCODE."

@@ -9,6 +9,8 @@ LOG_FILE="${STATE_DIR}/server.log"
 UNIT_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/stood-dub.service"
 
 PORT="${STOOD_DUB_PORT:-8765}"
+PROFILE="${STOOD_DUB_PROFILE:-cpu-fast}"
+LOW_VRAM="${STOOD_DUB_LOW_VRAM:-auto}"
 WHISPER_MODEL="${STOOD_DUB_WHISPER_MODEL:-small}"
 IDLE_UNLOAD_SECONDS="${STOOD_DUB_IDLE_UNLOAD_SECONDS:-300}"
 
@@ -16,6 +18,14 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --port)
       PORT="${2:?Falta valor para --port}"
+      shift 2
+      ;;
+    --profile)
+      PROFILE="${2:?Falta valor para --profile}"
+      shift 2
+      ;;
+    --low-vram)
+      LOW_VRAM="${2:?Falta valor para --low-vram}"
       shift 2
       ;;
     --whisper-model)
@@ -27,7 +37,7 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     --help|-h)
-      echo "Uso: ./server/scripts/start.sh [--port 8765] [--whisper-model small] [--idle-unload-seconds 300]"
+      echo "Uso: ./server/scripts/start.sh [--port 8765] [--profile cpu-fast] [--low-vram auto] [--whisper-model small] [--idle-unload-seconds 300]"
       exit 0
       ;;
     *)
@@ -92,10 +102,12 @@ if [[ ! -x "${BIN}" ]]; then
   exit 1
 fi
 
-echo "[Stood Dub] Arrancando servidor en segundo plano (log: ${LOG_FILE})..."
+echo "[Stood Dub] Arrancando servidor en segundo plano (perfil: ${PROFILE}, log: ${LOG_FILE})..."
 nohup "${BIN}" \
   --host 127.0.0.1 \
   --port "${PORT}" \
+  --profile "${PROFILE}" \
+  --low-vram "${LOW_VRAM}" \
   --whisper-model "${WHISPER_MODEL}" \
   --idle-unload-seconds "${IDLE_UNLOAD_SECONDS}" \
   >> "${LOG_FILE}" 2>&1 < /dev/null &

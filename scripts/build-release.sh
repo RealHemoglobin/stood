@@ -97,6 +97,10 @@ fi
 
 # 1. Extensión Chromium (.zip listo para Chrome Web Store)
 echo "[1/4] Validando y empaquetando extensión Chromium..."
+if [[ ! -x "${EXTENSION_DIR}/node_modules/.bin/tsc" || -f "${EXTENSION_DIR}/node_modules/.bin/tsc.cmd" ]]; then
+  echo "[1/4] Instalando dependencias de la extensión para Linux (npm ci)..."
+  (cd "${EXTENSION_DIR}" && npm ci)
+fi
 (cd "${EXTENSION_DIR}" && npm run package)
 EXT_ZIP="${EXTENSION_DIR}/release/stood-dub-extension-v${VERSION}.zip"
 if [[ ! -f "${EXT_ZIP}" ]]; then

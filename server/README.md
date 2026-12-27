@@ -44,11 +44,17 @@ Descarga el paquete correspondiente desde **[GitHub Releases](https://github.com
 Opciones útiles:
 
 ```bash
+# Modo no interactivo con detección automática de hardware (auto | cpu-fast | gpu-balanced | gpu-quality):
+./server/scripts/install.sh --profile auto --yes
+
+# Forzar perfil ligero en CPU sin PyTorch ni CUDA:
+./server/scripts/install.sh --profile cpu-fast --whisper-model base --lang-pair en:fr
+
+# Perfil de alta calidad en GPU (ruedas CUDA 12.4, STT/traducción GPU anónimos + NeuTTS Mini 1):
+./server/scripts/install.sh --profile gpu-quality --low-vram auto --yes
+
 # Modo no interactivo, sin predescargar modelos aún:
 ./server/scripts/install.sh --skip-models --yes
-
-# Elegir modelo Whisper más ligero (tiny | base | small) y otro par de idioma:
-./server/scripts/install.sh --whisper-model base --lang-pair en:fr
 
 # No registrar el servicio systemd --user:
 ./server/scripts/install.sh --no-service
@@ -77,11 +83,17 @@ powershell -ExecutionPolicy Bypass -File .\server\scripts\install.ps1
 Parámetros útiles:
 
 ```powershell
+# Detección automática de hardware (auto | cpu-fast | gpu-balanced | gpu-quality):
+powershell -ExecutionPolicy Bypass -File .\server\scripts\install.ps1 -Profile auto -Yes
+
+# Forzar perfil ligero en CPU sin PyTorch ni CUDA:
+powershell -ExecutionPolicy Bypass -File .\server\scripts\install.ps1 -Profile cpu-fast -WhisperModel base -NoService
+
+# Perfil de alta calidad en GPU (ruedas CUDA 12.4, STT/traducción GPU anónimos + NeuTTS Mini 1):
+powershell -ExecutionPolicy Bypass -File .\server\scripts\install.ps1 -Profile gpu-quality -LowVram auto -Yes
+
 # Sin predescargar modelos y sin preguntas:
 powershell -ExecutionPolicy Bypass -File .\server\scripts\install.ps1 -SkipModels -Yes
-
-# Modelo Whisper base y sin registro de inicio automático:
-powershell -ExecutionPolicy Bypass -File .\server\scripts\install.ps1 -WhisperModel base -NoService
 
 # Par de traducción distinto:
 powershell -ExecutionPolicy Bypass -File .\server\scripts\install.ps1 -LangPair en:fr
@@ -206,13 +218,9 @@ El entorno por defecto (`uv sync`) sigue siendo 100 % CPU ligero sin PyTorch ni 
 ```bash
 cd server
 uv sync --extra gpu
-# qwen-tts fija transformers==4.57.3 (huggingface-hub<1.0), incompatible con
-# neutts>=2.0.1 (huggingface-hub>=1.0) en el lockfile universal de uv.
-# Instálalo en el venv GPU aislado con:
-uv pip install qwen-tts transformers==4.57.3
 ```
 
-*(Los pesos GPU son 100 % anónimos con licencia MIT/Apache 2.0 y no requieren `HF_TOKEN`.)*
+*(Los modelos de STT y traducción GPU son 100 % anónimos con licencia MIT/Apache 2.0 y no requieren `HF_TOKEN`. La clonación de voz en los tres perfiles usa `neuphonic/neutts-mini-1` en CPU.)*
 
 ```bash
 # Verificar y descargar modelos GPU sin HF_TOKEN
@@ -290,7 +298,6 @@ HF_HUB_OFFLINE=1 uv run stood-dub <entrada.wav_o_mp4> \
 - `src/stood_dub/vram.py` — Utilidades perezosas de detección CUDA, consulta de VRAM usada/libre, modo *low-VRAM* y liberación `release_cuda_memory()`.
 - `src/stood_dub/gpu_stt.py` — Backend `GPUTranscriber` (`faster-whisper` CUDA `int8_float16`, descarga anónima).
 - `src/stood_dub/gpu_translator.py` — Backend `GPUContextualTranslator` (`llama-cpp-python` GGUF `Q4_K_M` con ventana de contexto y limpieza de `<think>`).
-- `src/stood_dub/gpu_tts.py` — Backend `GPUQwenVoiceCloner` (`Qwen3-TTS` CUDA con caché de prompt de voz y preservación de referencia en *low-VRAM*).
 - `src/stood_dub/engine.py` — Registro de modelos, executor serializado, modo *low-VRAM*, descarga en reposo (`unload_models`) y lectura de RSS.
 - `src/stood_dub/session.py` — Ciclo de vida por sesión, captura inicial de referencia, backpressure y cancelación.
 - `src/stood_dub/api.py` — Endpoints REST, monitor `IdleUnloadMonitor` y handler WebSocket `/ws/dub`.

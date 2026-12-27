@@ -43,7 +43,7 @@ if (Test-Path $Bin) {
 } elseif (Get-Command uv -ErrorAction SilentlyContinue) {
     Push-Location $ServerDir
     try {
-        & uv run stood-dub-register-host @cliArgs
+        & uv run --no-sync stood-dub-register-host @cliArgs
         exit $LASTEXITCODE
     } finally {
         Pop-Location

@@ -26,8 +26,24 @@ type VersionMetadata struct {
 	Version      string `json:"version"`
 	InstalledAt  string `json:"installed_at"`
 	WhisperModel string `json:"whisper_model"`
+	Profile      string `json:"profile,omitempty"`
 	AutoStart    bool   `json:"auto_start"`
 	InstallDir   string `json:"install_dir"`
+}
+
+// EffectiveProfile returns the persisted profile ID, defaulting to "cpu-fast" for legacy metadata.
+func (m *VersionMetadata) EffectiveProfile() string {
+	if m == nil {
+		return "cpu-fast"
+	}
+	switch strings.ToLower(strings.TrimSpace(m.Profile)) {
+	case "gpu-balanced":
+		return "gpu-balanced"
+	case "gpu-quality":
+		return "gpu-quality"
+	default:
+		return "cpu-fast"
+	}
 }
 
 // DefaultBaseDir returns the OS-standard base directory for Stood Dub user data.

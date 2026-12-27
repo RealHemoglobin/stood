@@ -31,6 +31,10 @@ func TestGetReturnsPopulatedCatalogs(t *testing.T) {
 	for _, lang := range []Lang{LangEN, LangES} {
 		s := Get(lang)
 		if s.AppTitle == "" || s.BtnInstallServer == "" || s.BtnUninstallServer == "" ||
+			s.BtnSwitchProfile == "" || s.HardwareDetectedLabel == "" ||
+			s.ProfileCPUFast == "" || s.ProfileGPUBalanced == "" || s.ProfileGPUQuality == "" ||
+			s.ProfileDiskSpaceNote == "" || s.ProfileGPUAnonNote == "" ||
+			s.ProfileGPUWarnNoGPU == "" || s.ProfileGPUWarnLowVRAM == "" ||
 			s.UninstallConfirmTitle == "" || s.UninstallPurgeModelsCheck == "" ||
 			s.StepUninstallingServer == "" || s.BtnRegister == "" || s.ModelLabel == "" {
 			t.Fatalf("catalog for %q has empty required strings", lang)

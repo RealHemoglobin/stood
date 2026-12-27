@@ -20,10 +20,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Note: qwen-tts pins transformers==4.57.3 (which requires huggingface-hub<1.0),
-# conflicting with neutts>=2.0.1 (huggingface-hub>=1.0) in a single uv universal lock.
-# Install qwen-tts + transformers==4.57.3 in the isolated GPU runtime/overlay
-# (see server/README.md for the exact command).
 gpu = [
     "torch>=2.4",
     "llama-cpp-python>=0.3",

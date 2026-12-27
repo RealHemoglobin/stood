@@ -206,7 +206,7 @@ class LocalTranslator:
         return resolve_route(source_lang, target_lang, self.registry)
 
     def _download_model(self, repo_id: str) -> Path:
-        from huggingface_hub import snapshot_download
+        from stood_dub.hf_utils import safe_snapshot_download
 
         kwargs: dict[str, object] = {
             "repo_id": repo_id,
@@ -227,7 +227,7 @@ class LocalTranslator:
         if os.environ.get("HF_HUB_OFFLINE") in ("1", "true", "True"):
             kwargs["local_files_only"] = True
 
-        return Path(snapshot_download(**kwargs))
+        return Path(safe_snapshot_download(**kwargs))
 
     def _get_pair_model(self, pair: tuple[str, str]):
         if pair not in self._loaded:
