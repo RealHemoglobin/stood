@@ -4,17 +4,48 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 EXTENSION_DIR="${ROOT_DIR}/extension"
 SERVER_DIR="${ROOT_DIR}/server"
+INSTALLER_DIR="${ROOT_DIR}/installer"
 OUT_DIR="${ROOT_DIR}/dist-release"
 
-VERSION="${1:-}"
+SKIP_INSTALLER="${STOOD_DUB_SKIP_INSTALLER:-0}"
+VERSION=""
+for arg in "$@"; do
+  case "${arg}" in
+    --skip-installer)
+      SKIP_INSTALLER="1"
+      ;;
+    -h|--help)
+      echo "Uso: $0 [--skip-installer] [VERSION]"
+      exit 0
+      ;;
+    *)
+      if [[ -z "${VERSION}" ]]; then
+        VERSION="${arg}"
+      else
+        echo "Error: argumento inesperado '${arg}'." >&2
+        exit 2
+      fi
+      ;;
+  esac
+done
+
 if [[ -z "${VERSION}" ]]; then
   VERSION="$(python3 -c 'import json; print(json.load(open("'"${EXTENSION_DIR}"'/public/manifest.json"))["version"])')"
 fi
 
+REPO="${STOOD_DUB_REPO:-RealHemoglobin/stood}"
 CWS_EXT_ID="${STOOD_DUB_CWS_EXTENSION_ID:-}"
+CWS_URL="${STOOD_DUB_CWS_URL:-}"
 if [[ -n "${CWS_EXT_ID}" ]] && ! [[ "${CWS_EXT_ID}" =~ ^[a-p]{32}$ ]]; then
   echo "Error: STOOD_DUB_CWS_EXTENSION_ID debe tener 32 caracteres entre 'a' y 'p' (recibido: '${CWS_EXT_ID}')." >&2
   exit 2
+fi
+
+GO_BIN=""
+if command -v go >/dev/null 2>&1; then
+  GO_BIN="$(command -v go)"
+elif [[ -x "${HOME}/.local/go/bin/go" ]]; then
+  GO_BIN="${HOME}/.local/go/bin/go"
 fi
 
 echo "[Stood Dub Release] Construyendo artefactos v${VERSION} en ${OUT_DIR}..."
@@ -22,7 +53,7 @@ rm -rf "${OUT_DIR}"
 mkdir -p "${OUT_DIR}"
 
 # 1. Extensión Chromium (.zip listo para Chrome Web Store)
-echo "[1/3] Validando y empaquetando extensión Chromium..."
+echo "[1/4] Validando y empaquetando extensión Chromium..."
 (cd "${EXTENSION_DIR}" && npm run package)
 EXT_ZIP="${EXTENSION_DIR}/release/stood-dub-extension-v${VERSION}.zip"
 if [[ ! -f "${EXT_ZIP}" ]]; then
@@ -93,11 +124,11 @@ PY
 chmod +x "${SERVER_PKG_ROOT}/scripts/"*.sh
 
 # 3. Empaquetar servidor para Linux (.tar.gz) y Windows (.zip)
-echo "[2/3] Empaquetando servidor Linux (.tar.gz)..."
+echo "[2/4] Empaquetando servidor Linux (.tar.gz)..."
 LINUX_TAR="${OUT_DIR}/stood-dub-server-v${VERSION}-linux.tar.gz"
 tar -czf "${LINUX_TAR}" -C "${STAGE_DIR}" "stood-dub-server-v${VERSION}"
 
-echo "[3/3] Empaquetando servidor Windows (.zip)..."
+echo "[3/4] Empaquetando servidor Windows (.zip)..."
 WINDOWS_ZIP="${OUT_DIR}/stood-dub-server-v${VERSION}-windows.zip"
 python3 - "${STAGE_DIR}/stood-dub-server-v${VERSION}" "${WINDOWS_ZIP}" <<'PY'
 import os
@@ -118,13 +149,41 @@ with zipfile.ZipFile(dst, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9
             zf.write(full, rel.as_posix())
 PY
 
+# 4. Compilar instalador gráfico Linux (opcional si Go no está disponible o se omite)
+CHECKSUM_FILES=(
+  "stood-dub-extension-v${VERSION}.zip"
+  "stood-dub-server-v${VERSION}-linux.tar.gz"
+  "stood-dub-server-v${VERSION}-windows.zip"
+)
+
+INSTALLER_LINUX_BIN="stood-dub-installer-v${VERSION}-linux-amd64"
+if [[ "${SKIP_INSTALLER}" == "1" ]]; then
+  echo "[4/4] Omitiendo compilación del instalador gráfico Linux (--skip-installer / STOOD_DUB_SKIP_INSTALLER=1)."
+elif [[ -z "${GO_BIN}" ]]; then
+  echo "[4/4] Go no encontrado en PATH ni en ~/.local/go/bin; omitiendo instalador gráfico Linux."
+elif [[ -d "${INSTALLER_DIR}/cmd/stood-dub-installer" ]]; then
+  echo "[4/4] Compilando instalador gráfico Linux (${INSTALLER_LINUX_BIN})..."
+  LDFLAGS="-s -w"
+  LDFLAGS+=" -X github.com/RealHemoglobin/stood/installer/internal/config.AppVersion=${VERSION}"
+  LDFLAGS+=" -X github.com/RealHemoglobin/stood/installer/internal/config.DefaultRepo=${REPO}"
+  LDFLAGS+=" -X github.com/RealHemoglobin/stood/installer/internal/config.DefaultCWSExtensionID=${CWS_EXT_ID}"
+  LDFLAGS+=" -X github.com/RealHemoglobin/stood/installer/internal/config.DefaultCWSURL=${CWS_URL}"
+  (
+    cd "${INSTALLER_DIR}"
+    CGO_ENABLED=1 "${GO_BIN}" build -trimpath -ldflags "${LDFLAGS}" \
+      -o "${OUT_DIR}/${INSTALLER_LINUX_BIN}" \
+      ./cmd/stood-dub-installer
+  )
+  chmod +x "${OUT_DIR}/${INSTALLER_LINUX_BIN}"
+  CHECKSUM_FILES+=("${INSTALLER_LINUX_BIN}")
+else
+  echo "[4/4] No se encontró ${INSTALLER_DIR}/cmd/stood-dub-installer; omitiendo instalador gráfico Linux."
+fi
+
 # Generar sumas SHA-256
 (
   cd "${OUT_DIR}"
-  sha256sum \
-    "stood-dub-extension-v${VERSION}.zip" \
-    "stood-dub-server-v${VERSION}-linux.tar.gz" \
-    "stood-dub-server-v${VERSION}-windows.zip" > SHA256SUMS.txt
+  sha256sum "${CHECKSUM_FILES[@]}" > SHA256SUMS.txt
 )
 
 echo ""

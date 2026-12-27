@@ -15,15 +15,30 @@ on:
 permissions:
   contents: write
 
+env:
+  STOOD_DUB_REPO: ${{ vars.STOOD_DUB_REPO || 'RealHemoglobin/stood' }}
+  STOOD_DUB_CWS_EXTENSION_ID: ${{ vars.STOOD_DUB_CWS_EXTENSION_ID }}
+  STOOD_DUB_CWS_URL: ${{ vars.STOOD_DUB_CWS_URL }}
+
 jobs:
-  build-and-release:
+  build-linux-and-core:
     runs-on: ubuntu-latest
-    env:
-      STOOD_DUB_CWS_EXTENSION_ID: ${{ vars.STOOD_DUB_CWS_EXTENSION_ID }}
+    outputs:
+      version: ${{ steps.version.outputs.version }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Resolve release version
+        id: version
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [[ "${GITHUB_REF_TYPE}" != "tag" ]]; then
+            VERSION="$(python3 -c 'import json; print(json.load(open("extension/public/manifest.json"))["version"])')"
+          fi
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "RELEASE_VERSION=${VERSION}" >> "${GITHUB_ENV}"
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
@@ -43,6 +58,20 @@ jobs:
           cache: "npm"
           cache-dependency-path: "extension/package-lock.json"
 
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: installer/go.mod
+          cache-dependency-path: installer/go.sum
+
+      - name: Install Fyne system dependencies (Ubuntu)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgl1-mesa-dev \
+            xorg-dev \
+            libxkbcommon-dev
+
       - name: Validate shell scripts syntax
         run: bash -n server/scripts/*.sh scripts/*.sh
 
@@ -52,43 +81,162 @@ jobs:
           uv sync --frozen --dev || uv sync --dev
           uv run pytest -v
 
+      - name: Vet and test Go installer (Linux)
+        working-directory: installer
+        run: |
+          go vet ./...
+          go test -v -race ./...
+
       - name: Install extension dependencies
         working-directory: extension
         run: npm ci
 
-      - name: Build release artifacts
+      - name: Build Linux installer, extension, and server packages
+        run: |
+          ./scripts/build-release.sh "${RELEASE_VERSION}"
+          (cd dist-release && sha256sum -c SHA256SUMS.txt)
+
+      - name: Upload Linux and core artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: stood-dub-linux-and-core
+          path: |
+            dist-release/stood-dub-extension-v${{ env.RELEASE_VERSION }}.zip
+            dist-release/stood-dub-server-v${{ env.RELEASE_VERSION }}-linux.tar.gz
+            dist-release/stood-dub-server-v${{ env.RELEASE_VERSION }}-windows.zip
+            dist-release/stood-dub-installer-v${{ env.RELEASE_VERSION }}-linux-amd64
+          if-no-files-found: error
+
+  build-installer-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release version
+        id: version
+        shell: bash
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           if [[ "${GITHUB_REF_TYPE}" != "tag" ]]; then
             VERSION="$(python3 -c 'import json; print(json.load(open("extension/public/manifest.json"))["version"])')"
           fi
-          ./scripts/build-release.sh "${VERSION}"
           echo "RELEASE_VERSION=${VERSION}" >> "${GITHUB_ENV}"
-          (cd dist-release && sha256sum -c SHA256SUMS.txt)
 
-      - name: Upload release artifacts as workflow artifact
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: installer/go.mod
+          cache-dependency-path: installer/go.sum
+
+      - name: Set up MSYS2 MinGW-w64 toolchain (CGO for Fyne)
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: false
+          path-type: inherit
+          install: mingw-w64-x86_64-gcc
+
+      - name: Vet and test Go installer (Windows)
+        working-directory: installer
+        shell: bash
+        env:
+          CGO_ENABLED: "1"
+        run: |
+          go vet ./...
+          go test -v ./internal/...
+
+      - name: Build Windows installer (.exe without console window)
+        working-directory: installer
+        shell: bash
+        env:
+          CGO_ENABLED: "1"
+        run: |
+          mkdir -p ../dist-release
+          OUT="../dist-release/stood-dub-installer-v${RELEASE_VERSION}-windows-amd64.exe"
+          LDFLAGS="-H=windowsgui -s -w"
+          LDFLAGS+=" -X github.com/RealHemoglobin/stood/installer/internal/config.AppVersion=${RELEASE_VERSION}"
+          LDFLAGS+=" -X github.com/RealHemoglobin/stood/installer/internal/config.DefaultRepo=${STOOD_DUB_REPO}"
+          LDFLAGS+=" -X github.com/RealHemoglobin/stood/installer/internal/config.DefaultCWSExtensionID=${STOOD_DUB_CWS_EXTENSION_ID}"
+          LDFLAGS+=" -X github.com/RealHemoglobin/stood/installer/internal/config.DefaultCWSURL=${STOOD_DUB_CWS_URL}"
+          go build -trimpath -ldflags "${LDFLAGS}" -o "${OUT}" ./cmd/stood-dub-installer
+          ls -lh "${OUT}"
+
+      - name: Upload Windows installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: stood-dub-installer-windows
+          path: dist-release/stood-dub-installer-v${{ env.RELEASE_VERSION }}-windows-amd64.exe
+          if-no-files-found: error
+
+  publish-release:
+    runs-on: ubuntu-latest
+    needs: [build-linux-and-core, build-installer-windows]
+    env:
+      RELEASE_VERSION: ${{ needs.build-linux-and-core.outputs.version }}
+
+    steps:
+      - name: Download Linux and core artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: stood-dub-linux-and-core
+          path: dist-release
+
+      - name: Download Windows installer artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: stood-dub-installer-windows
+          path: dist-release
+
+      - name: Generate and verify unified SHA256SUMS.txt
+        run: |
+          cd dist-release
+          sha256sum \
+            "stood-dub-installer-v${RELEASE_VERSION}-windows-amd64.exe" \
+            "stood-dub-installer-v${RELEASE_VERSION}-linux-amd64" \
+            "stood-dub-extension-v${RELEASE_VERSION}.zip" \
+            "stood-dub-server-v${RELEASE_VERSION}-linux.tar.gz" \
+            "stood-dub-server-v${RELEASE_VERSION}-windows.zip" > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          ls -lh
+
+      - name: Upload consolidated release bundle
         uses: actions/upload-artifact@v4
         with:
           name: stood-dub-release-v${{ env.RELEASE_VERSION }}
           path: dist-release/*
+          if-no-files-found: error
 
       - name: Publish GitHub Release
         if: github.event_name == 'push' || inputs.publish_release == true
         uses: softprops/action-gh-release@v2
         with:
           files: |
+            dist-release/stood-dub-installer-v${{ env.RELEASE_VERSION }}-windows-amd64.exe
+            dist-release/stood-dub-installer-v${{ env.RELEASE_VERSION }}-linux-amd64
             dist-release/stood-dub-extension-v${{ env.RELEASE_VERSION }}.zip
             dist-release/stood-dub-server-v${{ env.RELEASE_VERSION }}-linux.tar.gz
             dist-release/stood-dub-server-v${{ env.RELEASE_VERSION }}-windows.zip
             dist-release/SHA256SUMS.txt
           generate_release_notes: true
           body: |
-            ## Instalación rápida en 1 clic — Stood Dub v${{ env.RELEASE_VERSION }}
+            ## Instalación en 1 clic — Stood Dub v${{ env.RELEASE_VERSION }}
 
-            1. **Extensión Chromium:** instala Stood Dub desde Chrome Web Store (o descomprime `stood-dub-extension-v${{ env.RELEASE_VERSION }}.zip` y cárgalo en `chrome://extensions`).
-            2. **Servidor local en CPU:**
-               - **Windows:** descarga `stood-dub-server-v${{ env.RELEASE_VERSION }}-windows.zip`, descomprime y haz doble clic en `scripts\install.bat`.
-               - **Linux:** descarga `stood-dub-server-v${{ env.RELEASE_VERSION }}-linux.tar.gz`, descomprime y ejecuta `./scripts/install.sh`.
+            1. **Windows (recomendado):** descarga `stood-dub-installer-v${{ env.RELEASE_VERSION }}-windows-amd64.exe` y ábrelo (sin consola ni permisos de administrador). Si Windows SmartScreen muestra aviso por no tener firma comercial, pulsa *Más información → Ejecutar de todas formas*.
+            2. **Linux (recomendado):** descarga `stood-dub-installer-v${{ env.RELEASE_VERSION }}-linux-amd64`, dale permisos y ejecútalo:
+               ```bash
+               chmod +x stood-dub-installer-v${{ env.RELEASE_VERSION }}-linux-amd64
+               ./stood-dub-installer-v${{ env.RELEASE_VERSION }}-linux-amd64
+               ```
 
-            Verifica la integridad de los archivos con `sha256sum -c SHA256SUMS.txt`.
+            El instalador gráfico detecta tu navegador, abre Chrome Web Store si falta la extensión, descarga y verifica el servidor local con SHA-256, lo instala/actualiza en sitio conservando tus modelos y registra el control automático (Native Messaging).
+
+            ### Alternativa manual (sin interfaz gráfica)
+            - **Extensión Chromium:** instala desde Chrome Web Store o descomprime `stood-dub-extension-v${{ env.RELEASE_VERSION }}.zip` en `chrome://extensions`.
+            - **Servidor Windows:** descomprime `stood-dub-server-v${{ env.RELEASE_VERSION }}-windows.zip` y ejecuta `scripts\install.bat`.
+            - **Servidor Linux:** descomprime `stood-dub-server-v${{ env.RELEASE_VERSION }}-linux.tar.gz` y ejecuta `./scripts/install.sh`.
+
+            Verifica la integridad de todos los archivos con `sha256sum -c SHA256SUMS.txt`.
             Política de privacidad: [docs/privacy-stood-dub.md](https://github.com/RealHemoglobin/stood/blob/main/docs/privacy-stood-dub.md).

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   clampSyncOffsetMs,
   clampVolume,
+  DEFAULT_SERVER_RELEASES_URL,
   isValidSyncMode,
+  resolveServerReleasesUrl,
   sanitizeSettings,
   SERVER_RELEASES_URL,
   toWebSocketDubUrl,
@@ -84,6 +86,24 @@ describe("sanitizeSettings & clampVolume", () => {
   });
 
   it("exposes the official GitHub Releases URL for downloading the local server", () => {
-    expect(SERVER_RELEASES_URL).toBe("https://github.com/RealHemoglobin/stood/releases/latest");
+    expect(SERVER_RELEASES_URL).toBe(DEFAULT_SERVER_RELEASES_URL);
+    expect(DEFAULT_SERVER_RELEASES_URL).toBe(
+      "https://github.com/RealHemoglobin/stood/releases/latest",
+    );
+  });
+
+  it("resolves VITE_STOOD_DUB_RELEASES_URL safely (https only)", () => {
+    expect(resolveServerReleasesUrl(undefined)).toBe(DEFAULT_SERVER_RELEASES_URL);
+    expect(resolveServerReleasesUrl("   ")).toBe(DEFAULT_SERVER_RELEASES_URL);
+    expect(
+      resolveServerReleasesUrl("https://github.com/example/custom-stood/releases/latest"),
+    ).toBe("https://github.com/example/custom-stood/releases/latest");
+    expect(resolveServerReleasesUrl("http://insecure.example.com/releases")).toBe(
+      DEFAULT_SERVER_RELEASES_URL,
+    );
+    expect(resolveServerReleasesUrl("https://user:pass@example.com/releases")).toBe(
+      DEFAULT_SERVER_RELEASES_URL,
+    );
+    expect(resolveServerReleasesUrl("not-a-valid-url")).toBe(DEFAULT_SERVER_RELEASES_URL);
   });
 });

@@ -17,7 +17,30 @@ export interface ExtensionSettings {
 }
 
 export const DEFAULT_SERVER_URL = "http://127.0.0.1:8765";
-export const SERVER_RELEASES_URL = "https://github.com/RealHemoglobin/stood/releases/latest";
+export const DEFAULT_SERVER_RELEASES_URL =
+  "https://github.com/RealHemoglobin/stood/releases/latest";
+
+export function resolveServerReleasesUrl(raw?: string): string {
+  const candidate = raw?.trim();
+  if (!candidate) {
+    return DEFAULT_SERVER_RELEASES_URL;
+  }
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+      return DEFAULT_SERVER_RELEASES_URL;
+    }
+    return parsed.toString();
+  } catch {
+    return DEFAULT_SERVER_RELEASES_URL;
+  }
+}
+
+const configuredReleasesUrl = (
+  import.meta as ImportMeta & { env?: Record<string, string | undefined> }
+).env?.VITE_STOOD_DUB_RELEASES_URL;
+
+export const SERVER_RELEASES_URL = resolveServerReleasesUrl(configuredReleasesUrl);
 
 export const DEFAULT_SETTINGS: Readonly<ExtensionSettings> = {
   serverUrl: DEFAULT_SERVER_URL,
