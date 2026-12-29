@@ -122,4 +122,33 @@ class MlKitLanguageModelManagerTest {
         assertEquals(LanguagePackStatus.DOWNLOADED, manager.languagePacks.value.first { it.language == SupportedLanguage.ES }.status)
         assertEquals(100L, manager.totalStorageBytes.value)
     }
+
+    @Test
+    fun `cancelDownload resets downloading status to NOT_DOWNLOADED immediately`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val downloadGate = CompletableDeferred<Unit>()
+        val gateway = mockk<MlKitRemoteModelGateway> {
+            coEvery { getDownloadedLanguageCodes() } returns emptySet()
+            coEvery { downloadLanguage("ja", true) } coAnswers { downloadGate.await() }
+        }
+        val manager = MlKitLanguageModelManager(gateway, { 0L }, dispatcher)
+
+        val job = launch {
+            manager.downloadModel(SupportedLanguage.JA, requireWifi = true)
+        }
+        advanceUntilIdle()
+        assertEquals(
+            LanguagePackStatus.DOWNLOADING,
+            manager.languagePacks.value.first { it.language == SupportedLanguage.JA }.status,
+        )
+
+        manager.cancelDownload(SupportedLanguage.JA)
+        assertEquals(
+            LanguagePackStatus.NOT_DOWNLOADED,
+            manager.languagePacks.value.first { it.language == SupportedLanguage.JA }.status,
+        )
+
+        job.cancel()
+        advanceUntilIdle()
+    }
 }

@@ -279,13 +279,13 @@ Development is divided into **two sequential products**, organized into small, c
 
 ### Post-Launch Evolution — Stood Keyboard (Android)
 
-### Phase 28: Production UX Improvements — Shared Audio Filename & Fixed Suggestion Strip Height (Android)
+### ✅ Phase 28: Production UX Improvements — Shared Audio Filename & Fixed Suggestion Strip Height (Android) *(Completed)*
 **Goal:** Fix two UX friction points identified during real-world production testing of Stood Keyboard: replace the technical filename shown on shared audio clips with a clean, readable name, and lock the vertical height of the keyboard's word suggestion strip to eliminate screen jumps while typing.
 - **Deliverables:**
-  - [ ] **Human-friendly shared audio filename (`SharedAudioStorage` & app/keyboard sharing flow):** replace the current technical pattern (`stood_<lang>_<timestamp>.m4a`) with a clean, readable name derived from the start of the text (sanitized for filesystem safety, bounded length, clean fallback when no valid text is available, and collision handling without exposing raw timestamps to recipients; also evaluate cleaner `DISPLAY_NAME` handling in messaging apps).
-  - [ ] **Fixed-height suggestion strip (`KeyboardSuggestionStrip` & IME layout):** permanently reserve the vertical space of the word suggestion bar while the keyboard is open (rendering a clean empty state when there are no candidates or in sensitive fields) so the keyboard height never changes dynamically and the host app screen never jumps while typing.
-  - [ ] **Unit tests & release bump:** unit tests covering filename generation/sanitization and fixed suggestion-strip behavior, plus `versionCode` / `versionName` bump ready for a Google Play update.
+  - [x] **Human-friendly shared audio filename (`SharedAudioStorage` & app/keyboard sharing flow):** replace the current technical pattern (`stood_<lang>_<timestamp>.m4a`) with a clean, readable name derived from the start of the text (sanitized for filesystem safety, bounded length, clean fallback when no valid text is available, and collision handling without exposing raw timestamps to recipients; also evaluate cleaner `DISPLAY_NAME` handling in messaging apps).
+  - [x] **Fixed-height suggestion strip (`KeyboardSuggestionStrip` & IME layout):** permanently reserve the vertical space of the word suggestion bar while the keyboard is open (rendering a clean empty state when there are no candidates or in sensitive fields) so the keyboard height never changes dynamically and the host app screen never jumps while typing.
+  - [x] **Unit tests & release bump:** unit tests covering filename generation/sanitization and fixed suggestion-strip behavior, plus `versionCode` / `versionName` bump ready for a Google Play update.
 - **Verification criteria:**
-  - [ ] Sharing an audio clip from the app or keyboard to WhatsApp/Telegram shows a natural filename based on the start of the text (without `stood` or a raw timestamp).
-  - [ ] Typing and deleting text with Stood Keyboard across apps keeps the suggestion area at a constant height with zero layout jumps on screen.
-  - [ ] `testDebugUnitTest`, `lintRelease`, and manual verification on a physical Android device pass with no regressions.
+  - [x] Sharing an audio clip from the app or keyboard to WhatsApp/Telegram shows a natural filename based on the start of the text (without `stood` or a raw timestamp).
+  - [x] Typing and deleting text with Stood Keyboard across apps keeps the suggestion area at a constant height with zero layout jumps on screen.
+  - [x] `testDebugUnitTest`, `lintRelease`, and manual verification on a physical Android device pass with no regressions. *(Validated by the user; includes expanded recording guide prompts across all 9 languages with auto-expanding text field, network/Wi-Fi preflight check, auto-restart when mobile data is enabled, and cancel action for language downloads. `versionCode = 3`, `versionName = "1.0.1"`.)*

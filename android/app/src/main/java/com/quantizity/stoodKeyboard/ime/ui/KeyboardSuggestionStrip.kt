@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.sp
 import com.quantizity.stoodKeyboard.R
 import com.quantizity.stoodKeyboard.ime.swipe.WordSuggestion
 
-private val SUGGESTION_STRIP_HEIGHT = 36.dp
+internal val SUGGESTION_STRIP_HEIGHT = 36.dp
 
 @Composable
 fun KeyboardSuggestionStrip(
@@ -37,59 +37,67 @@ fun KeyboardSuggestionStrip(
     onSuggestionSelected: (WordSuggestion) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (suggestions.isEmpty()) return
-
     val view = LocalView.current
     val stripCd = stringResource(R.string.ime_suggestions_strip_cd)
     val visibleSuggestions = suggestions.take(4)
 
+    val stripModifier = modifier
+        .fillMaxWidth()
+        .height(SUGGESTION_STRIP_HEIGHT)
+        .let { base ->
+            if (visibleSuggestions.isNotEmpty()) {
+                base.semantics { contentDescription = stripCd }
+            } else {
+                base
+            }
+        }
+
     Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(SUGGESTION_STRIP_HEIGHT)
-            .semantics { contentDescription = stripCd },
+        modifier = stripModifier,
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            visibleSuggestions.forEachIndexed { index, suggestion ->
-                if (index > 0) {
-                    VerticalDivider(
+        if (visibleSuggestions.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                visibleSuggestions.forEachIndexed { index, suggestion ->
+                    if (index > 0) {
+                        VerticalDivider(
+                            modifier = Modifier
+                                .fillMaxHeight(0.55f),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                        )
+                    }
+                    val isPrimary = index == 0
+                    Box(
                         modifier = Modifier
-                            .fillMaxHeight(0.55f),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                    )
-                }
-                val isPrimary = index == 0
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable {
-                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                            onSuggestionSelected(suggestion)
-                        }
-                        .padding(horizontal = 6.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = suggestion.word,
-                        color = if (isPrimary) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                        fontSize = 14.sp,
-                        fontWeight = if (isPrimary) FontWeight.SemiBold else FontWeight.Normal,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                onSuggestionSelected(suggestion)
+                            }
+                            .padding(horizontal = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = suggestion.word,
+                            color = if (isPrimary) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            fontSize = 14.sp,
+                            fontWeight = if (isPrimary) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }

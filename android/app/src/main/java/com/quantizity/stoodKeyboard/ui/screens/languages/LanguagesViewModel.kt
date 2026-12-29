@@ -13,10 +13,14 @@ import com.quantizity.stoodKeyboard.domain.storage.StorageSpaceChecker
 import com.quantizity.stoodKeyboard.domain.translation.LanguageModelManager
 import com.quantizity.stoodKeyboard.domain.translation.LanguagePackInfo
 import com.quantizity.stoodKeyboard.domain.translation.LanguagePackStatus
+import com.quantizity.stoodKeyboard.domain.translation.NetworkStatus
+import com.quantizity.stoodKeyboard.domain.translation.NetworkStatusProvider
 import com.quantizity.stoodKeyboard.domain.translation.TranslationException
 import com.quantizity.stoodKeyboard.domain.translation.TranslationService
 import com.quantizity.stoodKeyboard.ui.common.UiText
 import com.quantizity.stoodKeyboard.ui.common.displayNameUiText
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -69,7 +73,15 @@ class LanguagesViewModel(
     private val translationService: TranslationService,
     private val settingsRepository: SettingsRepository,
     private val storageSpaceChecker: StorageSpaceChecker? = null,
+    private val networkStatusProvider: NetworkStatusProvider? = null,
 ) : ViewModel() {
+
+    private data class ActiveDownload(
+        val requireWifi: Boolean,
+        val job: Job,
+    )
+
+    private val activeDownloads = mutableMapOf<SupportedLanguage, ActiveDownload>()
 
     private val _uiState = MutableStateFlow(
         LanguagesUiState(
@@ -107,7 +119,10 @@ class LanguagesViewModel(
     }
 
     fun downloadLanguage(language: SupportedLanguage) {
-        val requireWifi = !_uiState.value.allowMobileDataForModels
+        startDownload(language, requireWifi = !_uiState.value.allowMobileDataForModels)
+    }
+
+    private fun startDownload(language: SupportedLanguage, requireWifi: Boolean) {
         storageSpaceChecker?.let { checker ->
             val available = checker.getAvailableBytes()
             if (available < StorageRequirements.LANGUAGE_MODEL_DOWNLOAD_BYTES) {
@@ -118,38 +133,81 @@ class LanguagesViewModel(
                 return
             }
         }
-        viewModelScope.launch {
-            _uiState.update { it.copy(modelActionError = null, modelActionSuccess = null) }
-            val result = languageModelManager.downloadModel(
-                language = language,
-                requireWifi = requireWifi,
-            )
-            result.fold(
-                onSuccess = {
+        networkStatusProvider?.let { provider ->
+            when (provider.getNetworkStatus()) {
+                NetworkStatus.NO_CONNECTION -> {
                     _uiState.update {
                         it.copy(
-                            modelActionSuccess = UiText.of(
-                                R.string.languages_feedback_downloaded,
-                                language.displayNameUiText(),
-                            ),
+                            modelActionError = UiText.of(R.string.error_network_unavailable),
+                            modelActionSuccess = null,
                         )
                     }
-                },
-                onFailure = { error ->
-                    val defaultMsg = if (requireWifi) {
-                        UiText.of(R.string.languages_error_download_wifi, language.displayNameUiText())
-                    } else {
-                        UiText.of(R.string.languages_error_download_network, language.displayNameUiText())
+                    return
+                }
+                NetworkStatus.CELLULAR_ONLY -> if (requireWifi) {
+                    _uiState.update {
+                        it.copy(
+                            modelActionError = UiText.of(R.string.error_wifi_unavailable),
+                            modelActionSuccess = null,
+                        )
                     }
-                    val mapped = StoodErrorMapper.mapThrowable(
-                        error = error,
-                        requireWifi = requireWifi,
-                        defaultMessage = defaultMsg,
-                    )
-                    _uiState.update { it.copy(modelActionError = mapped.message) }
-                },
-            )
+                    return
+                }
+                NetworkStatus.WIFI -> Unit
+            }
         }
+
+        activeDownloads.remove(language)?.job?.cancel()
+        languageModelManager.cancelDownload(language)
+
+        lateinit var downloadJob: Job
+        downloadJob = viewModelScope.launch {
+            _uiState.update { it.copy(modelActionError = null, modelActionSuccess = null) }
+            try {
+                val result = languageModelManager.downloadModel(
+                    language = language,
+                    requireWifi = requireWifi,
+                )
+                result.fold(
+                    onSuccess = {
+                        _uiState.update {
+                            it.copy(
+                                modelActionSuccess = UiText.of(
+                                    R.string.languages_feedback_downloaded,
+                                    language.displayNameUiText(),
+                                ),
+                            )
+                        }
+                    },
+                    onFailure = { error ->
+                        val defaultMsg = if (requireWifi) {
+                            UiText.of(R.string.languages_error_download_wifi, language.displayNameUiText())
+                        } else {
+                            UiText.of(R.string.languages_error_download_network, language.displayNameUiText())
+                        }
+                        val mapped = StoodErrorMapper.mapThrowable(
+                            error = error,
+                            requireWifi = requireWifi,
+                            defaultMessage = defaultMsg,
+                        )
+                        _uiState.update { it.copy(modelActionError = mapped.message) }
+                    },
+                )
+            } catch (ce: CancellationException) {
+                throw ce
+            } finally {
+                if (activeDownloads[language]?.job === downloadJob) {
+                    activeDownloads.remove(language)
+                }
+            }
+        }
+        activeDownloads[language] = ActiveDownload(requireWifi = requireWifi, job = downloadJob)
+    }
+
+    fun cancelDownload(language: SupportedLanguage) {
+        activeDownloads.remove(language)?.job?.cancel()
+        languageModelManager.cancelDownload(language)
+        _uiState.update { it.copy(modelActionError = null, modelActionSuccess = null) }
     }
 
     fun requestDeleteLanguage(language: SupportedLanguage) {
@@ -191,6 +249,14 @@ class LanguagesViewModel(
     fun setAllowMobileData(allow: Boolean) {
         viewModelScope.launch {
             settingsRepository.setAllowMobileDataForModels(allow)
+        }
+        if (allow) {
+            val waitingForWifi = activeDownloads.entries
+                .filter { it.value.requireWifi }
+                .map { it.key }
+            waitingForWifi.forEach { language ->
+                startDownload(language, requireWifi = false)
+            }
         }
     }
 
@@ -330,6 +396,7 @@ class LanguagesViewModel(
             translationService: TranslationService,
             settingsRepository: SettingsRepository,
             storageSpaceChecker: StorageSpaceChecker? = null,
+            networkStatusProvider: NetworkStatusProvider? = null,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -338,6 +405,7 @@ class LanguagesViewModel(
                     translationService = translationService,
                     settingsRepository = settingsRepository,
                     storageSpaceChecker = storageSpaceChecker,
+                    networkStatusProvider = networkStatusProvider,
                 ) as T
             }
         }

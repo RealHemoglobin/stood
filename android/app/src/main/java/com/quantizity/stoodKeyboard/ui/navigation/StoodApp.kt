@@ -162,6 +162,7 @@ fun StoodApp(
             translationService = appContainer.translationService,
             settingsRepository = appContainer.settingsRepository,
             storageSpaceChecker = appContainer.storageSpaceChecker,
+            networkStatusProvider = appContainer.networkStatusProvider,
         ),
     )
     val languagesUiState by languagesViewModel.uiState.collectAsStateWithLifecycle()
@@ -300,6 +301,7 @@ fun StoodApp(
                 LanguagesScreen(
                     uiState = languagesUiState,
                     onDownloadLanguage = languagesViewModel::downloadLanguage,
+                    onCancelDownload = languagesViewModel::cancelDownload,
                     onRequestDeleteLanguage = languagesViewModel::requestDeleteLanguage,
                     onDismissDeleteDialog = languagesViewModel::dismissDeleteDialog,
                     onConfirmDeleteLanguage = languagesViewModel::confirmDeleteLanguage,

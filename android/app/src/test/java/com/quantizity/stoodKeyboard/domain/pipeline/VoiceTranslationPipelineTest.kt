@@ -84,7 +84,7 @@ class VoiceTranslationPipelineTest {
             )
         }
         val storage = mockk<AudioFileStorage>(relaxed = true) {
-            every { createOutputFile("en") } returns outputFile
+            every { createOutputFile("en", "Hello world") } returns outputFile
         }
 
         val pipeline = VoiceTranslationPipeline(translationService, ttsEngine, encoder, storage)
@@ -112,6 +112,7 @@ class VoiceTranslationPipelineTest {
         assertEquals(80L, generated.synthesisTimeMs)
         assertEquals(35L, generated.encodingTimeMs)
         assertEquals(4_096L, generated.fileSizeBytes)
+        verify(exactly = 1) { storage.createOutputFile("en", "Hello world") }
         verify(exactly = 1) { storage.pruneOldFiles(excludeFile = outputFile) }
     }
 
@@ -134,7 +135,7 @@ class VoiceTranslationPipelineTest {
             )
         }
         val storage = mockk<AudioFileStorage>(relaxed = true) {
-            every { createOutputFile("es") } returns outputFile
+            every { createOutputFile("es", "Hola directo") } returns outputFile
         }
 
         val pipeline = VoiceTranslationPipeline(translationService, ttsEngine, encoder, storage)
@@ -152,6 +153,7 @@ class VoiceTranslationPipelineTest {
         assertFalse(generated.wasAutoDetected)
         assertEquals(0L, generated.translationTimeMs)
         assertEquals(listOf(PipelineStage.SYNTHESIZING, PipelineStage.ENCODING), stages)
+        verify(exactly = 1) { storage.createOutputFile("es", "Hola directo") }
         coVerify(exactly = 0) { translationService.translate(any(), any(), any()) }
     }
 
@@ -202,7 +204,7 @@ class VoiceTranslationPipelineTest {
             )
         }
         val storage = mockk<AudioFileStorage>(relaxed = true) {
-            every { createOutputFile("en") } returns outputFile
+            every { createOutputFile("en", "Hello") } returns outputFile
         }
 
         val pipeline = VoiceTranslationPipeline(translationService, ttsEngine, encoder, storage)
@@ -233,7 +235,7 @@ class VoiceTranslationPipelineTest {
             coEvery { encodePcmToM4a(pcm, 24_000, outputFile) } throws CancellationException("cancelled")
         }
         val storage = mockk<AudioFileStorage>(relaxed = true) {
-            every { createOutputFile("es") } returns outputFile
+            every { createOutputFile("es", "Hola") } returns outputFile
         }
 
         val pipeline = VoiceTranslationPipeline(translationService, ttsEngine, encoder, storage)

@@ -14,8 +14,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -99,7 +97,7 @@ class MlKitLanguageModelManager(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : LanguageModelManager {
 
-    private val stateMutex = Mutex()
+    private val stateLock = Any()
     private val downloadingLanguages = mutableSetOf<SupportedLanguage>()
     private var cachedDownloadedLanguages: Set<SupportedLanguage> = emptySet()
 
@@ -125,7 +123,7 @@ class MlKitLanguageModelManager(
             storageCalculator.calculateStorageBytes(downloaded)
         }
 
-        stateMutex.withLock {
+        synchronized(stateLock) {
             cachedDownloadedLanguages = downloaded
             _languagePacks.value = buildPackList(downloaded, downloadingLanguages)
             _totalStorageBytes.value = storageBytes
@@ -136,7 +134,7 @@ class MlKitLanguageModelManager(
         language: SupportedLanguage,
         requireWifi: Boolean,
     ): Result<Unit> {
-        val alreadyBusy = stateMutex.withLock {
+        val alreadyBusy = synchronized(stateLock) {
             if (language in downloadingLanguages || language in cachedDownloadedLanguages) {
                 true
             } else {
@@ -156,7 +154,7 @@ class MlKitLanguageModelManager(
                     requireWifi = requireWifi,
                 )
             }
-            stateMutex.withLock {
+            synchronized(stateLock) {
                 downloadingLanguages.remove(language)
                 cachedDownloadedLanguages = cachedDownloadedLanguages + language
                 _languagePacks.value = buildPackList(cachedDownloadedLanguages, downloadingLanguages)
@@ -164,17 +162,25 @@ class MlKitLanguageModelManager(
             refreshDownloadedModels()
             Result.success(Unit)
         } catch (ce: CancellationException) {
-            stateMutex.withLock {
+            synchronized(stateLock) {
                 downloadingLanguages.remove(language)
                 _languagePacks.value = buildPackList(cachedDownloadedLanguages, downloadingLanguages)
             }
             throw ce
         } catch (t: Throwable) {
-            stateMutex.withLock {
+            synchronized(stateLock) {
                 downloadingLanguages.remove(language)
                 _languagePacks.value = buildPackList(cachedDownloadedLanguages, downloadingLanguages)
             }
             Result.failure(t)
+        }
+    }
+
+    override fun cancelDownload(language: SupportedLanguage) {
+        synchronized(stateLock) {
+            if (downloadingLanguages.remove(language)) {
+                _languagePacks.value = buildPackList(cachedDownloadedLanguages, downloadingLanguages)
+            }
         }
     }
 
@@ -183,7 +189,7 @@ class MlKitLanguageModelManager(
             withContext(ioDispatcher) {
                 gateway.deleteLanguage(MlKitLanguageMapper.toMlKitCode(language))
             }
-            stateMutex.withLock {
+            synchronized(stateLock) {
                 downloadingLanguages.remove(language)
                 cachedDownloadedLanguages = cachedDownloadedLanguages - language
                 _languagePacks.value = buildPackList(cachedDownloadedLanguages, downloadingLanguages)
@@ -205,14 +211,14 @@ class MlKitLanguageModelManager(
         } catch (ce: CancellationException) {
             throw ce
         } catch (_: Throwable) {
-            return stateMutex.withLock { cachedDownloadedLanguages }
+            return synchronized(stateLock) { cachedDownloadedLanguages }
         }
 
         val downloaded = codes.mapNotNullTo(mutableSetOf()) { MlKitLanguageMapper.fromMlKitCode(it) }
         val storageBytes = withContext(ioDispatcher) {
             storageCalculator.calculateStorageBytes(downloaded)
         }
-        stateMutex.withLock {
+        synchronized(stateLock) {
             cachedDownloadedLanguages = downloaded
             _languagePacks.value = buildPackList(downloaded, downloadingLanguages)
             _totalStorageBytes.value = storageBytes

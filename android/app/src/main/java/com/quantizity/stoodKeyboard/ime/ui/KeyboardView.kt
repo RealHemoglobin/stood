@@ -51,8 +51,20 @@ import com.quantizity.stoodKeyboard.ui.theme.StoodTheme
 import java.util.Locale
 import kotlin.math.hypot
 
-private val KEYBOARD_ROW_HEIGHT = 52.dp
-private val KEYBOARD_BODY_HEIGHT = KEYBOARD_ROW_HEIGHT * 4 + 4.dp
+internal val KEYBOARD_ROW_HEIGHT = 52.dp
+internal val KEYBOARD_BODY_HEIGHT = KEYBOARD_ROW_HEIGHT * 4 + 4.dp
+internal val INLINE_PANEL_HEIGHT = KEYBOARD_BODY_HEIGHT + SUGGESTION_STRIP_HEIGHT
+
+internal fun resolveVisibleSuggestions(
+    suggestions: List<WordSuggestion>,
+    isSensitiveField: Boolean,
+    layoutMode: KeyboardLayoutMode,
+): List<WordSuggestion> =
+    if (!isSensitiveField && layoutMode == KeyboardLayoutMode.ALPHABET) {
+        suggestions
+    } else {
+        emptyList()
+    }
 
 @Composable
 fun KeyboardView(
@@ -138,12 +150,13 @@ fun KeyboardView(
                 onOpenApp = onOpenApp,
             )
 
-            if (voiceUiState.panelMode == KeyboardPanelMode.KEYBOARD &&
-                !uiState.compositionState.isSensitiveField &&
-                uiState.suggestions.isNotEmpty()
-            ) {
+            if (voiceUiState.panelMode == KeyboardPanelMode.KEYBOARD) {
                 KeyboardSuggestionStrip(
-                    suggestions = uiState.suggestions,
+                    suggestions = resolveVisibleSuggestions(
+                        suggestions = uiState.suggestions,
+                        isSensitiveField = uiState.compositionState.isSensitiveField,
+                        layoutMode = uiState.layoutMode,
+                    ),
                     onSuggestionSelected = onSuggestionSelected,
                 )
             }
@@ -154,7 +167,7 @@ fun KeyboardView(
                     targetLanguage = voiceUiState.targetLanguage,
                     downloadedLanguages = voiceUiState.downloadedLanguages,
                     canSwap = voiceUiState.canSwapLanguages,
-                    height = KEYBOARD_BODY_HEIGHT,
+                    height = INLINE_PANEL_HEIGHT,
                     onSelectSource = onSelectSourceLanguage,
                     onSelectTarget = onSelectTargetLanguage,
                     onSwap = onSwapLanguages,
@@ -165,7 +178,7 @@ fun KeyboardView(
                 KeyboardPanelMode.VOICE_PROFILE_PICKER -> VoiceProfilePickerPanel(
                     profiles = voiceUiState.availableProfiles,
                     activeProfile = voiceUiState.activeVoiceProfile,
-                    height = KEYBOARD_BODY_HEIGHT,
+                    height = INLINE_PANEL_HEIGHT,
                     onSelectProfile = onSelectVoiceProfile,
                     onClose = onCloseInlinePanel,
                     onOpenApp = onOpenApp,

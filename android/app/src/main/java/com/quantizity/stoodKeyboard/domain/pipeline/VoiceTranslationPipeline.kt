@@ -87,7 +87,10 @@ class VoiceTranslationPipeline(
             currentCoroutineContext().ensureActive()
 
             onStageChanged(PipelineStage.ENCODING)
-            val targetFile = audioFileStorage.createOutputFile(targetLanguage.code)
+            val targetFile = audioFileStorage.createOutputFile(
+                targetLanguageCode = targetLanguage.code,
+                suggestedText = textToSpeak,
+            )
             outputFile = targetFile
 
             val encodedAudio = audioEncoder.encodePcmToM4a(

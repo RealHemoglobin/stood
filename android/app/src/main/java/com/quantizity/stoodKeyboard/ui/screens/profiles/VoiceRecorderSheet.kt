@@ -81,8 +81,7 @@ fun VoiceRecorderDialog(
                     enabled = !state.isRecording && !state.isSaving,
                     label = { Text(stringResource(R.string.profiles_record_guide_label)) },
                     modifier = Modifier.fillMaxWidth(),
-                    minLines = 2,
-                    maxLines = 4,
+                    minLines = 3,
                 )
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

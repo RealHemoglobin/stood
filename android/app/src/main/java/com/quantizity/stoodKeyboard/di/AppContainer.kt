@@ -33,7 +33,9 @@ import com.quantizity.stoodKeyboard.domain.pipeline.VoiceTranslationPipeline
 import com.quantizity.stoodKeyboard.domain.repository.SettingsRepository
 import com.quantizity.stoodKeyboard.domain.repository.VoiceProfileRepository
 import com.quantizity.stoodKeyboard.domain.storage.StorageSpaceChecker
+import com.quantizity.stoodKeyboard.domain.translation.AndroidNetworkStatusProvider
 import com.quantizity.stoodKeyboard.domain.translation.LanguageModelManager
+import com.quantizity.stoodKeyboard.domain.translation.NetworkStatusProvider
 import com.quantizity.stoodKeyboard.domain.translation.TranslationService
 import com.quantizity.stoodKeyboard.domain.tts.TtsEngine
 import com.quantizity.stoodKeyboard.ime.swipe.DictionaryRepository
@@ -49,6 +51,7 @@ import kotlinx.coroutines.SupervisorJob
 interface AppContainer {
     val settingsRepository: SettingsRepository
     val storageSpaceChecker: StorageSpaceChecker
+    val networkStatusProvider: NetworkStatusProvider
     val modelStorage: NeuTtsModelStorage
     val ttsEngine: TtsEngine
     val ttsEngineMemoryManager: TtsEngineMemoryManager
@@ -80,6 +83,10 @@ class DefaultAppContainer(context: Context) : AppContainer {
 
     override val storageSpaceChecker: StorageSpaceChecker by lazy {
         AndroidStorageSpaceChecker(appContext.filesDir)
+    }
+
+    override val networkStatusProvider: NetworkStatusProvider by lazy {
+        AndroidNetworkStatusProvider(appContext)
     }
 
     override val modelStorage: NeuTtsModelStorage by lazy {

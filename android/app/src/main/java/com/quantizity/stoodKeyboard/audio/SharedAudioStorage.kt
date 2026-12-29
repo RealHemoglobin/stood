@@ -1,20 +1,23 @@
 package com.quantizity.stoodKeyboard.audio
 
 import java.io.File
-import java.util.Locale
 
 /**
  * Contrato de gestión de archivos temporales de audio (.m4a) listos para compartir.
  */
 interface AudioFileStorage {
-    fun createOutputFile(targetLanguageCode: String): File
+    fun createOutputFile(
+        targetLanguageCode: String,
+        suggestedText: String = "",
+    ): File
     fun pruneOldFiles(excludeFile: File? = null)
     fun deleteFile(file: File): Boolean
 }
 
 /**
- * Almacena archivos `.m4a` en `cacheDir/shared_audio/` y mantiene un límite acotado
- * para no romper envíos en curso hacia apps de terceros ni acumular archivos obsoletos.
+ * Almacena archivos `.m4a` en `cacheDir/shared_audio/` con nombres legibles derivados
+ * del texto sintetizado y mantiene un límite acotado para no romper envíos en curso
+ * hacia apps de terceros ni acumular archivos obsoletos.
  */
 class SharedAudioStorage(
     baseCacheDir: File,
@@ -30,19 +33,18 @@ class SharedAudioStorage(
 
     val sharedDir: File = File(baseCacheDir, SHARED_DIR_NAME)
 
-    override fun createOutputFile(targetLanguageCode: String): File {
+    override fun createOutputFile(
+        targetLanguageCode: String,
+        suggestedText: String,
+    ): File {
         if (!sharedDir.exists()) {
             sharedDir.mkdirs()
         }
-        val safeLang = targetLanguageCode
-            .lowercase(Locale.US)
-            .filter { it.isLetterOrDigit() }
-            .ifEmpty { "audio" }
-        val timestamp = clockMs()
-        var candidate = File(sharedDir, "stood_${safeLang}_${timestamp}.$M4A_EXTENSION")
-        var suffix = 1
+        val baseName = buildFriendlyBaseName(suggestedText)
+        var candidate = File(sharedDir, "$baseName.$M4A_EXTENSION")
+        var suffix = 2
         while (candidate.exists()) {
-            candidate = File(sharedDir, "stood_${safeLang}_${timestamp}_${suffix}.$M4A_EXTENSION")
+            candidate = File(sharedDir, "$baseName ($suffix).$M4A_EXTENSION")
             suffix++
         }
         return candidate
@@ -90,7 +92,77 @@ class SharedAudioStorage(
     companion object {
         const val SHARED_DIR_NAME = "shared_audio"
         const val M4A_EXTENSION = "m4a"
+        const val FALLBACK_BASE_NAME = "Audio"
+        const val DEFAULT_MAX_FILENAME_LENGTH = 40
         const val DEFAULT_MAX_RETAINED_FILES = 5
         const val DEFAULT_MAX_FILE_AGE_MS = 24L * 60L * 60L * 1_000L
+
+        private val FORBIDDEN_FILENAME_CHARS = setOf('/', '\\', ':', '*', '?', '"', '<', '>', '|')
+
+        /**
+         * Deriva un nombre de archivo legible y seguro a partir del inicio de [text],
+         * conservando letras/dígitos Unicode y espacios simples, sin cortar palabras
+         * cuando sea posible y devolviendo [FALLBACK_BASE_NAME] si no queda contenido válido.
+         */
+        fun buildFriendlyBaseName(
+            text: String,
+            maxLength: Int = DEFAULT_MAX_FILENAME_LENGTH,
+        ): String {
+            require(maxLength >= 1) { "maxLength debe ser >= 1." }
+
+            val cleanedBuilder = StringBuilder(text.length)
+            for (ch in text.trim()) {
+                when {
+                    ch.isLetterOrDigit() || ch.category == CharCategory.NON_SPACING_MARK -> {
+                        cleanedBuilder.append(ch)
+                    }
+                    ch == '-' -> {
+                        cleanedBuilder.append(ch)
+                    }
+                    ch.isISOControl() || ch.isWhitespace() || ch in FORBIDDEN_FILENAME_CHARS -> {
+                        cleanedBuilder.append(' ')
+                    }
+                    else -> {
+                        cleanedBuilder.append(' ')
+                    }
+                }
+            }
+
+            val normalized = cleanedBuilder
+                .toString()
+                .split(' ')
+                .mapNotNull { rawToken ->
+                    val token = rawToken
+                        .replace(Regex("-+"), "-")
+                        .trim('-')
+                    token.takeIf { part -> part.any(Char::isLetterOrDigit) }
+                }
+                .joinToString(" ")
+
+            if (normalized.isEmpty()) {
+                return FALLBACK_BASE_NAME
+            }
+
+            val truncated = if (normalized.length <= maxLength) {
+                normalized
+            } else {
+                val slice = normalized.substring(0, maxLength)
+                val endsAtWordBoundary = normalized[maxLength] == ' '
+                val lastSpace = slice.lastIndexOf(' ')
+                val candidate = if (!endsAtWordBoundary && lastSpace > 0) {
+                    slice.substring(0, lastSpace)
+                } else {
+                    slice
+                }
+                val withoutTrailingHighSurrogate = if (candidate.isNotEmpty() && candidate.last().isHighSurrogate()) {
+                    candidate.dropLast(1)
+                } else {
+                    candidate
+                }
+                withoutTrailingHighSurrogate.trimEnd(' ', '-')
+            }
+
+            return if (truncated.any(Char::isLetterOrDigit)) truncated else FALLBACK_BASE_NAME
+        }
     }
 }

@@ -9,6 +9,7 @@ interface LanguageModelManager {
 
     suspend fun refreshDownloadedModels()
     suspend fun downloadModel(language: SupportedLanguage, requireWifi: Boolean): Result<Unit>
+    fun cancelDownload(language: SupportedLanguage) {}
     suspend fun deleteModel(language: SupportedLanguage): Result<Unit>
     suspend fun getDownloadedLanguages(): Set<SupportedLanguage>
 }

@@ -46,6 +46,7 @@ import java.util.Locale
 fun LanguagesScreen(
     uiState: LanguagesUiState,
     onDownloadLanguage: (SupportedLanguage) -> Unit,
+    onCancelDownload: (SupportedLanguage) -> Unit = {},
     onRequestDeleteLanguage: (SupportedLanguage) -> Unit,
     onDismissDeleteDialog: () -> Unit,
     onConfirmDeleteLanguage: () -> Unit,
@@ -133,6 +134,7 @@ fun LanguagesScreen(
             LanguagePackRow(
                 pack = pack,
                 onDownloadClick = { onDownloadLanguage(pack.language) },
+                onCancelDownloadClick = { onCancelDownload(pack.language) },
                 onDeleteClick = { onRequestDeleteLanguage(pack.language) },
             )
         }
@@ -294,6 +296,7 @@ private fun StorageSummaryCard(
 private fun LanguagePackRow(
     pack: LanguagePackInfo,
     onDownloadClick: () -> Unit,
+    onCancelDownloadClick: () -> Unit,
     onDeleteClick: () -> Unit,
 ) {
     StoodCard(modifier = Modifier.fillMaxWidth()) {
@@ -360,12 +363,25 @@ private fun LanguagePackRow(
                         }
                     }
                     LanguagePackStatus.DOWNLOADING -> {
-                        CircularProgressIndicator(
-                            modifier = Modifier
-                                .padding(horizontal = 16.dp)
-                                .size(22.dp),
-                            strokeWidth = 2.5.dp,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.5.dp,
+                            )
+                            OutlinedButton(
+                                onClick = onCancelDownloadClick,
+                                shape = MaterialTheme.shapes.medium,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.profiles_cancel),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        }
                     }
                     LanguagePackStatus.DOWNLOADED -> {
                         OutlinedButton(

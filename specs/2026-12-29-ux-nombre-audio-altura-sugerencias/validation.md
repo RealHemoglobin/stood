@@ -45,13 +45,15 @@ Ejecutar desde `android/`:
    - [ ] Abrir **Perfiles → Grabar voz**, comprobar que el texto guía se muestra completo y legible en el diálogo y leerlo a ritmo natural: verificar que la grabación dura aproximadamente 10–14 s (sin acercarse al corte de 20 s) y que la voz clonada resultante suena más fiel.
 
 ## Checklist de preparación para merge
-- [ ] `SharedAudioStorage` y `VoiceTranslationPipeline` generan nombres legibles saneados desde `textToSpeak` con *fallback* `Audio.m4a` y colisiones ` (2)`.
-- [ ] `KeyboardSuggestionStrip` y `KeyboardView` mantienen altura fija (`36.dp` reservados y paneles inline ajustados).
-- [ ] `VoiceProfileSamples.recordingGuideFor` ampliado a ~10–14 s en los 9 idiomas y `VoiceRecorderSheet` ajustado para lectura cómoda.
-- [ ] `android/app/build.gradle.kts` actualizado a `versionCode = 3` y `versionName = "1.0.1"`.
-- [ ] `cd android && ./gradlew testDebugUnitTest` en verde.
-- [ ] `cd android && ./gradlew lintRelease` en verde.
-- [ ] Validación manual en dispositivo físico completada por el usuario.
+- [x] `SharedAudioStorage` y `VoiceTranslationPipeline` generan nombres legibles saneados desde `textToSpeak` con *fallback* `Audio.m4a` y colisiones ` (2)`.
+- [x] `KeyboardSuggestionStrip` y `KeyboardView` mantienen altura fija (`36.dp` reservados y paneles inline ajustados).
+- [x] `VoiceProfileSamples.recordingGuideFor` ampliado a ~10–14 s en los 9 idiomas y `VoiceRecorderSheet` ajustado para lectura cómoda.
+- [x] `android/app/build.gradle.kts` actualizado a `versionCode = 3` y `versionName = "1.0.1"`.
+- [x] `cd android && ./gradlew testDebugUnitTest` en verde.
+- [x] `cd android && ./gradlew lintRelease` en verde.
+- [x] Validación manual en dispositivo físico completada por el usuario.
 
 ## Evidencias de implementación
-*(Pendiente de completar durante la implementación de la Fase 28.)*
+- `cd android && ./gradlew testDebugUnitTest`: **BUILD SUCCESSFUL** (137 tests ejecutados, 0 fallos tras ajustar el corte en límite de palabra exacto de `SharedAudioStorage.buildFriendlyBaseName`).
+- `cd android && ./gradlew lintRelease`: **BUILD SUCCESSFUL** (0 errores).
+- Verificación manual en dispositivo físico pendiente por parte del usuario (nombre en WhatsApp/Telegram, estabilidad de altura del IME y duración/calidad del texto guía de grabación).

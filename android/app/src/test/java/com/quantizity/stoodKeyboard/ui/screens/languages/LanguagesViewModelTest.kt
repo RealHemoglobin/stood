@@ -1,20 +1,26 @@
 package com.quantizity.stoodKeyboard.ui.screens.languages
 
+import com.quantizity.stoodKeyboard.R
 import com.quantizity.stoodKeyboard.domain.model.AppSettings
 import com.quantizity.stoodKeyboard.domain.model.SupportedLanguage
 import com.quantizity.stoodKeyboard.domain.repository.SettingsRepository
 import com.quantizity.stoodKeyboard.domain.translation.LanguageModelManager
 import com.quantizity.stoodKeyboard.domain.translation.LanguagePackInfo
 import com.quantizity.stoodKeyboard.domain.translation.LanguagePackStatus
+import com.quantizity.stoodKeyboard.domain.translation.NetworkStatus
+import com.quantizity.stoodKeyboard.domain.translation.NetworkStatusProvider
 import com.quantizity.stoodKeyboard.domain.translation.TranslationException
 import com.quantizity.stoodKeyboard.domain.translation.TranslationResult
 import com.quantizity.stoodKeyboard.domain.translation.TranslationService
+import com.quantizity.stoodKeyboard.ui.common.UiText
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
+import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,6 +64,7 @@ class LanguagesViewModelTest {
             every { totalStorageBytes } returns storageFlow
             coEvery { refreshDownloadedModels() } just runs
             coEvery { downloadModel(any(), any()) } returns Result.success(Unit)
+            every { cancelDownload(any()) } just runs
             coEvery { deleteModel(any()) } returns Result.success(Unit)
         }
         val translationService = mockk<TranslationService>(relaxed = true)
@@ -163,5 +170,92 @@ class LanguagesViewModelTest {
             setOf(SupportedLanguage.JA),
             (error as TranslationErrorUi.ModelsNotDownloaded).missingLanguages,
         )
+    }
+
+    @Test
+    fun `downloadLanguage shows wifi error immediately on cellular when mobile data is disabled`() = runTest {
+        val settingsFlow = MutableStateFlow(AppSettings(allowMobileDataForModels = false))
+        val (modelManager, translationService, settingsRepository) = createDeps(settingsFlow)
+        val viewModel = LanguagesViewModel(
+            languageModelManager = modelManager,
+            translationService = translationService,
+            settingsRepository = settingsRepository,
+            networkStatusProvider = NetworkStatusProvider { NetworkStatus.CELLULAR_ONLY },
+        )
+        advanceUntilIdle()
+
+        viewModel.downloadLanguage(SupportedLanguage.FR)
+        advanceUntilIdle()
+
+        assertEquals(
+            UiText.of(R.string.error_wifi_unavailable),
+            viewModel.uiState.value.modelActionError,
+        )
+        coVerify(exactly = 0) { modelManager.downloadModel(any(), any()) }
+    }
+
+    @Test
+    fun `downloadLanguage shows network error immediately when offline`() = runTest {
+        val (modelManager, translationService, settingsRepository) = createDeps()
+        val viewModel = LanguagesViewModel(
+            languageModelManager = modelManager,
+            translationService = translationService,
+            settingsRepository = settingsRepository,
+            networkStatusProvider = NetworkStatusProvider { NetworkStatus.NO_CONNECTION },
+        )
+        advanceUntilIdle()
+
+        viewModel.downloadLanguage(SupportedLanguage.DE)
+        advanceUntilIdle()
+
+        assertEquals(
+            UiText.of(R.string.error_network_unavailable),
+            viewModel.uiState.value.modelActionError,
+        )
+        coVerify(exactly = 0) { modelManager.downloadModel(any(), any()) }
+    }
+
+    @Test
+    fun `cancelDownload cancels in-flight job and clears error`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val (modelManager, translationService, settingsRepository) = createDeps()
+        coEvery { modelManager.downloadModel(SupportedLanguage.IT, any()) } coAnswers {
+            gate.await()
+            Result.success(Unit)
+        }
+        val viewModel = LanguagesViewModel(modelManager, translationService, settingsRepository)
+        advanceUntilIdle()
+
+        viewModel.downloadLanguage(SupportedLanguage.IT)
+        advanceUntilIdle()
+
+        viewModel.cancelDownload(SupportedLanguage.IT)
+        advanceUntilIdle()
+
+        verify(atLeast = 1) { modelManager.cancelDownload(SupportedLanguage.IT) }
+        assertEquals(null, viewModel.uiState.value.modelActionError)
+    }
+
+    @Test
+    fun `enabling mobile data restarts in-flight wifi-only downloads without requireWifi`() = runTest {
+        val wifiGate = CompletableDeferred<Unit>()
+        val settingsFlow = MutableStateFlow(AppSettings(allowMobileDataForModels = false))
+        val (modelManager, translationService, settingsRepository) = createDeps(settingsFlow)
+        coEvery { modelManager.downloadModel(SupportedLanguage.PT, true) } coAnswers {
+            wifiGate.await()
+            Result.success(Unit)
+        }
+        coEvery { modelManager.downloadModel(SupportedLanguage.PT, false) } returns Result.success(Unit)
+
+        val viewModel = LanguagesViewModel(modelManager, translationService, settingsRepository)
+        advanceUntilIdle()
+
+        viewModel.downloadLanguage(SupportedLanguage.PT)
+        advanceUntilIdle()
+        coVerify(exactly = 1) { modelManager.downloadModel(SupportedLanguage.PT, requireWifi = true) }
+
+        viewModel.setAllowMobileData(true)
+        advanceUntilIdle()
+        coVerify(exactly = 1) { modelManager.downloadModel(SupportedLanguage.PT, requireWifi = false) }
     }
 }
