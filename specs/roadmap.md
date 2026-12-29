@@ -274,3 +274,18 @@ El desarrollo se divide en **dos productos secuenciales**, organizados en fases 
   - [x] Implementación del mecanismo de sincronización para directos si el estudio confirma una solución estable y acotada en memoria, o definición de fallback claro y documentación de límites por plataforma.
 - **Criterios de verificación:**
   - [x] Documento de viabilidad con mediciones de RAM/estabilidad y validación práctica en Twitch y YouTube Live verificando la solución implementada o las restricciones técnicas confirmadas. *(Validado por el usuario en directos; informe en `docs/live-sync-feasibility.md`, `npm run typecheck`, `npm run test` (`71 passed`), `npm run build` y `npm run audit:manifest` (`v1.0.1`) en verde. Incluye subida de versión a `1.0.1` y corrección de purga de blobs compartidos de `huggingface_hub >= 1.x` en `server/scripts/uninstall.{sh,ps1}`.)*
+
+---
+
+### Evolución post-publicación — Stood Keyboard (Android)
+
+### Fase 28: Mejoras de UX en producción — Nombre del audio compartido y altura fija de sugerencias (Android)
+**Objetivo:** Corregir dos fricciones detectadas en el uso real de Stood Keyboard en producción: mejorar el nombre visible del archivo de audio enviado a apps de mensajería y fijar la altura de la barra de sugerencias del teclado para eliminar saltos visuales al teclear.
+- **Entregables:**
+  - [ ] **Nombre amigable del archivo de audio compartido (`SharedAudioStorage` y flujo de compartición en app/teclado):** sustituir el formato técnico actual (`stood_<idioma>_<timestamp>.m4a`) por un nombre legible generado a partir del inicio del texto (saneado de caracteres especiales, longitud acotada, soporte Unicode/ASCII seguro y *fallback* limpio si no hay texto válido, evitando colisiones en disco sin exponer *timestamps* raros al destinatario; evaluar también si alguna app de mensajería admite metadatos de `DISPLAY_NAME` más limpios).
+  - [ ] **Barra de sugerencias con altura fija (`KeyboardSuggestionStrip` y contenedor del IME):** reservar de forma constante el espacio vertical de la tira de sugerencias mientras el teclado está visible (con estado vacío limpio cuando no hay candidatos o el campo es sensible) para que la altura del teclado no cambie dinámicamente ni provoque saltos de pantalla en la app donde se escribe.
+  - [ ] **Tests unitarios y preparación de actualización:** tests cubriendo la generación/saneado de nombres de archivo y la estabilidad de la tira de sugerencias, además de incremento de versión (`versionCode` / `versionName`) listo para publicar la actualización en Google Play.
+- **Criterios de verificación:**
+  - [ ] Al compartir un audio desde la app o el teclado en WhatsApp/Telegram, el archivo muestra un nombre natural basado en el inicio del texto (sin `stood` ni *timestamp* técnico).
+  - [ ] Al escribir o borrar texto con Stood Keyboard en distintas apps, la zona de recomendaciones mantiene siempre la misma altura y el contenido de la pantalla no salta ni se desplaza.
+  - [ ] `testDebugUnitTest`, `lintRelease` y validación manual en dispositivo físico pasan sin regresiones.
