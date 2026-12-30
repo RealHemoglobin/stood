@@ -1,6 +1,8 @@
 package runner
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -162,5 +164,92 @@ func TestBuildStopCommand(t *testing.T) {
 	winSpec := BuildStopCommandForOS("windows", `C:\Stood\server`, nil)
 	if winSpec.Program != "powershell" || !slices.Contains(winSpec.Args, "-File") {
 		t.Fatalf("unexpected windows stop spec: %+v", winSpec)
+	}
+}
+
+func TestScriptSupportsPurgeCache(t *testing.T) {
+	dir := t.TempDir()
+
+	v100Win := filepath.Join(dir, "uninstall-v100.ps1")
+	if err := os.WriteFile(v100Win, []byte("param(\n [switch]$RemoveVenv,\n [switch]$Yes\n)\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if ScriptSupportsPurgeCache("windows", v100Win) {
+		t.Fatalf("expected v1.0.0 uninstall.ps1 to report PurgeCache unsupported")
+	}
+
+	v101Win := filepath.Join(dir, "uninstall-v101.ps1")
+	if err := os.WriteFile(v101Win, []byte("param(\n [switch]$RemoveVenv,\n [switch]$PurgeCache,\n [switch]$Yes\n)\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !ScriptSupportsPurgeCache("windows", v101Win) {
+		t.Fatalf("expected v1.0.1 uninstall.ps1 to report PurgeCache supported")
+	}
+
+	shWith := filepath.Join(dir, "uninstall.sh")
+	if err := os.WriteFile(shWith, []byte("#!/usr/bin/env bash\n# --purge-cache\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if !ScriptSupportsPurgeCache("linux", shWith) {
+		t.Fatalf("expected uninstall.sh with --purge-cache to be supported")
+	}
+}
+
+func TestPurgeHuggingFaceCache(t *testing.T) {
+	hfBase := t.TempDir()
+	hubDir := filepath.Join(hfBase, "hub")
+
+	stoodModel := filepath.Join(hubDir, "models--Systran--faster-whisper-small")
+	otherModel := filepath.Join(hubDir, "models--someone--other-model")
+	if err := os.MkdirAll(stoodModel, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(otherModel, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	blobDir := filepath.Join(hubDir, "blobs", "ab")
+	if err := os.MkdirAll(blobDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Blob owned exclusively by Stood Dub
+	exclusiveBlob := filepath.Join(blobDir, "1111")
+	if err := os.WriteFile(exclusiveBlob, []byte("weights"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(exclusiveBlob+".refs", []byte("models--Qwen--Qwen3-4B-GGUF/snapshots/abc\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(exclusiveBlob+".lock", []byte(""), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Blob shared with a non-Stood model (must be preserved)
+	sharedBlob := filepath.Join(blobDir, "2222")
+	if err := os.WriteFile(sharedBlob, []byte("shared"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(sharedBlob+".refs", []byte("models--Qwen--Qwen3-4B-GGUF/snapshots/abc\nmodels--someone--other-model/snapshots/def\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := PurgeHuggingFaceCache(hfBase, nil); err != nil {
+		t.Fatalf("PurgeHuggingFaceCache failed: %v", err)
+	}
+
+	if _, err := os.Stat(stoodModel); !os.IsNotExist(err) {
+		t.Fatalf("expected Stood model dir to be removed")
+	}
+	if _, err := os.Stat(otherModel); err != nil {
+		t.Fatalf("expected unrelated model dir to be preserved: %v", err)
+	}
+	if _, err := os.Stat(exclusiveBlob); !os.IsNotExist(err) {
+		t.Fatalf("expected exclusive Stood blob to be removed")
+	}
+	if _, err := os.Stat(exclusiveBlob + ".refs"); !os.IsNotExist(err) {
+		t.Fatalf("expected exclusive Stood .refs to be removed")
+	}
+	if _, err := os.Stat(sharedBlob); err != nil {
+		t.Fatalf("expected shared blob to be preserved: %v", err)
 	}
 }

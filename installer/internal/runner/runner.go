@@ -286,8 +286,154 @@ func BuildUninstallCommand(opts UninstallOptions) CommandSpec {
 }
 
 // RunUninstall executes the server uninstall script and streams stdout/stderr lines to onLog.
+// When an older installed script (e.g. v1.0.0 on Windows) does not support the PurgeCache
+// flag, it omits the flag and purges the Stood Dub Hugging Face cache directly in Go.
 func RunUninstall(ctx context.Context, opts UninstallOptions, onLog LogFunc) error {
-	return runSpec(ctx, BuildUninstallCommand(opts), onLog)
+	scriptPath := UninstallScriptPath(runtime.GOOS, opts.ServerDir)
+	needsGoPurge := opts.PurgeCache && !ScriptSupportsPurgeCache(runtime.GOOS, scriptPath)
+
+	runOpts := opts
+	if needsGoPurge {
+		runOpts.PurgeCache = false
+		if onLog != nil {
+			onLog("[installer] Installed uninstall script does not support cache purge; will purge Stood Dub model cache directly.")
+		}
+	}
+
+	if err := runSpec(ctx, BuildUninstallCommand(runOpts), onLog); err != nil {
+		return err
+	}
+	if needsGoPurge {
+		return PurgeHuggingFaceCache(DefaultHuggingFaceCacheDir(), onLog)
+	}
+	return nil
+}
+
+// ScriptSupportsPurgeCache reports whether the installed uninstall script accepts
+// the cache-purge flag (-PurgeCache on Windows, --purge-cache on Linux).
+// If the script cannot be read, it defaults to true.
+func ScriptSupportsPurgeCache(targetOS, scriptPath string) bool {
+	data, err := os.ReadFile(scriptPath)
+	if err != nil {
+		return true
+	}
+	content := strings.ToLower(string(data))
+	if targetOS == "windows" {
+		return strings.Contains(content, "$purgecache")
+	}
+	return strings.Contains(content, "--purge-cache")
+}
+
+// DefaultHuggingFaceCacheDir resolves HF_HOME or falls back to ~/.cache/huggingface.
+func DefaultHuggingFaceCacheDir() string {
+	if hfHome := strings.TrimSpace(os.Getenv("HF_HOME")); hfHome != "" {
+		return hfHome
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return ""
+	}
+	return filepath.Join(home, ".cache", "huggingface")
+}
+
+var stoodHFModelPatterns = []string{
+	"models--neuphonic--neutts-mini-1",
+	"models--Systran--faster-whisper-*",
+	"models--mobiuslabsgmbh--faster-whisper-*",
+	"models--michaelfeil--ct2fast-opus-mt-*",
+	"models--ooeoeo--opus-mt-*",
+	"models--craftwise--ct2-opus-mt-*",
+	"models--ilsp--opus-mt-*",
+	"models--Qwen--Qwen3-4B-GGUF",
+	"models--Qwen--Qwen2.5-7B-Instruct-GGUF",
+	"models--Qwen--Qwen3-8B-GGUF",
+	"models--Qwen--Qwen3-TTS-*",
+	"models--ResembleAI--chatterbox",
+}
+
+func matchesStoodModelDir(name string) bool {
+	for _, pattern := range stoodHFModelPatterns {
+		if ok, err := filepath.Match(pattern, name); err == nil && ok {
+			return true
+		}
+	}
+	return false
+}
+
+// PurgeHuggingFaceCache removes Stood Dub model directories and unreferenced shared blobs
+// (huggingface_hub >= 1.x) under <hfBase>/hub.
+func PurgeHuggingFaceCache(hfBase string, onLog LogFunc) error {
+	if strings.TrimSpace(hfBase) == "" {
+		return nil
+	}
+	hfHubDir := filepath.Join(hfBase, "hub")
+	entries, err := os.ReadDir(hfHubDir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+
+	for _, entry := range entries {
+		if entry.IsDir() && matchesStoodModelDir(entry.Name()) {
+			_ = os.RemoveAll(filepath.Join(hfHubDir, entry.Name()))
+		}
+	}
+
+	// Clean huggingface_hub >= 1.x shared content-addressed blobs owned exclusively by Stood Dub models.
+	hfBlobsDir := filepath.Join(hfHubDir, "blobs")
+	if info, err := os.Stat(hfBlobsDir); err == nil && info.IsDir() {
+		_ = filepath.WalkDir(hfBlobsDir, func(path string, d os.DirEntry, walkErr error) error {
+			if walkErr != nil || d.IsDir() || !strings.HasSuffix(d.Name(), ".refs") {
+				return nil
+			}
+			raw, readErr := os.ReadFile(path)
+			if readErr != nil {
+				return nil
+			}
+			allStood := false
+			for _, rawLine := range strings.Split(string(raw), "\n") {
+				line := strings.TrimSpace(rawLine)
+				if line == "" {
+					continue
+				}
+				modelDir := line
+				if idx := strings.IndexAny(line, `/\`); idx >= 0 {
+					modelDir = line[:idx]
+				}
+				if !matchesStoodModelDir(modelDir) {
+					allStood = false
+					break
+				}
+				allStood = true
+			}
+			if allStood {
+				blobBase := strings.TrimSuffix(path, ".refs")
+				_ = os.Remove(blobBase)
+				_ = os.Remove(path)
+				_ = os.Remove(blobBase + ".lock")
+			}
+			return nil
+		})
+
+		if subEntries, err := os.ReadDir(hfBlobsDir); err == nil {
+			for _, sub := range subEntries {
+				if !sub.IsDir() {
+					continue
+				}
+				subPath := filepath.Join(hfBlobsDir, sub.Name())
+				if children, err := os.ReadDir(subPath); err == nil && len(children) == 0 {
+					_ = os.Remove(subPath)
+				}
+			}
+		}
+	}
+
+	if onLog != nil {
+		onLog(fmt.Sprintf("[Stood Dub] Cache de modelos eliminada en %s.", hfHubDir))
+	}
+	return nil
 }
 
 func runSpec(ctx context.Context, spec CommandSpec, onLog LogFunc) error {
