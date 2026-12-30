@@ -1,15 +1,21 @@
 package releases
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestCompareVersion(t *testing.T) {
@@ -124,5 +130,124 @@ func TestLoadLocalRelease(t *testing.T) {
 	}
 	if _, err := rel.ChecksumsAsset(); err != nil {
 		t.Fatalf("expected checksums asset: %v", err)
+	}
+}
+
+func TestDownloadAssetNotKilledByMetadataTimeout(t *testing.T) {
+	payload := bytes.Repeat([]byte("stood-dub-slow-stream-"), 512)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", strconv.Itoa(len(payload)))
+		flusher, _ := w.(http.Flusher)
+		chunk := len(payload) / 4
+		for i := 0; i < len(payload); i += chunk {
+			end := i + chunk
+			if end > len(payload) {
+				end = len(payload)
+			}
+			_, _ = w.Write(payload[i:end])
+			if flusher != nil {
+				flusher.Flush()
+			}
+			time.Sleep(35 * time.Millisecond)
+		}
+	}))
+	defer srv.Close()
+
+	client := NewClient("RealHemoglobin/stood", "1.0.1")
+	// Deliberately tiny metadata timeout (50ms) while stream takes ~140ms.
+	client.HTTPClient.Timeout = 50 * time.Millisecond
+	client.DownloadRetryDelay = 10 * time.Millisecond
+
+	dest := filepath.Join(t.TempDir(), "server.zip")
+	err := client.DownloadAsset(context.Background(), Asset{
+		Name:        "server.zip",
+		DownloadURL: srv.URL + "/server.zip",
+		Size:        int64(len(payload)),
+	}, dest, nil)
+	if err != nil {
+		t.Fatalf("DownloadAsset should not be aborted by metadata HTTPClient.Timeout: %v", err)
+	}
+
+	got, err := os.ReadFile(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, payload) {
+		t.Fatalf("downloaded payload mismatch: got %d bytes, want %d bytes", len(got), len(payload))
+	}
+}
+
+func TestDownloadAssetRetriesAndResumesWithRange(t *testing.T) {
+	payload := bytes.Repeat([]byte("0123456789abcdef"), 1024) // 16 KiB
+	var attempts atomic.Int32
+	var sawRange atomic.Bool
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := attempts.Add(1)
+		if n == 1 {
+			// Simulate transient 503 on first attempt.
+			http.Error(w, "service unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		if n == 2 {
+			// Simulate mid-stream truncation after 4096 bytes.
+			w.Header().Set("Content-Length", strconv.Itoa(len(payload)))
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(payload[:4096])
+			if f, ok := w.(http.Flusher); ok {
+				f.Flush()
+			}
+			// Hijack and abruptly close connection to trigger unexpected EOF.
+			if hj, ok := w.(http.Hijacker); ok {
+				if conn, _, err := hj.Hijack(); err == nil {
+					_ = conn.Close()
+				}
+			}
+			return
+		}
+		// Third attempt: must resume with Range header.
+		rng := r.Header.Get("Range")
+		if strings.HasPrefix(rng, "bytes=") {
+			sawRange.Store(true)
+			startStr := strings.TrimSuffix(strings.TrimPrefix(rng, "bytes="), "-")
+			start, err := strconv.Atoi(startStr)
+			if err != nil || start < 0 || start >= len(payload) {
+				http.Error(w, "bad range", http.StatusRequestedRangeNotSatisfiable)
+				return
+			}
+			rest := payload[start:]
+			w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", start, len(payload)-1, len(payload)))
+			w.Header().Set("Content-Length", strconv.Itoa(len(rest)))
+			w.WriteHeader(http.StatusPartialContent)
+			_, _ = w.Write(rest)
+			return
+		}
+		w.Header().Set("Content-Length", strconv.Itoa(len(payload)))
+		_, _ = w.Write(payload)
+	}))
+	defer srv.Close()
+
+	client := NewClient("RealHemoglobin/stood", "1.0.1")
+	client.DownloadRetryDelay = 10 * time.Millisecond
+	client.MaxDownloadAttempts = 5
+
+	dest := filepath.Join(t.TempDir(), "server.zip")
+	err := client.DownloadAsset(context.Background(), Asset{
+		Name:        "server.zip",
+		DownloadURL: srv.URL + "/server.zip",
+		Size:        int64(len(payload)),
+	}, dest, nil)
+	if err != nil {
+		t.Fatalf("DownloadAsset failed despite retries: %v", err)
+	}
+	if !sawRange.Load() {
+		t.Fatalf("expected resume request with Range header after mid-stream drop")
+	}
+	got, err := os.ReadFile(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, payload) {
+		t.Fatalf("resumed payload mismatch: got %d bytes, want %d bytes", len(got), len(payload))
 	}
 }
